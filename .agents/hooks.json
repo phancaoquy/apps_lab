@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "..\\.venv\\Scripts\\python.exe ..\\harness\\hooks\\pre_tool_guard.py",
+            "command": "uv run --no-sync --project .. python ../harness/hooks/pre_tool_guard.py",
             "timeout": 10
           }
         ]
@@ -20,7 +20,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "..\\.venv\\Scripts\\python.exe ..\\harness\\hooks\\post_edit_lint.py",
+            "command": "uv run --no-sync --project .. python ../harness/hooks/post_edit_lint.py",
             "timeout": 15
           }
         ]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -189,7 +190,7 @@ def test_rejects_missing_or_unimported_tests(tmp_path: Path) -> None:
 def _run_hook_from_agents(command: str, payload: dict[str, object]) -> dict[str, object]:
     root = get_repo_root()
     proc = subprocess.run(
-        ["cmd", "/c", command],
+        shlex.split(command),
         cwd=str(root / ".agents"),
         input=json.dumps(payload),
         capture_output=True,

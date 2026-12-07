@@ -1,0 +1,4 @@
+# Python external_dependencies for modules under 02_modules/.
+# Every PyPI package listed in any module's __manifest__.py
+# ("external_dependencies": {"python": [...]}) MUST be pinned here
+# so Docker prod & test images install it deterministically.

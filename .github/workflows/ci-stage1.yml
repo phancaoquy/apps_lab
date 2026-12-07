@@ -1,0 +1,43 @@
+name: CI Stage 1 (Static OCA 19.0 & Harness)
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-stage1-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stage1:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install Python toolchain
+        run: uv sync --frozen
+
+      - name: Install Node linters
+        run: npm ci
+
+      - name: Run harness self-tests
+        run: uv run pytest -v
+
+      - name: Run harness doctor
+        run: uv run odoo-harness doctor
+
+      - name: Run Stage 1 static OCA 19.0 gates across 02_modules/
+        run: uv run odoo-harness lint

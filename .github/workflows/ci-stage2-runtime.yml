@@ -1,0 +1,88 @@
+name: CI Stage 2 (Docker Odoo 19 Runtime)
+
+on:
+  workflow_dispatch:
+    inputs:
+      module_name:
+        description: "Optional addon technical name (leave empty to verify all modules)"
+        required: false
+        default: ""
+
+concurrency:
+  group: ci-stage2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stage2-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install Python toolchain
+        run: uv sync --frozen
+
+      - name: Install Node linters
+        run: npm ci
+
+      - name: Detect target Odoo modules
+        id: modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          declare -A seen=()
+          input_mod="${{ inputs.module_name }}"
+          if [[ -n "${input_mod}" ]]; then
+            seen["${input_mod}"]=1
+          else
+            for manifest in 02_modules/apps/*/__manifest__.py 02_modules/custom/*/__manifest__.py; do
+              [[ -f "${manifest}" ]] || continue
+              mod="$(basename "$(dirname "${manifest}")")"
+              seen["${mod}"]=1
+            done
+          fi
+          mods_list="$(printf '%s\n' "${!seen[@]}" | sort | tr '\n' ' ' | xargs || true)"
+          echo "list=${mods_list}" >> "${GITHUB_OUTPUT}"
+          echo "Target modules: ${mods_list:-<none>}"
+
+      - name: Skip cleanly when no addon modules exist or changed
+        if: steps.modules.outputs.list == ''
+        shell: bash
+        run: |
+          echo "No Odoo addon modules under 02_modules/ matched this change; Stage 2 skipped cleanly." >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Verify modules with Stage 2 Docker Odoo 19 runtime
+        if: steps.modules.outputs.list != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          for mod in ${{ steps.modules.outputs.list }}; do
+            echo "::group::Stage 2 verify ${mod}"
+            uv run odoo-harness verify "${mod}" --with-runtime
+            if [[ -f ".harness/evidence/latest-${mod}.md" ]]; then
+              cat ".harness/evidence/latest-${mod}.md" >> "${GITHUB_STEP_SUMMARY}"
+              echo "" >> "${GITHUB_STEP_SUMMARY}"
+            fi
+            echo "::endgroup::"
+          done
+
+      - name: Upload verification evidence bundle
+        if: always() && steps.modules.outputs.list != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: odoo19-stage2-evidence
+          path: .harness/evidence/
+          if-no-files-found: ignore

@@ -14,7 +14,12 @@ services:
       retries: 10
 
   odoo:
-    image: odoo:19.0
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: prod
+      args:
+        ODOO_BASE_IMAGE: ${ODOO_BASE_IMAGE:-odoo:19.0}
     depends_on:
       db:
         condition: service_healthy
@@ -29,6 +34,18 @@ services:
       - ../02_modules/custom:/mnt/extra-addons/custom
       - ./odoo.conf:/etc/odoo/odoo.conf:ro
       - odoo_web_data:/var/lib/odoo
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8069/web/health', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   db-test:
     image: postgres:16-alpine
@@ -46,7 +63,13 @@ services:
       retries: 20
 
   odoo-test:
-    image: odoo:19.0
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: test
+      args:
+        ODOO_BASE_IMAGE: ${ODOO_BASE_IMAGE:-odoo:19.0}
+        INSTALL_CHROME: ${INSTALL_CHROME:-true}
     profiles: ["test"]
     depends_on:
       db-test:
@@ -58,7 +81,7 @@ services:
     volumes:
       - ../02_modules/apps:/mnt/extra-addons/apps:ro
       - ../02_modules/custom:/mnt/extra-addons/custom:ro
-      - ./odoo.conf:/etc/odoo/odoo.conf:ro
+      - ./odoo.test.conf:/etc/odoo/odoo.test.conf:ro
 
 volumes:
   odoo_pg_data:

@@ -1,0 +1,35 @@
+name: Odoo 19.0 Implementation Ticket
+description: Vertical-slice tracer-bullet ticket for an Odoo 19.0 module
+title: "[Ticket]: <short vertical slice>"
+labels: ["ticket", "ready-for-agent"]
+body:
+  - type: input
+    id: parent_spec
+    attributes:
+      label: Parent Spec / Module
+      placeholder: "#1 / specs/my_module.md"
+    validations:
+      required: true
+  - type: textarea
+    id: what_to_build
+    attributes:
+      label: What to Build (Vertical Slice)
+      description: End-to-end behavior across model, security, view, and tests.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Acceptance Criteria (AC-XX)
+      value: |
+        - [ ] **AC-01**:
+    validations:
+      required: true
+  - type: input
+    id: blocked_by
+    attributes:
+      label: Blocked By
+      description: Blocking ticket references, or "None (can start immediately)"
+      value: "None (can start immediately)"
+    validations:
+      required: true

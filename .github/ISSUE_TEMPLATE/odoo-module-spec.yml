@@ -1,0 +1,53 @@
+name: Odoo 19.0 Module Spec
+description: Propose a greenfield Odoo 19.0 Community module under OCA standards
+title: "[Spec]: <module_name>"
+labels: ["spec", "ready-for-agent"]
+body:
+  - type: input
+    id: module_name
+    attributes:
+      label: Module Technical Name
+      description: Snake_case addon technical name (e.g. fleet_maintenance_log)
+      placeholder: my_module_name
+    validations:
+      required: true
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Target Tier
+      options:
+        - apps
+        - custom
+    validations:
+      required: true
+  - type: textarea
+    id: problem_statement
+    attributes:
+      label: Problem Statement
+      description: What problem this module solves and for which Odoo roles.
+    validations:
+      required: true
+  - type: textarea
+    id: module_scope
+    attributes:
+      label: Module Scope & Dependencies
+      description: Dependencies (e.g. base, mail), models, views, routes, and explicit non-goals.
+    validations:
+      required: true
+  - type: textarea
+    id: security_mc
+    attributes:
+      label: Security & Multi-Company
+      description: User/Manager groups, ir.model.access.csv expectations, ir.rule, and company_id isolation.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Acceptance Criteria (AC-XX)
+      description: Numbered criteria (AC-01, AC-02, ...) that must each map to tests/test_*.py.
+      value: |
+        - [ ] **AC-01**:
+        - [ ] **AC-02**:
+    validations:
+      required: true

@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+from harness.checks.odoo19_structural import discover_addon_dirs
 from harness.runner import (
     GateResult,
     check_docker_daemon,
+    find_node_bin,
+    find_venv_bin,
     get_repo_root,
     resolve_module_dir,
     run_runtime_gate,
@@ -33,41 +37,70 @@ CURATED_SKILLS = [
 ]
 
 
+def _tool_exists(resolved: str) -> bool:
+    """Return True if resolved tool path exists on disk or on PATH."""
+    return Path(resolved).is_file() or shutil.which(resolved) is not None
+
+
 def _cmd_doctor(_args: argparse.Namespace) -> int:
     """Inspect and report workspace toolchain, skills, and Docker readiness."""
     root = get_repo_root()
-    checks: list[tuple[str, bool, str]] = []
+    checks: list[tuple[str, str, str]] = []
 
-    checks.append(("python", True, sys.version.split()[0]))
+    checks.append(("python", "OK", sys.version.split()[0]))
 
-    for tool_name in ("ruff", "pylint", "oca-checks-odoo-module", "pre-commit"):
-        exe = root / ".venv" / "Scripts" / f"{tool_name}.exe"
-        exists = exe.is_file() or shutil.which(tool_name) is not None
-        checks.append((tool_name, exists, str(exe) if exe.is_file() else "missing"))
+    for tool_name in ("ruff", "pylint", "oca-checks-odoo-module", "oca-checks-po", "pre-commit"):
+        resolved = find_venv_bin(tool_name, root)
+        exists = _tool_exists(resolved)
+        checks.append((tool_name, "OK" if exists else "FAIL", resolved if exists else "missing"))
 
     for node_tool in ("prettier", "eslint"):
-        cmd = root / "node_modules" / ".bin" / f"{node_tool}.cmd"
-        exists = cmd.is_file() or shutil.which(node_tool) is not None
-        checks.append((node_tool, exists, str(cmd) if cmd.is_file() else "missing"))
+        resolved = find_node_bin(node_tool, root)
+        exists = _tool_exists(resolved)
+        checks.append((node_tool, "OK" if exists else "FAIL", resolved if exists else "missing"))
+
+    index_file = root / "harness" / "data" / "odoo19_core_index.json.gz"
+    index_ok = index_file.is_file()
+    checks.append(
+        (
+            "odoo19 core index",
+            "OK" if index_ok else "FAIL",
+            str(index_file) if index_ok else "missing (run: uv run odoo-harness build-index)",
+        )
+    )
 
     release_file = root / "01_base" / "odoo" / "release.py"
-    checks.append(("01_base (Odoo 19)", release_file.is_file(), "present" if release_file.is_file() else "missing"))
+    base_present = release_file.is_file()
+    if base_present:
+        checks.append(("01_base (Odoo 19)", "OK", "present"))
+    elif index_ok:
+        checks.append(("01_base (Odoo 19)", "INFO", "absent (using compressed odoo19 core index)"))
+    else:
+        checks.append(("01_base (Odoo 19)", "FAIL", "missing (and core index missing)"))
 
     skills_root = root / ".agents" / "skills"
     missing_skills = [s for s in CURATED_SKILLS if not (skills_root / s / "SKILL.md").is_file()]
     checks.append(
         (
             "odoo skills",
-            len(missing_skills) == 0,
+            "OK" if not missing_skills else "FAIL",
             "all 10 present" if not missing_skills else f"missing: {', '.join(missing_skills)}",
         )
     )
 
     hooks_file = root / ".agents" / "hooks.json"
-    checks.append(("antigravity hooks", hooks_file.is_file(), "present" if hooks_file.is_file() else "missing"))
+    checks.append(
+        (
+            "antigravity hooks",
+            "OK" if hooks_file.is_file() else "FAIL",
+            "present" if hooks_file.is_file() else "missing",
+        )
+    )
 
     compose_file = root / "docker" / "docker-compose.yml"
+    compose_prod_file = root / "docker" / "docker-compose.prod.yml"
     compose_ok = False
+    compose_detail = "missing"
     if compose_file.is_file():
         proc = subprocess.run(
             ["docker", "compose", "-f", str(compose_file), "--profile", "test", "config", "--quiet"],
@@ -76,24 +109,45 @@ def _cmd_doctor(_args: argparse.Namespace) -> int:
             text=True,
         )
         compose_ok = proc.returncode == 0
-    checks.append(("docker compose cfg", compose_ok, "valid" if compose_ok else "invalid"))
+        compose_detail = "valid" if compose_ok else (proc.stderr or "invalid").strip()
+        if compose_ok and compose_prod_file.is_file():
+            prod_env = os.environ.copy()
+            prod_env.setdefault("POSTGRES_DB", "odoo")
+            prod_env.setdefault("POSTGRES_USER", "odoo")
+            prod_env.setdefault("POSTGRES_PASSWORD", "odoo")
+            prod_env.setdefault("ODOO_ADMIN_PASSWD", "admin")
+            prod_env.setdefault("ODOO_DBFILTER", "^odoo$")
+            prod_env.setdefault("ODOO_WORKERS", "2")
+            prod_env.setdefault("ODOO_CRON_THREADS", "1")
+            prod_proc = subprocess.run(
+                ["docker", "compose", "-f", str(compose_prod_file), "config", "--quiet"],
+                cwd=str(root),
+                env=prod_env,
+                capture_output=True,
+                text=True,
+            )
+            if prod_proc.returncode != 0:
+                compose_ok = False
+                compose_detail = f"prod invalid: {(prod_proc.stderr or '').strip()}"
+            else:
+                compose_detail = "valid (dev/test + prod)"
+    checks.append(("docker compose cfg", "OK" if compose_ok else "FAIL", compose_detail))
 
     docker_ok, docker_msg = check_docker_daemon(root)
     checks.append(
         (
             "docker daemon",
-            docker_ok,
+            "OK" if docker_ok else "INFO",
             docker_msg
             if docker_ok
-            else "stopped (optional locally; Stage 2 runs on deploy server)",
+            else "stopped (optional locally; Stage 2 runs on CI/deploy server)",
         )
     )
 
     print("Odoo 19.0 Deterministic Harness Doctor")
     print("=" * 60)
     hard_fail = False
-    for label, ok, detail in checks:
-        status = "OK" if ok else ("INFO" if label == "docker daemon" else "FAIL")
+    for label, status, detail in checks:
         if status == "FAIL":
             hard_fail = True
         print(f"  [{status:4s}] {label:<24s} {detail}")
@@ -154,22 +208,22 @@ def _cmd_test(args: argparse.Namespace) -> int:
     return 0 if all(g.passed for g in results) else 1
 
 
-def _cmd_verify(args: argparse.Namespace) -> int:
-    """Run Stage 1 + Stage 2 verification and persist an evidence bundle."""
-    root = get_repo_root()
-    module_dir = resolve_module_dir(args.module_name, root)
-    if module_dir is None:
-        print(f"Module {args.module_name!r} not found under 02_modules/apps or 02_modules/custom.", file=sys.stderr)
-        return 1
-
+def _verify_single_module(
+    module_name: str,
+    module_dir: Path,
+    *,
+    with_runtime: bool,
+    root: Path,
+) -> int:
+    """Verify one addon module and persist its evidence bundle."""
     all_results = run_static_gates([module_dir], fix=False, repo_root=root)
     static_ok = all(g.passed for g in all_results)
     exit_code = 0
 
     if not static_ok:
         exit_code = 1
-    elif args.with_runtime:
-        runtime_results = run_runtime_gate(args.module_name, upgrade=True, repo_root=root)
+    elif with_runtime:
+        runtime_results = run_runtime_gate(module_name, upgrade=True, repo_root=root)
         all_results.extend(runtime_results)
         if any((g.details or {}).get("env_error") for g in runtime_results):
             exit_code = 2
@@ -184,17 +238,79 @@ def _cmd_verify(args: argparse.Namespace) -> int:
                 duration_s=0.0,
                 command=[],
                 stdout=(
-                    "Stage 2 runtime verification is deferred to deploy server "
-                    "(pass --with-runtime on server)."
+                    "Stage 2 runtime verification is deferred to CI / deploy server "
+                    "(pass --with-runtime on CI/server)."
                 ),
-                details={"mode": "deploy_server_only"},
+                details={"mode": "ci_or_deploy_server"},
             )
         )
 
     _print_gate_results(all_results)
-    json_path, md_path = write_evidence(args.module_name, all_results, repo_root=root)
+    json_path, md_path = write_evidence(module_name, all_results, repo_root=root)
     print(f"Evidence written to: {md_path} ({json_path.name})")
     return exit_code
+
+
+def _cmd_verify(args: argparse.Namespace) -> int:
+    """Run Stage 1 + Stage 2 verification and persist an evidence bundle."""
+    root = get_repo_root()
+    if args.all:
+        addon_dirs = discover_addon_dirs([], repo_root=root)
+        if not addon_dirs:
+            print("No modules found under 02_modules/apps or 02_modules/custom.")
+            return 0
+        worst_rc = 0
+        for addon_dir in addon_dirs:
+            rc = _verify_single_module(
+                addon_dir.name,
+                addon_dir,
+                with_runtime=args.with_runtime,
+                root=root,
+            )
+            if rc != 0:
+                worst_rc = rc if worst_rc == 0 else worst_rc
+        return worst_rc
+
+    if not args.module_name:
+        print("Provide <module_name> or pass --all.", file=sys.stderr)
+        return 1
+
+    module_dir = resolve_module_dir(args.module_name, root)
+    if module_dir is None:
+        print(f"Module {args.module_name!r} not found under 02_modules/apps or 02_modules/custom.", file=sys.stderr)
+        return 1
+    return _verify_single_module(
+        args.module_name,
+        module_dir,
+        with_runtime=args.with_runtime,
+        root=root,
+    )
+
+
+def _cmd_build_index(_args: argparse.Namespace) -> int:
+    """Build compressed Odoo 19.0 core reference index from 01_base/."""
+    from harness.checks.odoo19_index import build_core_index
+
+    root = get_repo_root()
+    out_path, count = build_core_index(root)
+    size_kb = out_path.stat().st_size / 1024
+    print(f"Built Odoo 19 core index ({count} modules, {size_kb:.1f} KiB): {out_path}")
+    return 0
+
+
+def _cmd_check_spec(args: argparse.Namespace) -> int:
+    """Validate specs/<module_name>.md schema and test AC traceability."""
+    from harness.checks.spec_check import check_spec_for_addon
+
+    root = get_repo_root()
+    module_dir = resolve_module_dir(args.module_name, root)
+    violations = check_spec_for_addon(args.module_name, module_dir, repo_root=root)
+    for item in violations:
+        print(item.format_line())
+    if any(v.severity == "ERROR" for v in violations):
+        return 1
+    print(f"[PASS] spec-traceability for {args.module_name!r}")
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -227,15 +343,23 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_verify = sub.add_parser(
         "verify",
-        help="Run Stage 1 static gates (add --with-runtime for Stage 2 on deploy server)",
+        help="Run Stage 1 static gates (add --with-runtime for Stage 2 on CI/deploy server)",
     )
-    p_verify.add_argument("module_name", help="Addon technical name")
+    p_verify.add_argument("module_name", nargs="?", help="Addon technical name")
+    p_verify.add_argument("--all", action="store_true", help="Verify all modules under 02_modules/")
     p_verify.add_argument(
         "--with-runtime",
         action="store_true",
-        help="Also run Stage 2 Docker Odoo 19 runtime tests (deploy server)",
+        help="Also run Stage 2 Docker Odoo 19 runtime tests (CI/deploy server)",
     )
     p_verify.set_defaults(func=_cmd_verify)
+
+    p_idx = sub.add_parser("build-index", help="Build Odoo 19 core reference index from 01_base/")
+    p_idx.set_defaults(func=_cmd_build_index)
+
+    p_spec = sub.add_parser("check-spec", help="Validate specs/<module>.md and test AC traceability")
+    p_spec.add_argument("module_name", help="Addon technical name")
+    p_spec.set_defaults(func=_cmd_check_spec)
 
     return parser
 

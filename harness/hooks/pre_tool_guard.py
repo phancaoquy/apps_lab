@@ -11,6 +11,23 @@ DANGEROUS_COMMAND_PATTERNS = (
     (re.compile(r"--no-verify\b"), "do not bypass pre-commit hooks (--no-verify)."),
     (re.compile(r"\bgit\s+push\b[^\n]*(--force\b|-f\b)"), "force push is blocked."),
     (re.compile(r"\bgit\s+reset\s+--hard\b"), "destructive git reset --hard is blocked."),
+    (
+        re.compile(r"\bgit\s+clean\b[^\n]*-[a-zA-Z]*f"),
+        "destructive git clean -f is blocked.",
+    ),
+    (
+        re.compile(r"\bgit\s+branch\b[^\n]*\s-D\b"),
+        "destructive git branch -D is blocked.",
+    ),
+    (
+        re.compile(
+            r"(?:\b(?:rm|del|Remove-Item|mv|Move-Item|Set-Content|Out-File)\b[^\n]*01_base"
+            r"|\bsed\s+-i[^\n]*01_base"
+            r"|>\s*[\"']?[^\"'\s]*01_base)",
+            re.IGNORECASE,
+        ),
+        "01_base/ is read-only upstream Odoo 19.0 reference; shell mutations are blocked.",
+    ),
 )
 
 

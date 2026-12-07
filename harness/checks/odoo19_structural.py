@@ -1,4 +1,4 @@
-"""Deterministic AST, XML, CSV, and OCA module layout checks for Odoo 19.0."""
+"""Deterministic AST, XML, CSV, security, multi-company, and OCA layout checks for Odoo 19.0."""
 
 from __future__ import annotations
 
@@ -12,11 +12,29 @@ from typing import Iterable
 
 from lxml import etree
 
+from harness.checks.odoo19_index import load_combined_index, transitive_depends
+
 ALLOWED_LICENSES = {"LGPL-3", "AGPL-3"}
 DEPRECATED_MANIFEST_KEYS = {"description", "active"}
 MANIFEST_VERSION_RE = re.compile(r"^19\.0\.\d+\.\d+\.\d+$")
 ADDON_SEARCH_ROOTS = ("02_modules/apps", "02_modules/custom")
 TEST_FILE_RE = re.compile(r"^(test_[a-z0-9_]+)\.py$")
+QUALIFIED_XML_ID_RE = re.compile(r"^([a-z][a-z0-9_]*)\.([a-zA-Z0-9_]+)$")
+EVAL_REF_RE = re.compile(r"""\bref\(\s*["']([a-z][a-z0-9_]*\.[a-zA-Z0-9_]+)["']\s*\)""")
+MIGRATION_FILE_RE = re.compile(r"^(pre|post|end)-.*\.py$")
+RELATIONAL_FIELDS = {"Many2one", "One2many", "Many2many"}
+SHARED_COMODELS = {
+    "res.company",
+    "res.currency",
+    "res.country",
+    "res.country.state",
+    "res.lang",
+    "res.users",
+    "res.groups",
+}
+SHARED_COMODEL_PREFIXES = ("ir.", "mail.", "utm.", "bus.")
+ACL_MODEL_BASES = {"Model", "TransientModel"}
+ALL_MODEL_BASES = {"Model", "TransientModel", "AbstractModel"}
 
 
 @dataclass(frozen=True)
@@ -99,19 +117,113 @@ def check_single_addon(addon_dir: Path, repo_root: Path | None = None) -> list[V
     manifest, manifest_violations = _check_manifest_and_layout(addon_dir, base)
     violations.extend(manifest_violations)
 
-    model_names: list[tuple[str, str, int]] = []
+    combined_index = load_combined_index(base, extra_addons=(addon_dir,))
+    trans_deps: set[str] | None = None
+    if combined_index is not None:
+        trans_deps = transitive_depends(addon_dir.name, combined_index)
+        violations.extend(_check_manifest_dependencies(addon_dir, base, manifest, combined_index))
+
+    acl_models: list[tuple[str, str, int]] = []
+    all_local_new_models: set[str] = set()
+    inherit_refs: list[tuple[str, str, int]] = []
+    mc_models: list[tuple[str, str, int]] = []
+
+    parsed_py: list[tuple[Path, str, list[str], ast.Module]] = []
     for py_file in sorted(addon_dir.rglob("*.py")):
         if py_file.name == "__manifest__.py":
             continue
-        py_violations, found_models = _check_python_file(py_file, addon_dir, base)
+        rel_in_addon = py_file.relative_to(addon_dir).as_posix()
+        rel_path = _rel_posix(py_file, base)
+        source = py_file.read_text(encoding="utf-8")
+        lines = source.splitlines()
+        try:
+            tree = ast.parse(source, filename=str(py_file))
+        except SyntaxError as exc:
+            violations.append(
+                Violation(
+                    rule_id="ODOO19-PY-SYNTAX",
+                    severity="ERROR",
+                    path=rel_path,
+                    line=exc.lineno or 1,
+                    message=f"Python syntax error: {exc.msg}",
+                )
+            )
+            continue
+        parsed_py.append((py_file, rel_in_addon, lines, tree))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ClassDef):
+                new_model, bases = _extract_model_meta(node)
+                if new_model and (bases & ALL_MODEL_BASES):
+                    all_local_new_models.add(new_model)
+
+    for py_file, rel_in_addon, lines, tree in parsed_py:
+        py_violations, found_acl_models, found_inherits, found_mc = _check_python_ast(
+            py_file,
+            addon_dir,
+            base,
+            rel_in_addon=rel_in_addon,
+            lines=lines,
+            tree=tree,
+        )
         violations.extend(py_violations)
-        model_names.extend(found_models)
+        acl_models.extend(found_acl_models)
+        inherit_refs.extend(found_inherits)
+        mc_models.extend(found_mc)
 
-    violations.extend(_check_security_acl(addon_dir, base, manifest, model_names))
+    if combined_index is not None and trans_deps is not None:
+        violations.extend(
+            _check_inherit_dependencies(
+                inherit_refs,
+                all_local_new_models=all_local_new_models,
+                trans_deps=trans_deps,
+                combined_index=combined_index,
+            )
+        )
 
-    for xml_file in sorted(addon_dir.rglob("*.xml")):
-        violations.extend(_check_xml_file(xml_file, base))
+    violations.extend(
+        _check_security_acl(
+            addon_dir,
+            base,
+            manifest,
+            acl_models,
+            combined_index=combined_index,
+            trans_deps=trans_deps,
+        )
+    )
 
+    xml_files = sorted(addon_dir.rglob("*.xml"))
+    mc_rule_refs: set[str] = set()
+    manifest_data_set = set(manifest.get("data") or []) if isinstance(manifest, dict) else set()
+    for xml_file in xml_files:
+        xml_viols, rule_refs = _check_xml_file(
+            xml_file,
+            addon_dir=addon_dir,
+            base=base,
+            combined_index=combined_index,
+            trans_deps=trans_deps,
+        )
+        violations.extend(xml_viols)
+        rel_in_addon = xml_file.relative_to(addon_dir).as_posix()
+        if rel_in_addon in manifest_data_set or not manifest_data_set:
+            mc_rule_refs.update(rule_refs)
+
+    for model_name, model_path, lineno in mc_models:
+        expected_model_ref = f"model_{model_name.replace('.', '_')}"
+        if expected_model_ref not in mc_rule_refs:
+            violations.append(
+                Violation(
+                    rule_id="ODOO19-MC-002",
+                    severity="ERROR",
+                    path=model_path,
+                    line=lineno,
+                    message=(
+                        f"Multi-company model {model_name!r} defines 'company_id' without an "
+                        "ir.rule filtering on 'company_ids' in manifest data XML."
+                    ),
+                )
+            )
+
+    violations.extend(_check_migrations(addon_dir, base))
     return violations
 
 
@@ -119,7 +231,7 @@ def _check_manifest_and_layout(
     addon_dir: Path,
     base: Path,
 ) -> tuple[dict[str, object] | None, list[Violation]]:
-    """Validate OCA module layout, README.rst, tests/, and __manifest__.py."""
+    """Validate OCA module layout, README.rst, tests/, icon, load order, and __manifest__.py."""
     violations: list[Violation] = []
     manifest_path = addon_dir / "__manifest__.py"
     manifest_rel = _rel_posix(manifest_path, base)
@@ -159,6 +271,22 @@ def _check_manifest_and_layout(
     if installable:
         violations.extend(_check_tests_layout(addon_dir, base))
 
+    if manifest_data.get("application") is True:
+        icon_path = addon_dir / "static" / "description" / "icon.png"
+        if not icon_path.is_file():
+            violations.append(
+                Violation(
+                    rule_id="OCA-STRUCT-004",
+                    severity="ERROR",
+                    path=manifest_rel,
+                    line=1,
+                    message=(
+                        "Application modules ('application': True) must include "
+                        "'static/description/icon.png'."
+                    ),
+                )
+            )
+
     version = str(manifest_data.get("version", ""))
     if not MANIFEST_VERSION_RE.match(version):
         violations.append(
@@ -167,9 +295,7 @@ def _check_manifest_and_layout(
                 severity="ERROR",
                 path=manifest_rel,
                 line=1,
-                message=(
-                    f"Manifest 'version' must match 19.0.x.y.z (got {version!r})."
-                ),
+                message=f"Manifest 'version' must match 19.0.x.y.z (got {version!r}).",
             )
         )
 
@@ -245,7 +371,182 @@ def _check_manifest_and_layout(
                     )
                 )
 
+    violations.extend(_check_manifest_data_order(addon_dir, manifest_rel, manifest_data))
+    violations.extend(_check_external_python_deps(base, manifest_rel, manifest_data))
     return manifest_data, violations
+
+
+def _check_manifest_data_order(
+    addon_dir: Path,
+    manifest_rel: str,
+    manifest_data: dict[str, object],
+) -> list[Violation]:
+    """Ensure security group XML precedes ACL CSV, which precedes views/*.xml."""
+    violations: list[Violation] = []
+    entries = manifest_data.get("data") or []
+    if not isinstance(entries, list):
+        return violations
+
+    acl_rel = "security/ir.model.access.csv"
+    if acl_rel not in entries:
+        return violations
+    acl_idx = entries.index(acl_rel)
+
+    for idx, entry in enumerate(entries):
+        if not isinstance(entry, str):
+            continue
+        if entry.startswith("views/") and entry.endswith(".xml") and idx < acl_idx:
+            violations.append(
+                Violation(
+                    rule_id="OCA-MANIFEST-003",
+                    severity="ERROR",
+                    path=manifest_rel,
+                    line=1,
+                    message=(
+                        f"View file {entry!r} is listed before {acl_rel!r} in manifest 'data'."
+                    ),
+                )
+            )
+        elif entry.startswith("security/") and entry.endswith(".xml") and idx > acl_idx:
+            sec_file = addon_dir / entry
+            if sec_file.is_file() and _xml_defines_groups(sec_file):
+                violations.append(
+                    Violation(
+                        rule_id="OCA-MANIFEST-003",
+                        severity="ERROR",
+                        path=manifest_rel,
+                        line=1,
+                        message=(
+                            f"Security group file {entry!r} must appear before {acl_rel!r} "
+                            "in manifest 'data'."
+                        ),
+                    )
+                )
+    return violations
+
+
+def _xml_defines_groups(xml_path: Path) -> bool:
+    """Return True if xml_path defines res.groups, res.groups.privilege, or ir.module.category."""
+    try:
+        parser = etree.XMLParser(resolve_entities=False, no_network=True)
+        tree = etree.parse(str(xml_path), parser=parser)
+        for elem in tree.getroot().iter("record"):
+            if elem.attrib.get("model") in {
+                "res.groups",
+                "res.groups.privilege",
+                "ir.module.category",
+            }:
+                return True
+    except Exception:
+        return False
+    return False
+
+
+def _norm_pkg(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name.strip().lower())
+
+
+def _check_external_python_deps(
+    base: Path,
+    manifest_rel: str,
+    manifest_data: dict[str, object],
+) -> list[Violation]:
+    """Ensure manifest external_dependencies.python packages are listed in docker/requirements.txt."""
+    ext_deps = manifest_data.get("external_dependencies")
+    if not isinstance(ext_deps, dict):
+        return []
+    py_deps = ext_deps.get("python")
+    if not isinstance(py_deps, (list, tuple)) or not py_deps:
+        return []
+
+    req_file = base / "docker" / "requirements.txt"
+    if not req_file.is_file():
+        return []
+
+    declared_reqs: set[str] = set()
+    for raw_line in req_file.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw_line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        pkg = re.split(r"[=<>!~\[;\s]", line, maxsplit=1)[0]
+        if pkg:
+            declared_reqs.add(_norm_pkg(pkg))
+
+    violations: list[Violation] = []
+    for dep in py_deps:
+        if isinstance(dep, str) and dep.strip() and _norm_pkg(dep) not in declared_reqs:
+            violations.append(
+                Violation(
+                    rule_id="ODOO19-DEP-003",
+                    severity="ERROR",
+                    path=manifest_rel,
+                    line=1,
+                    message=(
+                        f"Python external dependency {dep!r} is missing from docker/requirements.txt."
+                    ),
+                )
+            )
+    return violations
+
+
+def _check_manifest_dependencies(
+    addon_dir: Path,
+    base: Path,
+    manifest: dict[str, object] | None,
+    combined_index: dict[str, dict[str, list[str]]],
+) -> list[Violation]:
+    """Ensure every manifest dependency exists in 01_base or 02_modules."""
+    if manifest is None:
+        return []
+    deps = manifest.get("depends") or []
+    if not isinstance(deps, (list, tuple)):
+        return []
+    manifest_rel = _rel_posix(addon_dir / "__manifest__.py", base)
+    violations: list[Violation] = []
+    for dep in deps:
+        if isinstance(dep, str) and dep.strip() and dep not in combined_index:
+            violations.append(
+                Violation(
+                    rule_id="ODOO19-DEP-001",
+                    severity="ERROR",
+                    path=manifest_rel,
+                    line=1,
+                    message=f"Unknown manifest dependency {dep!r} (not found in 01_base or 02_modules).",
+                )
+            )
+    return violations
+
+
+def _check_inherit_dependencies(
+    inherit_refs: list[tuple[str, str, int]],
+    *,
+    all_local_new_models: set[str],
+    trans_deps: set[str],
+    combined_index: dict[str, dict[str, list[str]]],
+) -> list[Violation]:
+    """Ensure every _inherit model exists locally or in transitive manifest depends."""
+    allowed_models: set[str] = set(all_local_new_models)
+    for dep in trans_deps:
+        entry = combined_index.get(dep)
+        if entry:
+            allowed_models.update(entry.get("models", ()))
+
+    violations: list[Violation] = []
+    for inherited_model, rel_path, lineno in inherit_refs:
+        if inherited_model not in allowed_models:
+            violations.append(
+                Violation(
+                    rule_id="ODOO19-DEP-002",
+                    severity="ERROR",
+                    path=rel_path,
+                    line=lineno,
+                    message=(
+                        f"Inherited model {inherited_model!r} is not defined in this module "
+                        "or its transitive manifest 'depends'."
+                    ),
+                )
+            )
+    return violations
 
 
 def _check_tests_layout(addon_dir: Path, base: Path) -> list[Violation]:
@@ -317,41 +618,330 @@ def _check_tests_layout(addon_dir: Path, base: Path) -> list[Violation]:
     return violations
 
 
-def _check_python_file(
+def _extract_model_meta(class_node: ast.ClassDef) -> tuple[str | None, set[str]]:
+    """Return (new_model_name_if_new, base_names_set) for an Odoo model class."""
+    bases = set()
+    for b in class_node.bases:
+        if isinstance(b, ast.Attribute):
+            bases.add(b.attr)
+        elif isinstance(b, ast.Name):
+            bases.add(b.id)
+
+    if not (bases & ALL_MODEL_BASES):
+        return None, bases
+
+    name_val, inherit_vals = _extract_name_and_inherits(class_node)
+    if not name_val or name_val in inherit_vals:
+        return None, bases
+    return name_val, bases
+
+
+def _extract_name_and_inherits(class_node: ast.ClassDef) -> tuple[str | None, list[str]]:
+    """Extract literal _name and _inherit strings from an Odoo model class body."""
+    name_val: str | None = None
+    inherit_vals: list[str] = []
+    for stmt in class_node.body:
+        if not isinstance(stmt, ast.Assign):
+            continue
+        for target in stmt.targets:
+            if not isinstance(target, ast.Name):
+                continue
+            if (
+                target.id == "_name"
+                and isinstance(stmt.value, ast.Constant)
+                and isinstance(stmt.value.value, str)
+            ):
+                name_val = stmt.value.value
+            elif target.id == "_inherit":
+                if isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str):
+                    inherit_vals.append(stmt.value.value)
+                elif isinstance(stmt.value, (ast.List, ast.Tuple)):
+                    for elt in stmt.value.elts:
+                        if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
+                            inherit_vals.append(elt.value)
+    return name_val, inherit_vals
+
+
+def _has_comment_tag(lines: list[str], lineno: int, tag_regex: str) -> bool:
+    """Check if line or preceding line carries the given comment annotation."""
+    for idx in (lineno - 1, lineno - 2):
+        if 0 <= idx < len(lines) and re.search(tag_regex, lines[idx], re.IGNORECASE):
+            return True
+    return False
+
+
+def _has_route_review_tag(
+    lines: list[str],
+    dec_lineno: int,
+    func_lineno: int,
+    tag_regex: str,
+) -> bool:
+    """Check decorator/def lines and contiguous leading comment block for a review tag."""
+    start = max(1, dec_lineno)
+    end = min(len(lines), max(dec_lineno, func_lineno))
+    for idx in range(start - 1, end):
+        if re.search(tag_regex, lines[idx], re.IGNORECASE):
+            return True
+    idx = dec_lineno - 2
+    while idx >= 0:
+        stripped = lines[idx].strip()
+        if not stripped.startswith("#"):
+            break
+        if re.search(tag_regex, stripped, re.IGNORECASE):
+            return True
+        idx -= 1
+    return False
+
+
+def _extract_comodel(call_node: ast.Call) -> str | None:
+    """Extract constant string comodel_name from fields.Many2one/One2many/Many2many call."""
+    if call_node.args and isinstance(call_node.args[0], ast.Constant):
+        if isinstance(call_node.args[0].value, str):
+            return call_node.args[0].value
+    for kw in call_node.keywords:
+        if kw.arg == "comodel_name" and isinstance(kw.value, ast.Constant):
+            if isinstance(kw.value.value, str):
+                return kw.value.value
+    return None
+
+
+def _has_true_kwarg(call_node: ast.Call, kw_name: str) -> bool:
+    for kw in call_node.keywords:
+        if kw.arg == kw_name and isinstance(kw.value, ast.Constant) and kw.value.value is True:
+            return True
+    return False
+
+
+def _check_multi_company_class(
+    class_node: ast.ClassDef,
+    *,
+    lines: list[str],
+    rel_path: str,
+) -> tuple[list[Violation], str | None]:
+    """Check _check_company_auto and check_company=True when class defines company_id."""
+    violations: list[Violation] = []
+    if _has_comment_tag(lines, class_node.lineno, r"#\s*multi-company\s*:\s*exempt"):
+        return violations, None
+
+    name_val, inherit_vals = _extract_name_and_inherits(class_node)
+    model_name = name_val or (inherit_vals[0] if len(inherit_vals) == 1 else None)
+
+    has_company_id = False
+    has_check_company_auto = False
+    rel_fields: list[tuple[str, str | None, ast.Call, int]] = []
+
+    for stmt in class_node.body:
+        if not isinstance(stmt, ast.Assign):
+            continue
+        for target in stmt.targets:
+            if not isinstance(target, ast.Name):
+                continue
+            if (
+                target.id == "_check_company_auto"
+                and isinstance(stmt.value, ast.Constant)
+                and stmt.value.value is True
+            ):
+                has_check_company_auto = True
+            if isinstance(stmt.value, ast.Call):
+                field_type = _field_call_name(stmt.value)
+                if field_type in RELATIONAL_FIELDS:
+                    comodel = _extract_comodel(stmt.value)
+                    if target.id == "company_id" and comodel == "res.company":
+                        has_company_id = True
+                    elif target.id != "company_id":
+                        rel_fields.append((target.id, comodel, stmt.value, stmt.lineno))
+
+    if not has_company_id:
+        return violations, None
+
+    if not has_check_company_auto:
+        violations.append(
+            Violation(
+                rule_id="ODOO19-MC-001",
+                severity="ERROR",
+                path=rel_path,
+                line=class_node.lineno,
+                message=(
+                    f"Model {model_name or class_node.name!r} defines 'company_id' so it must "
+                    "set '_check_company_auto = True'."
+                ),
+            )
+        )
+
+    for field_name, comodel, call_node, lineno in rel_fields:
+        if comodel and (
+            comodel in SHARED_COMODELS or comodel.startswith(SHARED_COMODEL_PREFIXES)
+        ):
+            continue
+        if _has_comment_tag(lines, lineno, r"#\s*check-company\s*:\s*exempt"):
+            continue
+        if not _has_true_kwarg(call_node, "check_company"):
+            violations.append(
+                Violation(
+                    rule_id="ODOO19-MC-003",
+                    severity="ERROR",
+                    path=rel_path,
+                    line=lineno,
+                    message=(
+                        f"Relational field {field_name!r} on multi-company model must set "
+                        "'check_company=True' (or annotate '# check-company: exempt <reason>')."
+                    ),
+                )
+            )
+
+    return violations, model_name
+
+
+def _field_call_name(call_node: ast.Call) -> str | None:
+    if isinstance(call_node.func, ast.Attribute):
+        return call_node.func.attr
+    if isinstance(call_node.func, ast.Name):
+        return call_node.func.id
+    return None
+
+
+def _check_route_decorators(
+    func_node: ast.FunctionDef | ast.AsyncFunctionDef,
+    *,
+    lines: list[str],
+    rel_path: str,
+) -> list[Violation]:
+    """Check @http.route / @route decorators for Odoo 19 JSON-RPC and auth/CSRF reviews."""
+    violations: list[Violation] = []
+    for dec in func_node.decorator_list:
+        if not isinstance(dec, ast.Call):
+            continue
+        dec_name = _field_call_name(dec)
+        if dec_name != "route":
+            continue
+        for kw in dec.keywords:
+            if kw.arg == "type" and isinstance(kw.value, ast.Constant) and kw.value.value == "json":
+                violations.append(
+                    Violation(
+                        rule_id="ODOO19-PY-008",
+                        severity="ERROR",
+                        path=rel_path,
+                        line=dec.lineno,
+                        message="@route(type='json') is deprecated in Odoo 19; use type='jsonrpc'.",
+                    )
+                )
+            elif (
+                kw.arg == "auth"
+                and isinstance(kw.value, ast.Constant)
+                and kw.value.value in {"public", "none"}
+            ):
+                if not _has_route_review_tag(
+                    lines, dec.lineno, func_node.lineno, r"#\s*auth-review\s*:"
+                ):
+                    violations.append(
+                        Violation(
+                            rule_id="ODOO19-SEC-004",
+                            severity="ERROR",
+                            path=rel_path,
+                            line=dec.lineno,
+                            message=(
+                                f"Route with auth={kw.value.value!r} requires an explicit "
+                                "'# auth-review: <reason>' comment."
+                            ),
+                        )
+                    )
+            elif (
+                kw.arg == "csrf"
+                and isinstance(kw.value, ast.Constant)
+                and kw.value.value is False
+            ):
+                if not _has_route_review_tag(
+                    lines, dec.lineno, func_node.lineno, r"#\s*csrf-review\s*:"
+                ):
+                    violations.append(
+                        Violation(
+                            rule_id="ODOO19-SEC-004",
+                            severity="ERROR",
+                            path=rel_path,
+                            line=dec.lineno,
+                            message=(
+                                "Route with csrf=False requires an explicit "
+                                "'# csrf-review: <reason>' comment."
+                            ),
+                        )
+                    )
+    return violations
+
+
+def _check_python_ast(
     py_file: Path,
     addon_dir: Path,
     base: Path,
-) -> tuple[list[Violation], list[tuple[str, str, int]]]:
-    """Run AST checks for Odoo 19 anti-patterns and collect new concrete models."""
+    *,
+    rel_in_addon: str,
+    lines: list[str],
+    tree: ast.Module,
+) -> tuple[
+    list[Violation],
+    list[tuple[str, str, int]],
+    list[tuple[str, str, int]],
+    list[tuple[str, str, int]],
+]:
+    """Run AST checks for Odoo 19 anti-patterns and collect ACL/inherit/MC metadata."""
     violations: list[Violation] = []
-    concrete_models: list[tuple[str, str, int]] = []
-    rel_in_addon = py_file.relative_to(addon_dir).as_posix()
+    acl_models: list[tuple[str, str, int]] = []
+    inherit_refs: list[tuple[str, str, int]] = []
+    mc_models: list[tuple[str, str, int]] = []
+
     rel_path = _rel_posix(py_file, base)
     is_test_file = rel_in_addon.startswith("tests/")
     is_runtime_code = rel_in_addon.startswith(("models/", "wizard/", "wizards/", "controllers/"))
 
-    source = py_file.read_text(encoding="utf-8")
-    lines = source.splitlines()
-    try:
-        tree = ast.parse(source, filename=str(py_file))
-    except SyntaxError as exc:
-        violations.append(
-            Violation(
-                rule_id="ODOO19-PY-SYNTAX",
-                severity="ERROR",
-                path=rel_path,
-                line=exc.lineno or 1,
-                message=f"Python syntax error: {exc.msg}",
-            )
-        )
-        return violations, concrete_models
-
     for node in ast.walk(tree):
-        if isinstance(node, ast.ClassDef):
-            model_name = _extract_new_concrete_model(node)
-            if model_name:
-                concrete_models.append((model_name, rel_path, node.lineno))
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "odoo.osv" or alias.name.startswith("odoo.osv."):
+                    violations.append(
+                        Violation(
+                            rule_id="ODOO19-PY-006",
+                            severity="ERROR",
+                            path=rel_path,
+                            line=node.lineno,
+                            message="'odoo.osv' is deprecated in Odoo 19; use 'odoo.fields.Domain'.",
+                        )
+                    )
+
+        elif isinstance(node, ast.ImportFrom):
+            if node.module and (
+                node.module == "odoo.osv" or node.module.startswith("odoo.osv.")
+            ):
+                violations.append(
+                    Violation(
+                        rule_id="ODOO19-PY-006",
+                        severity="ERROR",
+                        path=rel_path,
+                        line=node.lineno,
+                        message="'odoo.osv' is deprecated in Odoo 19; use 'odoo.fields.Domain'.",
+                    )
+                )
+
+        elif isinstance(node, ast.ClassDef):
+            new_model, bases = _extract_model_meta(node)
+            if new_model and (bases & ACL_MODEL_BASES):
+                acl_models.append((new_model, rel_path, node.lineno))
+            if bases & ALL_MODEL_BASES:
+                name_val, inherit_vals = _extract_name_and_inherits(node)
+                for inh in inherit_vals:
+                    if name_val and inh == name_val and not _is_extension_class(node):
+                        continue
+                    inherit_refs.append((inh, rel_path, node.lineno))
+                if is_runtime_code and ("Model" in bases):
+                    mc_viols, mc_model = _check_multi_company_class(
+                        node, lines=lines, rel_path=rel_path
+                    )
+                    violations.extend(mc_viols)
+                    if mc_model:
+                        mc_models.append((mc_model, rel_path, node.lineno))
             violations.extend(_check_class_body(node, rel_path))
+
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if is_runtime_code and not is_test_file:
+                violations.extend(_check_route_decorators(node, lines=lines, rel_path=rel_path))
 
         elif isinstance(node, ast.Attribute):
             if node.attr == "_cr":
@@ -397,42 +987,12 @@ def _check_python_file(
                 )
             )
 
-    return violations, concrete_models
+    return violations, acl_models, inherit_refs, mc_models
 
 
-def _extract_new_concrete_model(class_node: ast.ClassDef) -> str | None:
-    """Return _name if class defines a new concrete models.Model (not Transient/Abstract/extension)."""
-    is_concrete_model = any(
-        (isinstance(b, ast.Attribute) and b.attr == "Model")
-        or (isinstance(b, ast.Name) and b.id == "Model")
-        for b in class_node.bases
-    )
-    if not is_concrete_model:
-        return None
-
-    name_val: str | None = None
-    inherit_vals: set[str] = set()
-    for stmt in class_node.body:
-        if not isinstance(stmt, ast.Assign):
-            continue
-        for target in stmt.targets:
-            if not isinstance(target, ast.Name):
-                continue
-            if target.id == "_name" and isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str):
-                name_val = stmt.value.value
-            elif target.id == "_inherit":
-                if isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str):
-                    inherit_vals.add(stmt.value.value)
-                elif isinstance(stmt.value, (ast.List, ast.Tuple)):
-                    for elt in stmt.value.elts:
-                        if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
-                            inherit_vals.add(elt.value)
-
-    if not name_val:
-        return None
-    if name_val in inherit_vals:
-        return None
-    return name_val
+def _is_extension_class(class_node: ast.ClassDef) -> bool:
+    name_val, inherit_vals = _extract_name_and_inherits(class_node)
+    return bool(inherit_vals) and (name_val is None or name_val in inherit_vals)
 
 
 def _check_class_body(class_node: ast.ClassDef, rel_path: str) -> list[Violation]:
@@ -478,7 +1038,7 @@ def _check_call_node(
     is_test_file: bool,
     is_runtime_code: bool,
 ) -> list[Violation]:
-    """Check dangerous or deprecated calls (sudo, execute SQL, commit)."""
+    """Check dangerous or deprecated calls (sudo, execute SQL, commit, read_group, access API)."""
     violations: list[Violation] = []
     if not isinstance(node.func, ast.Attribute):
         return violations
@@ -511,6 +1071,34 @@ def _check_call_node(
                 )
             )
 
+    elif attr == "read_group" and is_runtime_code and not is_test_file:
+        violations.append(
+            Violation(
+                rule_id="ODOO19-PY-007",
+                severity="ERROR",
+                path=rel_path,
+                line=node.lineno,
+                message=(
+                    "'read_group()' is deprecated in Odoo 19; "
+                    "use '_read_group()' or 'formatted_read_group()'."
+                ),
+            )
+        )
+
+    elif attr in {"check_access_rights", "check_access_rule", "_filter_access_rules"}:
+        violations.append(
+            Violation(
+                rule_id="ODOO19-PY-009",
+                severity="ERROR",
+                path=rel_path,
+                line=node.lineno,
+                message=(
+                    f"'{attr}()' is deprecated in Odoo 18/19; "
+                    "use 'check_access()', 'has_access()', or '_filtered_access()'."
+                ),
+            )
+        )
+
     elif attr in {"execute", "execute_query"} and node.args:
         if _looks_like_cursor(node.func.value) or attr == "execute_query":
             first_arg = node.args[0]
@@ -533,10 +1121,7 @@ def _check_call_node(
 
 def _has_sudo_justification(lines: list[str], lineno: int) -> bool:
     """Return True if line or previous line carries '# sudo:' justification."""
-    for idx in (lineno - 1, lineno - 2):
-        if 0 <= idx < len(lines) and re.search(r"#\s*sudo\s*:", lines[idx], re.IGNORECASE):
-            return True
-    return False
+    return _has_comment_tag(lines, lineno, r"#\s*sudo\s*:")
 
 
 def _looks_like_cursor(expr: ast.AST) -> bool:
@@ -563,21 +1148,74 @@ def _is_dynamic_sql_expr(expr: ast.AST) -> bool:
     return False
 
 
+def _validate_cross_module_ref(
+    qualified_id: str,
+    *,
+    addon_name: str,
+    rel_path: str,
+    lineno: int,
+    combined_index: dict[str, dict[str, list[str]]] | None,
+    trans_deps: set[str] | None,
+) -> list[Violation]:
+    """Validate mod.xml_id against transitive depends and target module XML IDs."""
+    if combined_index is None or trans_deps is None:
+        return []
+    match = QUALIFIED_XML_ID_RE.match(qualified_id)
+    if not match:
+        return []
+    target_mod, xml_id = match.group(1), match.group(2)
+    if target_mod == addon_name:
+        return []
+
+    violations: list[Violation] = []
+    if target_mod not in trans_deps:
+        violations.append(
+            Violation(
+                rule_id="ODOO19-XML-006",
+                severity="ERROR",
+                path=rel_path,
+                line=lineno,
+                message=(
+                    f"Cross-module XML ID {qualified_id!r} references {target_mod!r}, "
+                    "which is not in transitive manifest 'depends'."
+                ),
+            )
+        )
+    if target_mod in combined_index:
+        known_ids = combined_index[target_mod].get("xml_ids", [])
+        is_dynamic_module_id = (
+            target_mod == "base"
+            and xml_id.startswith("module_")
+            and xml_id[len("module_") :] in combined_index
+        )
+        if xml_id not in known_ids and not is_dynamic_module_id:
+            violations.append(
+                Violation(
+                    rule_id="ODOO19-XML-007",
+                    severity="ERROR",
+                    path=rel_path,
+                    line=lineno,
+                    message=f"XML ID {qualified_id!r} was not found in module {target_mod!r}.",
+                )
+            )
+    return violations
+
+
 def _check_security_acl(
     addon_dir: Path,
     base: Path,
     manifest: dict[str, object] | None,
-    concrete_models: list[tuple[str, str, int]],
+    acl_models: list[tuple[str, str, int]],
+    *,
+    combined_index: dict[str, dict[str, list[str]]] | None = None,
+    trans_deps: set[str] | None = None,
 ) -> list[Violation]:
-    """Verify every new concrete model has an entry in security/ir.model.access.csv."""
-    if not concrete_models:
-        return []
-
+    """Verify every new concrete/transient model has valid ACL rows with groups."""
     violations: list[Violation] = []
     acl_path = addon_dir / "security" / "ir.model.access.csv"
     acl_rel = _rel_posix(acl_path, base)
 
-    if manifest is not None:
+    if acl_models and manifest is not None:
         data_files = manifest.get("data") or []
         if isinstance(data_files, list) and "security/ir.model.access.csv" not in data_files:
             violations.append(
@@ -587,23 +1225,21 @@ def _check_security_acl(
                     path=_rel_posix(addon_dir / "__manifest__.py", base),
                     line=1,
                     message=(
-                        "Module defines concrete models so 'security/ir.model.access.csv' "
+                        "Module defines concrete/transient models so 'security/ir.model.access.csv' "
                         "must be listed in manifest 'data'."
                     ),
                 )
             )
 
     if not acl_path.is_file():
-        for model_name, model_path, lineno in concrete_models:
+        for model_name, model_path, lineno in acl_models:
             violations.append(
                 Violation(
                     rule_id="ODOO19-SEC-001",
                     severity="ERROR",
                     path=model_path,
                     line=lineno,
-                    message=(
-                        f"Model {model_name!r} has no security/ir.model.access.csv file."
-                    ),
+                    message=f"Model {model_name!r} has no security/ir.model.access.csv file.",
                 )
             )
         return violations
@@ -622,12 +1258,52 @@ def _check_security_acl(
                 )
             )
             return violations
-        for row in reader:
+
+        for row_num, row in enumerate(reader, start=2):
             model_id = (row.get("model_id:id") or "").strip()
+            group_id = (row.get("group_id:id") or "").strip()
             if model_id:
                 declared_models.add(model_id)
+                violations.extend(
+                    _validate_cross_module_ref(
+                        model_id,
+                        addon_name=addon_dir.name,
+                        rel_path=acl_rel,
+                        lineno=row_num,
+                        combined_index=combined_index,
+                        trans_deps=trans_deps,
+                    )
+                )
+            if group_id:
+                violations.extend(
+                    _validate_cross_module_ref(
+                        group_id,
+                        addon_name=addon_dir.name,
+                        rel_path=acl_rel,
+                        lineno=row_num,
+                        combined_index=combined_index,
+                        trans_deps=trans_deps,
+                    )
+                )
+            grants_perm = any(
+                (row.get(col) or "").strip() == "1"
+                for col in ("perm_read", "perm_write", "perm_create", "perm_unlink")
+            )
+            if grants_perm and not group_id:
+                violations.append(
+                    Violation(
+                        rule_id="ODOO19-SEC-005",
+                        severity="ERROR",
+                        path=acl_rel,
+                        line=row_num,
+                        message=(
+                            "Access rule granting permissions must specify a non-empty 'group_id:id' "
+                            "(groupless ACLs are deprecated in Odoo 19)."
+                        ),
+                    )
+                )
 
-    for model_name, model_path, lineno in concrete_models:
+    for model_name, model_path, lineno in acl_models:
         expected_xml_id = f"model_{model_name.replace('.', '_')}"
         if expected_xml_id not in declared_models and not any(
             m.endswith(f".{expected_xml_id}") for m in declared_models
@@ -647,10 +1323,21 @@ def _check_security_acl(
     return violations
 
 
-def _check_xml_file(xml_file: Path, base: Path) -> list[Violation]:
-    """Validate XML well-formedness and Odoo 19 XML view/QWeb standards."""
+def _check_xml_file(
+    xml_file: Path,
+    *,
+    addon_dir: Path,
+    base: Path,
+    combined_index: dict[str, dict[str, list[str]]] | None = None,
+    trans_deps: set[str] | None = None,
+) -> tuple[list[Violation], set[str]]:
+    """Validate XML well-formedness, Odoo 19 XML rules, cross-module refs, and ir.rule MC."""
     violations: list[Violation] = []
+    mc_rule_models: set[str] = set()
     rel_path = _rel_posix(xml_file, base)
+    rel_parts = xml_file.relative_to(addon_dir).parts
+    is_static_or_test = "static" in rel_parts or "tests" in rel_parts
+
     try:
         parser = etree.XMLParser(resolve_entities=False, no_network=True)
         tree = etree.parse(str(xml_file), parser=parser)
@@ -664,7 +1351,7 @@ def _check_xml_file(xml_file: Path, base: Path) -> list[Violation]:
                 message=f"XML syntax error: {exc}",
             )
         )
-        return violations
+        return violations, mc_rule_models
 
     root = tree.getroot()
     if root.tag == "openerp":
@@ -717,6 +1404,160 @@ def _check_xml_file(xml_file: Path, base: Path) -> list[Violation]:
                 )
             )
 
+        if not is_static_or_test:
+            for attr_name in ("ref", "parent", "action"):
+                val = (elem.attrib.get(attr_name) or "").strip()
+                if val and QUALIFIED_XML_ID_RE.match(val):
+                    violations.extend(
+                        _validate_cross_module_ref(
+                            val,
+                            addon_name=addon_dir.name,
+                            rel_path=rel_path,
+                            lineno=lineno,
+                            combined_index=combined_index,
+                            trans_deps=trans_deps,
+                        )
+                    )
+            if elem.tag == "record":
+                rec_id = (elem.attrib.get("id") or "").strip()
+                if rec_id and QUALIFIED_XML_ID_RE.match(rec_id):
+                    violations.extend(
+                        _validate_cross_module_ref(
+                            rec_id,
+                            addon_name=addon_dir.name,
+                            rel_path=rel_path,
+                            lineno=lineno,
+                            combined_index=combined_index,
+                            trans_deps=trans_deps,
+                        )
+                    )
+                if elem.attrib.get("model") == "ir.rule":
+                    mc_model = _extract_mc_rule_model(elem)
+                    if mc_model:
+                        mc_rule_models.add(mc_model)
+            groups_attr = (elem.attrib.get("groups") or "").strip()
+            if groups_attr:
+                for token in groups_attr.split(","):
+                    cleaned = token.strip().lstrip("!")
+                    if QUALIFIED_XML_ID_RE.match(cleaned):
+                        violations.extend(
+                            _validate_cross_module_ref(
+                                cleaned,
+                                addon_name=addon_dir.name,
+                                rel_path=rel_path,
+                                lineno=lineno,
+                                combined_index=combined_index,
+                                trans_deps=trans_deps,
+                            )
+                        )
+            eval_attr = elem.attrib.get("eval") or ""
+            if eval_attr:
+                for match in EVAL_REF_RE.finditer(eval_attr):
+                    violations.extend(
+                        _validate_cross_module_ref(
+                            match.group(1),
+                            addon_name=addon_dir.name,
+                            rel_path=rel_path,
+                            lineno=lineno,
+                            combined_index=combined_index,
+                            trans_deps=trans_deps,
+                        )
+                    )
+
+    return violations, mc_rule_models
+
+
+def _extract_mc_rule_model(record_elem: etree._Element) -> str | None:
+    """Return local model XML ID (e.g. 'model_foo_bar') if an ir.rule <record> filters on company_ids."""
+    model_ref: str | None = None
+    has_company_ids = False
+    for field_elem in record_elem.findall("field"):
+        fname = field_elem.attrib.get("name")
+        if fname == "model_id":
+            model_ref = (field_elem.attrib.get("ref") or "").strip()
+        elif fname == "domain_force":
+            domain_txt = (field_elem.text or "") + " " + (field_elem.attrib.get("eval") or "")
+            if "company_ids" in domain_txt:
+                has_company_ids = True
+    if not (model_ref and has_company_ids):
+        return None
+    local_ref = model_ref.split(".", 1)[-1]
+    return local_ref if local_ref.startswith("model_") else None
+
+
+def _check_migrations(addon_dir: Path, base: Path) -> list[Violation]:
+    """Validate OCA/Odoo 19 migration folder versions and migrate(cr, version) scripts."""
+    mig_dir = addon_dir / "migrations"
+    if not mig_dir.is_dir():
+        return []
+
+    violations: list[Violation] = []
+    for sub in sorted(mig_dir.iterdir()):
+        if not sub.is_dir() or sub.name == "__pycache__":
+            continue
+        sub_rel = _rel_posix(sub, base)
+        if not MANIFEST_VERSION_RE.match(sub.name):
+            violations.append(
+                Violation(
+                    rule_id="ODOO19-MIG-001",
+                    severity="ERROR",
+                    path=sub_rel,
+                    line=1,
+                    message=(
+                        f"Migration folder {sub.name!r} must match Odoo 19 version "
+                        "format '19.0.x.y.z'."
+                    ),
+                )
+            )
+            continue
+
+        for py_file in sorted(sub.glob("*.py")):
+            if py_file.name == "__init__.py":
+                continue
+            py_rel = _rel_posix(py_file, base)
+            if not MIGRATION_FILE_RE.match(py_file.name):
+                violations.append(
+                    Violation(
+                        rule_id="ODOO19-MIG-001",
+                        severity="ERROR",
+                        path=py_rel,
+                        line=1,
+                        message=(
+                            f"Migration script {py_file.name!r} must match "
+                            "'^(pre|post|end)-.*\\.py$'."
+                        ),
+                    )
+                )
+                continue
+            try:
+                tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+            except SyntaxError as exc:
+                violations.append(
+                    Violation(
+                        rule_id="ODOO19-MIG-001",
+                        severity="ERROR",
+                        path=py_rel,
+                        line=exc.lineno or 1,
+                        message=f"Syntax error in migration script: {exc.msg}",
+                    )
+                )
+                continue
+            has_migrate_fn = any(
+                isinstance(stmt, ast.FunctionDef)
+                and stmt.name == "migrate"
+                and len(stmt.args.args) >= 2
+                for stmt in tree.body
+            )
+            if not has_migrate_fn:
+                violations.append(
+                    Violation(
+                        rule_id="ODOO19-MIG-001",
+                        severity="ERROR",
+                        path=py_rel,
+                        line=1,
+                        message="Migration script must define top-level 'def migrate(cr, version):'.",
+                    )
+                )
     return violations
 
 

@@ -31,18 +31,24 @@ repos:
     hooks:
       - id: pylint-odoo-mandatory
         name: pylint-odoo (OCA 19.0 mandatory)
-        entry: .venv/Scripts/python.exe -m pylint --rcfile=.pylintrc-mandatory
+        entry: uv run --no-sync python -m pylint --rcfile=.pylintrc-mandatory
         language: system
         types: [python]
       - id: oca-checks-odoo-module
         name: oca-checks-odoo-module
-        entry: .venv/Scripts/oca-checks-odoo-module.exe
+        entry: uv run --no-sync oca-checks-odoo-module
         language: system
         files: \.(csv|xml)$|/__(manifest|openerp)__\.py$
         require_serial: true
+      - id: oca-checks-po
+        name: oca-checks-po
+        entry: uv run --no-sync oca-checks-po
+        language: system
+        files: \.pot?$
+        require_serial: true
       - id: odoo19-structural-gate
         name: Odoo 19 structural & AST gate
-        entry: .venv/Scripts/python.exe -m harness.checks.odoo19_structural
+        entry: uv run --no-sync python -m harness.checks.odoo19_structural
         language: system
         pass_filenames: false
       - id: prettier-check

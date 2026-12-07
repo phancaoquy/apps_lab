@@ -9,8 +9,9 @@ import sys
 from pathlib import Path
 
 from harness.checks.odoo19_structural import check_addons
+from harness.runner import find_node_bin, find_venv_bin
 
-WATCHED_SUFFIXES = {".py", ".xml", ".csv"}
+WATCHED_SUFFIXES = {".py", ".xml", ".csv", ".js", ".po", ".pot"}
 
 
 def _repo_root() -> Path:
@@ -23,16 +24,6 @@ def _is_inside(target: Path, parent: Path) -> bool:
         return True
     except ValueError:
         return False
-
-
-def _ruff_exe(root: Path) -> str:
-    win_exe = root / ".venv" / "Scripts" / "ruff.exe"
-    if win_exe.is_file():
-        return str(win_exe)
-    posix_exe = root / ".venv" / "bin" / "ruff"
-    if posix_exe.is_file():
-        return str(posix_exe)
-    return "ruff"
 
 
 def evaluate_post_tool(payload: dict[str, object], repo_root: Path | None = None) -> dict[str, str]:
@@ -69,13 +60,14 @@ def evaluate_post_tool(payload: dict[str, object], repo_root: Path | None = None
         return {}
 
     findings: list[str] = []
+    suffix = target_path.suffix.lower()
 
-    if target_path.suffix.lower() == ".py":
+    if suffix == ".py":
         env = os.environ.copy()
         env["PYTHONUTF8"] = "1"
         proc = subprocess.run(
             [
-                _ruff_exe(root),
+                find_venv_bin("ruff", root),
                 "check",
                 "--config",
                 str(root / ".ruff.toml"),
@@ -94,11 +86,53 @@ def evaluate_post_tool(payload: dict[str, object], repo_root: Path | None = None
             if output:
                 findings.append("[ruff]\n" + output)
 
-    violations = check_addons([target_path], repo_root=root)
-    if violations:
-        findings.append(
-            "[odoo19-structural]\n" + "\n".join(v.format_line() for v in violations)
+    elif suffix == ".js":
+        proc = subprocess.run(
+            [
+                find_node_bin("eslint", root),
+                "--config",
+                str(root / "eslint.config.cjs"),
+                str(target_path),
+            ],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
         )
+        if proc.returncode != 0:
+            output = (proc.stdout or proc.stderr).strip()
+            if output:
+                findings.append("[eslint]\n" + output)
+
+    elif suffix in {".po", ".pot"}:
+        env = os.environ.copy()
+        env["PYTHONUTF8"] = "1"
+        proc = subprocess.run(
+            [
+                find_venv_bin("oca-checks-po", root),
+                str(target_path),
+            ],
+            cwd=str(root),
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
+        )
+        if proc.returncode != 0:
+            output = (proc.stdout or proc.stderr).strip()
+            if output:
+                findings.append("[oca-checks-po]\n" + output)
+
+    if suffix in {".py", ".xml", ".csv"}:
+        violations = check_addons([target_path], repo_root=root)
+        if violations:
+            findings.append(
+                "[odoo19-structural]\n" + "\n".join(v.format_line() for v in violations)
+            )
 
     if not findings:
         return {}

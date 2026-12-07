@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import time
 from dataclasses import asdict, dataclass
@@ -13,6 +14,7 @@ from pathlib import Path
 from typing import Iterable
 
 from harness.checks.odoo19_structural import check_addons, discover_addon_dirs
+from harness.checks.spec_check import check_spec_for_addon
 
 PRETTIER_EXTENSIONS = {
     ".css",
@@ -60,26 +62,35 @@ def get_repo_root() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+def find_venv_bin(name: str, repo_root: Path) -> str:
+    """Resolve an executable inside .venv/Scripts or .venv/bin, falling back to PATH."""
+    for candidate in (
+        repo_root / ".venv" / "Scripts" / f"{name}.exe",
+        repo_root / ".venv" / "Scripts" / name,
+        repo_root / ".venv" / "bin" / name,
+    ):
+        if candidate.is_file():
+            return str(candidate)
+    return shutil.which(name) or name
+
+
+def find_node_bin(name: str, repo_root: Path) -> str:
+    """Resolve an executable inside node_modules/.bin, falling back to PATH."""
+    for candidate in (
+        repo_root / "node_modules" / ".bin" / f"{name}.cmd",
+        repo_root / "node_modules" / ".bin" / name,
+    ):
+        if candidate.is_file():
+            return str(candidate)
+    return shutil.which(name) or name
+
+
 def _venv_bin(name: str, repo_root: Path) -> str:
-    """Resolve an executable inside .venv/Scripts or .venv/bin."""
-    win_candidate = repo_root / ".venv" / "Scripts" / f"{name}.exe"
-    if win_candidate.is_file():
-        return str(win_candidate)
-    posix_candidate = repo_root / ".venv" / "bin" / name
-    if posix_candidate.is_file():
-        return str(posix_candidate)
-    return name
+    return find_venv_bin(name, repo_root)
 
 
 def _node_bin(name: str, repo_root: Path) -> str:
-    """Resolve an executable inside node_modules/.bin."""
-    win_candidate = repo_root / "node_modules" / ".bin" / f"{name}.cmd"
-    if win_candidate.is_file():
-        return str(win_candidate)
-    posix_candidate = repo_root / "node_modules" / ".bin" / name
-    if posix_candidate.is_file():
-        return str(posix_candidate)
-    return name
+    return find_node_bin(name, repo_root)
 
 
 def _run_cmd(
@@ -152,6 +163,7 @@ def run_static_gates(
     python_exe = _venv_bin("python", root)
     ruff_exe = _venv_bin("ruff", root)
     oca_checks_exe = _venv_bin("oca-checks-odoo-module", root)
+    oca_checks_po_exe = _venv_bin("oca-checks-po", root)
     prettier_exe = _node_bin("prettier", root)
     eslint_exe = _node_bin("eslint", root)
 
@@ -306,6 +318,65 @@ def run_static_gates(
             )
         )
 
+    po_files = _collect_files(addon_dirs, {".po", ".pot"})
+    if po_files:
+        po_cmd = [
+            oca_checks_po_exe,
+            *(["--fix"] if fix else []),
+            *[str(p) for p in po_files],
+        ]
+        rc, dur, out, err = _run_cmd(po_cmd, cwd=root)
+        results.append(
+            GateResult(
+                name="oca-checks-po",
+                passed=(rc == 0),
+                duration_s=dur,
+                command=po_cmd,
+                stdout=out,
+                stderr=err,
+            )
+        )
+    else:
+        results.append(
+            GateResult(
+                name="oca-checks-po",
+                passed=True,
+                skipped=True,
+                duration_s=0.0,
+                command=[],
+                stdout="No .po/.pot files in targets.",
+            )
+        )
+
+    spec_addons = [d for d in addon_dirs if (root / "specs" / f"{d.name}.md").is_file()]
+    if spec_addons:
+        start = time.monotonic()
+        spec_violations = []
+        for d in spec_addons:
+            spec_violations.extend(check_spec_for_addon(d.name, d, repo_root=root))
+        dur = round(time.monotonic() - start, 3)
+        results.append(
+            GateResult(
+                name="spec-traceability",
+                passed=not any(v.severity == "ERROR" for v in spec_violations),
+                duration_s=dur,
+                command=[python_exe, "-m", "harness.cli", "check-spec"],
+                stdout="\n".join(v.format_line() for v in spec_violations),
+                details={"violation_count": len(spec_violations)},
+            )
+        )
+    else:
+        results.append(
+            GateResult(
+                name="spec-traceability",
+                passed=True,
+                skipped=True,
+                duration_s=0.0,
+                command=[],
+                stdout="No matching specs/<module>.md found.",
+            )
+        )
+
     return results
 
 
@@ -350,6 +421,21 @@ def run_runtime_gate(
     compose_base = ["docker", "compose", "-f", str(compose_file), "--profile", "test"]
     test_db = f"test_{module_name}_{int(time.time())}"
 
+    build_cmd = [*compose_base, "build", "odoo-test"]
+    rc_b, dur_b, out_b, err_b = _run_cmd(build_cmd, cwd=root, timeout=600)
+    results.append(
+        GateResult(
+            name="docker-test-build",
+            passed=(rc_b == 0),
+            duration_s=dur_b,
+            command=build_cmd,
+            stdout=out_b,
+            stderr=err_b,
+        )
+    )
+    if rc_b != 0:
+        return results
+
     up_cmd = [*compose_base, "up", "-d", "--wait", "db-test"]
     rc, dur, out, err = _run_cmd(up_cmd, cwd=root, timeout=120)
     results.append(
@@ -373,7 +459,8 @@ def run_runtime_gate(
             "odoo-test",
             "odoo",
             "-c",
-            "/etc/odoo/odoo.conf",
+            "/etc/odoo/odoo.test.conf",
+            "--db_host=db-test",
             "-d",
             test_db,
             "-i",
@@ -415,7 +502,8 @@ def run_runtime_gate(
                 "odoo-test",
                 "odoo",
                 "-c",
-                "/etc/odoo/odoo.conf",
+                "/etc/odoo/odoo.test.conf",
+                "--db_host=db-test",
                 "-d",
                 test_db,
                 "-u",
@@ -457,6 +545,33 @@ def run_runtime_gate(
     return results
 
 
+def _git_metadata(repo_root: Path) -> tuple[str, bool]:
+    """Return (short_commit_sha, is_dirty) for evidence provenance."""
+    commit = "unknown"
+    dirty = False
+    try:
+        rc_c, _, out_c, _ = _run_cmd(["git", "rev-parse", "--short", "HEAD"], cwd=repo_root, timeout=5)
+        if rc_c == 0 and out_c.strip():
+            commit = out_c.strip()
+        rc_s, _, out_s, _ = _run_cmd(["git", "status", "--porcelain"], cwd=repo_root, timeout=5)
+        if rc_s == 0:
+            dirty = bool(out_s.strip())
+    except Exception:
+        pass
+    return commit, dirty
+
+
+def _resolve_stage2_status(gate_results: list[GateResult]) -> str:
+    runtime_gates = [
+        g
+        for g in gate_results
+        if g.name in {"odoo19-runtime-stage2", "odoo19-install-and-test", "odoo19-upgrade", "docker-daemon"}
+    ]
+    if not runtime_gates or any(g.name == "odoo19-runtime-stage2" and g.skipped for g in runtime_gates):
+        return "DEFERRED_TO_CI_OR_SERVER"
+    return "PASS" if all(g.passed for g in runtime_gates) else "FAIL"
+
+
 def write_evidence(
     module_name: str,
     gate_results: list[GateResult],
@@ -471,10 +586,15 @@ def write_evidence(
     now = datetime.now(timezone.utc)
     stamp = now.strftime("%Y%m%dT%H%M%SZ")
     all_passed = all(g.passed for g in gate_results)
+    git_commit, git_dirty = _git_metadata(root)
+    stage2_status = _resolve_stage2_status(gate_results)
 
     payload = {
         "module": module_name,
         "timestamp_utc": now.isoformat(),
+        "git_commit": git_commit,
+        "git_dirty": git_dirty,
+        "stage2_status": stage2_status,
         "passed": all_passed,
         "gates": [g.to_dict() for g in gate_results],
     }
@@ -486,6 +606,8 @@ def write_evidence(
         f"# Verification Evidence: `{module_name}`",
         "",
         f"- **Timestamp (UTC)**: {now.isoformat()}",
+        f"- **Git Commit**: `{git_commit}` ({'dirty' if git_dirty else 'clean'})",
+        f"- **Stage 2 Status**: `{stage2_status}`",
         f"- **Overall Status**: {'PASS' if all_passed else 'FAIL'}",
         "",
         "| Gate | Status | Duration (s) | Notes |",

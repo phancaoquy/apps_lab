@@ -21,6 +21,8 @@ node_modules/
 
 # Docker & local env
 .env
+docker/.env
+docker/odoo.prod.conf
 docker/data/
 
 # Logs & patches

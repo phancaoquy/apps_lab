@@ -1,0 +1,68 @@
+name: CD Deploy Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      modules_to_upgrade:
+        description: "Comma-separated Odoo modules to upgrade (-u), e.g. base or my_mod"
+        required: true
+      ref:
+        description: "Git ref (branch, tag, or commit SHA) to deploy"
+        required: false
+        default: "main"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate deployment configuration
+        shell: bash
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          set -euo pipefail
+          missing=()
+          [[ -z "${DEPLOY_HOST}" ]] && missing+=("DEPLOY_HOST")
+          [[ -z "${DEPLOY_USER}" ]] && missing+=("DEPLOY_USER")
+          [[ -z "${DEPLOY_SSH_KEY}" ]] && missing+=("DEPLOY_SSH_KEY")
+          [[ -z "${DEPLOY_PATH}" ]] && missing+=("DEPLOY_PATH")
+          if [[ ${#missing[@]} -gt 0 ]]; then
+            echo "::error::Production environment secrets not configured: ${missing[*]}. See docker/RUNBOOK.md."
+            exit 1
+          fi
+
+      - name: Resolve target ref and modules
+        id: target
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "ref=${{ inputs.ref }}" >> "${GITHUB_OUTPUT}"
+          echo "modules=${{ inputs.modules_to_upgrade }}" >> "${GITHUB_OUTPUT}"
+
+      - name: Deploy & upgrade via SSH
+        shell: bash
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          TARGET_REF: ${{ steps.target.outputs.ref }}
+          MODULES: ${{ steps.target.outputs.modules }}
+        run: |
+          set -euo pipefail
+          install -d -m 0700 ~/.ssh
+          printf '%s\n' "${DEPLOY_SSH_KEY}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          port="${DEPLOY_PORT:-22}"
+          ssh-keyscan -p "${port}" -H "${DEPLOY_HOST}" >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${port}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "set -euo pipefail; cd '${DEPLOY_PATH}'; git fetch --tags origin; git checkout '${TARGET_REF}'; git pull --ff-only origin '${TARGET_REF}' || true; bash docker/scripts/upgrade.sh '${MODULES}'"
+          rm -f ~/.ssh/deploy_key
