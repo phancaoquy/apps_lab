@@ -1,0 +1,65 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: odoo
+    volumes:
+      - odoo_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U odoo -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  odoo:
+    image: odoo:19.0
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8069:8069"
+    environment:
+      HOST: db
+      USER: odoo
+      PASSWORD: odoo
+    volumes:
+      - ../02_modules/apps:/mnt/extra-addons/apps
+      - ../02_modules/custom:/mnt/extra-addons/custom
+      - ./odoo.conf:/etc/odoo/odoo.conf:ro
+      - odoo_web_data:/var/lib/odoo
+
+  db-test:
+    image: postgres:16-alpine
+    profiles: ["test"]
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: odoo
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U odoo -d postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  odoo-test:
+    image: odoo:19.0
+    profiles: ["test"]
+    depends_on:
+      db-test:
+        condition: service_healthy
+    environment:
+      HOST: db-test
+      USER: odoo
+      PASSWORD: odoo
+    volumes:
+      - ../02_modules/apps:/mnt/extra-addons/apps:ro
+      - ../02_modules/custom:/mnt/extra-addons/custom:ro
+      - ./odoo.conf:/etc/odoo/odoo.conf:ro
+
+volumes:
+  odoo_pg_data:
+  odoo_web_data:

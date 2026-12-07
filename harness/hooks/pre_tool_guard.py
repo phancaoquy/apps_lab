@@ -1,0 +1,81 @@
+"""PreToolUse guardrail hook: protects 01_base/ and blocks destructive git flags."""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+DANGEROUS_COMMAND_PATTERNS = (
+    (re.compile(r"--no-verify\b"), "do not bypass pre-commit hooks (--no-verify)."),
+    (re.compile(r"\bgit\s+push\b[^\n]*(--force\b|-f\b)"), "force push is blocked."),
+    (re.compile(r"\bgit\s+reset\s+--hard\b"), "destructive git reset --hard is blocked."),
+)
+
+
+def _repo_root() -> Path:
+    return Path(__file__).resolve().parents[2]
+
+
+def _is_inside(target: Path, parent: Path) -> bool:
+    try:
+        target.resolve().relative_to(parent.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def evaluate_pre_tool(payload: dict[str, object], repo_root: Path | None = None) -> dict[str, str]:
+    """Evaluate a PreToolUse hook payload and return allow/deny decision."""
+    root = (repo_root or _repo_root()).resolve()
+    tool_call = payload.get("toolCall") or {}
+    if not isinstance(tool_call, dict):
+        return {"decision": "allow"}
+
+    tool_name = str(tool_call.get("name", ""))
+    args = tool_call.get("args") or {}
+    if not isinstance(args, dict):
+        return {"decision": "allow"}
+
+    if tool_name in {"write_file", "edit_file"}:
+        raw_path = args.get("Path") or args.get("TargetFile") or args.get("file_path") or ""
+        if isinstance(raw_path, str) and raw_path.strip():
+            target_path = Path(raw_path)
+            if not target_path.is_absolute():
+                target_path = root / target_path
+            if _is_inside(target_path, root / "01_base"):
+                return {
+                    "decision": "deny",
+                    "reason": (
+                        "01_base/ is read-only upstream Odoo 19.0 reference. "
+                        "Write greenfield code under 02_modules/apps/ or 02_modules/custom/."
+                    ),
+                }
+
+    if tool_name == "run_command":
+        cmd = str(args.get("CommandLine") or args.get("command") or "")
+        for pattern, msg in DANGEROUS_COMMAND_PATTERNS:
+            if pattern.search(cmd):
+                return {
+                    "decision": "deny",
+                    "reason": f"Blocked by deterministic guardrail: {msg}",
+                }
+
+    return {"decision": "allow"}
+
+
+def main() -> int:
+    """Read PreToolUse stdin JSON and emit decision JSON."""
+    try:
+        raw = sys.stdin.read()
+        payload = json.loads(raw) if raw.strip() else {}
+        result = evaluate_pre_tool(payload)
+    except Exception as exc:  # pragma: no cover - fail-safe JSON output
+        result = {"decision": "allow", "reason": f"pre_tool_guard skipped: {exc}"}
+    sys.stdout.write(json.dumps(result) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

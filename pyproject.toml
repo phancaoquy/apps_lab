@@ -1,0 +1,28 @@
+[project]
+name = "apps-lab-harness"
+version = "0.1.0"
+description = "Deterministic OCA 19.0 coding agent harness for apps_lab"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "ruff>=0.13.0",
+    "pylint>=3.3.0",
+    "pylint-odoo>=10.0.8",
+    "oca-odoo-pre-commit-hooks @ git+https://github.com/OCA/odoo-pre-commit-hooks.git@v0.1.7",
+    "pre-commit>=4.0.0",
+    "lxml>=5.2.0",
+    "polib>=1.2.0",
+    "pytest>=8.3.0",
+]
+
+[project.scripts]
+odoo-harness = "harness.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["harness*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests_harness"]

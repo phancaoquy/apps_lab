@@ -1,0 +1,57 @@
+files: ^02_modules/
+exclude: |
+  (?x)
+  ^01_base/|
+  /static/(src/)?lib/|
+  /tests/samples/|
+  \.svg$
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: /README\.rst$|\.pot?$
+      - id: end-of-file-fixer
+        exclude: /README\.rst$|\.pot?$
+      - id: debug-statements
+      - id: check-case-conflict
+      - id: check-docstring-first
+      - id: check-merge-conflict
+        exclude: /README\.rst$|^docs/.*\.rst$
+      - id: check-xml
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.13.0
+    hooks:
+      - id: ruff-check
+        args: [--fix, --exit-non-zero-on-fix]
+      - id: ruff-format
+  - repo: local
+    hooks:
+      - id: pylint-odoo-mandatory
+        name: pylint-odoo (OCA 19.0 mandatory)
+        entry: .venv/Scripts/python.exe -m pylint --rcfile=.pylintrc-mandatory
+        language: system
+        types: [python]
+      - id: oca-checks-odoo-module
+        name: oca-checks-odoo-module
+        entry: .venv/Scripts/oca-checks-odoo-module.exe
+        language: system
+        files: \.(csv|xml)$|/__(manifest|openerp)__\.py$
+        require_serial: true
+      - id: odoo19-structural-gate
+        name: Odoo 19 structural & AST gate
+        entry: .venv/Scripts/python.exe -m harness.checks.odoo19_structural
+        language: system
+        pass_filenames: false
+      - id: prettier-check
+        name: prettier (OCA XML/JS/CSS)
+        entry: npx prettier --check --ignore-unknown
+        language: system
+        files: \.(css|htm|html|js|json|jsx|less|md|scss|toml|ts|xml|yaml|yml)$
+      - id: eslint-check
+        name: eslint (OCA JS/OWL)
+        entry: npx eslint
+        language: system
+        types: [javascript]

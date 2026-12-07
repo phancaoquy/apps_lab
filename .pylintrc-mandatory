@@ -1,0 +1,91 @@
+[MASTER]
+load-plugins=pylint_odoo
+score=n
+
+[IMPORTS]
+deprecated-modules=pdb,pudb,ipdb,bs4
+
+[ODOOLINT]
+readme-template-url="https://github.com/OCA/maintainer-tools/blob/master/template/module/README.rst"
+manifest-required-keys=license,author,version
+manifest-deprecated-keys=description,active
+license-allowed=LGPL-3,AGPL-3
+valid-odoo-versions=19.0
+
+[MESSAGES CONTROL]
+disable=all
+enable=anomalous-backslash-in-string,
+    assignment-from-none,
+    attribute-deprecated,
+    attribute-string-redundant,
+    bad-builtin-groupby,
+    category-allowed,
+    consider-merging-classes-inherited,
+    context-overridden,
+    dangerous-default-value,
+    deprecated-module,
+    deprecated-name-get,
+    deprecated-odoo-model-method,
+    deprecated-self-cr,
+    development-status-allowed,
+    duplicate-key,
+    eval-used,
+    except-pass,
+    external-request-timeout,
+    inheritable-method-lambda,
+    inheritable-method-string,
+    invalid-commit,
+    invalid-email,
+    license-allowed,
+    manifest-author-string,
+    manifest-behind-migrations,
+    manifest-data-duplicated,
+    manifest-deprecated-key,
+    manifest-maintainers-list,
+    manifest-required-key,
+    manifest-version-format,
+    method-compute,
+    method-inverse,
+    method-required-super,
+    method-search,
+    missing-odoo-file,
+    missing-readme,
+    missing-return,
+    no-raise-unlink,
+    no-search-all,
+    no-wizard-in-models,
+    no-write-in-compute,
+    odoo-addons-relative-import,
+    pointless-statement,
+    pointless-string-statement,
+    prefer-env-translation,
+    print-used,
+    prohibited-method-override,
+    redundant-keyword-arg,
+    reimported,
+    renamed-field-parameter,
+    resource-not-exist,
+    return-in-init,
+    sql-injection,
+    test-folder-imported,
+    too-few-format-args,
+    translation-contains-variable,
+    translation-field,
+    translation-format-interpolation,
+    translation-format-truncated,
+    translation-fstring-interpolation,
+    translation-injection,
+    translation-not-lazy,
+    translation-positional-used,
+    translation-required,
+    translation-too-few-args,
+    translation-too-many-args,
+    translation-unsupported-format,
+    unreachable,
+    use-vim-comment,
+    website-manifest-key-not-valid-uri
+
+[REPORTS]
+msg-template={path}:{line}: [{msg_id}({symbol}), {obj}] {msg}
+output-format=text
+reports=no

@@ -1,0 +1,30 @@
+{
+  "odoo-guardrails": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "..\\.venv\\Scripts\\python.exe ..\\harness\\hooks\\pre_tool_guard.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "odoo-fast-lint": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "..\\.venv\\Scripts\\python.exe ..\\harness\\hooks\\post_edit_lint.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
