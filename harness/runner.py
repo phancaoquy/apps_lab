@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
@@ -66,9 +67,13 @@ def get_repo_root() -> Path:
 
 
 def _tool_root(repo_root: Path) -> Path:
-    """Return directory containing .venv / node_modules (main workspace fallback)."""
+    """Return directory containing .venv / node_modules (worktree-safe)."""
     if (repo_root / ".venv").is_dir():
         return repo_root
+    exe_path = Path(sys.executable).resolve()
+    for parent in exe_path.parents:
+        if (parent / ".venv").is_dir() or (parent / "node_modules").is_dir():
+            return parent
     return Path(__file__).resolve().parent.parent
 
 
