@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import shutil
 import subprocess
 import sys
@@ -14,13 +15,14 @@ from harness.cli import (
     _print_gate_results,
     build_parser,
 )
+from harness.hooks.post_edit_lint import _run_odl_inner_loop
 from harness.installer import (
     HARNESS_BEGIN,
     HARNESS_END,
     InstallOptions,
     install_or_update,
 )
-from harness.runner import GateResult
+from harness.runner import TEST_SUMMARY_RE, GateResult
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -225,3 +227,60 @@ def test_premerge_sets_utf8_env_for_subprocesses(monkeypatch) -> None:
     for env in recorded_envs:
         assert env.get("PYTHONUTF8") == "1"
         assert env.get("PYTHONIOENCODING") == "utf-8"
+
+
+def test_runner_test_summary_regex_matches_odoo19_formats() -> None:
+    """Verify TEST_SUMMARY_RE matches Odoo 19 post-tests/at-tests/tests summaries."""
+    assert TEST_SUMMARY_RE.findall(
+        "odoo.service.server: 3 post-tests in 18.39s, 437 queries"
+    ) == ["3"]
+    assert TEST_SUMMARY_RE.findall(
+        "odoo.service.server: 2 at-tests in 0.42s, 10 queries"
+    ) == ["2"]
+    assert TEST_SUMMARY_RE.findall("odoo.service.server: 5 tests in 1.20s") == ["5"]
+    assert TEST_SUMMARY_RE.findall("0 failed, 0 error(s) of 3 tests") == []
+
+
+def test_odl_inner_loop_fail_open_and_doctor_json(monkeypatch, tmp_path: Path) -> None:
+    """Verify _run_odl_inner_loop fail-open + command args, and doctor --json."""
+    proc = subprocess.run(
+        [sys.executable, "-m", "harness.cli", "doctor", "--json"],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    payload = json.loads(proc.stdout)
+    by_name = {c["name"]: c for c in payload["checks"]}
+    assert "odl (inner-loop)" in by_name
+    assert by_name["odl (inner-loop)"]["status"] == "OK"
+
+    target = tmp_path / "demo.py"
+    target.write_text("x = 1\n", encoding="utf-8")
+
+    monkeypatch.setattr(
+        "harness.hooks.post_edit_lint._resolve_odl_bin", lambda _r: None
+    )
+    assert _run_odl_inner_loop(target, tmp_path) is None
+
+    seen_cmds: list[list[str]] = []
+
+    def _fake_run(
+        cmd: list[str], **_kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        seen_cmds.append(cmd)
+        return subprocess.CompletedProcess(
+            cmd,
+            1,
+            stdout=f"{target}:1:1: E8101: sample (sample)",
+            stderr="",
+        )
+
+    monkeypatch.setattr(
+        "harness.hooks.post_edit_lint._resolve_odl_bin", lambda _r: "odl"
+    )
+    monkeypatch.setattr("harness.hooks.post_edit_lint.subprocess.run", _fake_run)
+    res = _run_odl_inner_loop(target, REPO_ROOT)
+    assert res is not None and res.startswith("[odl (inner-loop)]")
+    assert seen_cmds and seen_cmds[0][:3] == ["odl", "check", "--version"]

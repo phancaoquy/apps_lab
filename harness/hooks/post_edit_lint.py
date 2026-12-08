@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 from harness.checks.odoo19_structural import check_addons
 from harness.runner import find_node_bin, find_venv_bin
+from harness.standards import get_effective_odoo_version
 
 WATCHED_SUFFIXES = {".py", ".xml", ".csv", ".js", ".po", ".pot"}
+ODL_SUFFIXES = {".py", ".xml", ".csv", ".po", ".pot"}
 
 
 def _repo_root() -> Path:
@@ -24,6 +27,48 @@ def _is_inside(target: Path, parent: Path) -> bool:
         return True
     except ValueError:
         return False
+
+
+def _resolve_odl_bin(root: Path) -> str | None:
+    """Return path to `odl` binary if installed, otherwise None."""
+    candidate = find_venv_bin("odl", root)
+    if Path(candidate).is_file():
+        return candidate
+    return shutil.which("odl")
+
+
+def _run_odl_inner_loop(target_path: Path, root: Path) -> str | None:
+    """Run fast Rust `odl` inner-loop check when available (fail-open if missing)."""
+    odl_bin = _resolve_odl_bin(root)
+    if not odl_bin:
+        return None
+    env = os.environ.copy()
+    env["PYTHONUTF8"] = "1"
+    odoo_ver = get_effective_odoo_version(root)
+    cfg_file = root / "pyproject.toml"
+    cmd = [odl_bin, "check", "--version", odoo_ver, "-q"]
+    if cfg_file.is_file():
+        cmd.extend(["--config", str(cfg_file)])
+    cmd.append(str(target_path))
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=str(root),
+            env=env,
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode != 0:
+        output = (proc.stdout or proc.stderr).strip()
+        if output:
+            return "[odl (inner-loop)]\n" + output
+    return None
 
 
 def evaluate_post_tool(payload: dict[str, object], repo_root: Path | None = None) -> dict[str, str]:
@@ -133,6 +178,11 @@ def evaluate_post_tool(payload: dict[str, object], repo_root: Path | None = None
             findings.append(
                 "[odoo19-structural]\n" + "\n".join(v.format_line() for v in violations)
             )
+
+    if suffix in ODL_SUFFIXES:
+        odl_msg = _run_odl_inner_loop(target_path, root)
+        if odl_msg:
+            findings.append(odl_msg)
 
     if not findings:
         return {}

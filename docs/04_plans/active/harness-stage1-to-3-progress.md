@@ -10,8 +10,8 @@
 
 | Stage | Scope | Code / Config Readiness | Live Closure Status | Key Blockers Remaining |
 |---|---|---|---|---|
-| **Stage 1** | Static Analysis, Multi-Version Standards Hub, BA/Spec/Memory Governance, Multi-Project CLI & Docs `00..06` | **Complete (Code & 77 unit/contract tests PASS)** | **Pending Human Closure** | 1) Remove 3 temp test addons in `02_modules/` (or register)<br>2) Human sign-off: `approve adr ADR-0001` + `approve harness` |
-| **Stage 2** | Docker Runtime (`-i` / `--test-enable` / `-u`), Playwright Acceptance Evidence, Streams `T4` & `T5` (`#Harden`), Deploy/Rollback | **Scaffolded** (`docker/`, `ci-stage2-runtime.yml`, `cd-deploy.yml`, `harness/runner.py`, `config.yaml`) | **Pending Execution** | Requires Linux Docker host (`odoo-stage2` runner) & sandbox VM for Streams `T4.1–T4.4`, `T5.1–T5.4`, then `HARNESS_LOCK.sha256` |
+| **Stage 1** | Static Analysis, Multi-Version Standards Hub, BA/Spec/Memory Governance, Multi-Project CLI & Docs `00..06` | **Complete (Closed at `fb610ee`)** | **Re-Sign Needed** | `fb610ee` passed `premerge` 6/6; patched `harness/runner.py` for Odoo 19 `post-tests` log parsing -> re-run `approve harness` + commit |
+| **Stage 2** | Docker Runtime (`-i` / `--test-enable` / `-u`), Headless Chrome CDP Evidence, Streams `T4` & `T5` (`#Harden`), Deploy/Rollback | **Executed on `103.116.104.139` (`T4.1–T5.4 READY_FOR_REVIEW`)** | **Pending Human Sign-Off** | Remote test env torn down cleanly (production UAT untouched); human review of `T1.1–T5.4` evidence + `HARNESS_LOCK.sha256` (`--strict-lock`) |
 | **Stage 3** | Outer-Loop Multi-Agent Orchestration (Paseo / `git-worktree` fleet, automated cross-project batch runs) | **Foundation Ready** (`outer_loop` config stub, `harness/projects.py` registry/sync, `search_index.py`, `context_packer.py`) | **Planned (`enabled: false`)** | Paseo host/workspace adapter, worktree scheduler (`max_parallel_agents`), and CI/Stage-2 gate before Stage 3 activation |
 
 ---
@@ -31,7 +31,7 @@
 - [x] **Reference Crawler & Probe (`sync-standards`)**: Crawls official Odoo docs + OCA standards and probes `01_base` core APIs (`odoo/orm/*.py`, `odoo/http.py`, `ir_cron.py`, `res_users.py`, `addons/web/`) to update deterministic profiles, `config.yaml`, and `.pylintrc-mandatory` ([`sync.py`](../../../harness/standards/sync.py)).
 
 ### C. Deterministic Static Gates (`verify`, `lint`, `check-loc`, `premerge`)
-- [x] **Toolchains**: Ruff (complexity `<=10`, args `<=4`, branches `<=10`, statements `<=35`, `TID251`, `S`), `pylint-odoo` (`.pylintrc-mandatory`), `oca-checks-odoo-module`, `oca-checks-po`, Prettier, ESLint v9 (version-aware via `ODOO_VERSION`, `@odoo/hoot` + `odoo-module` tag).
+- [x] **Toolchains**: Ruff (complexity `<=10`, args `<=4`, branches `<=10`, statements `<=35`, `TID251`, `S`), `pylint-odoo` (`.pylintrc-mandatory`), `oca-checks-odoo-module` (`0.2.30` with `FIXIT_ODOO_VERSION`), `oca-checks-po`, `odl` (`odoo-linter` inner-loop in `PostToolUse`), Prettier, ESLint v9 (version-aware via `ODOO_VERSION`, `@odoo/hoot` + `odoo-module` tag) — xem [lint-toolchain-changelog.md](lint-toolchain-changelog.md).
 - [x] **43+ Structural Rules (`odoo19_structural.py`) + 18 Code Org/LOC Rules (`code_org.py`, `loc_budget.py`)**:
   - Security & Multi-Company: `ODOO19-SEC-001..005`, `ODOO19-MC-001..003`.
   - XML / Views / QWeb / OWL: `ODOO19-XML-001..011` (`<tree>`, `view_mode=tree`, `numbercall`, XML `groups_id`, `t-esc`, `t-raw`, `attrs`/`states`, cross-module XML IDs), `ODOO19-OWL-001` (`t-key` required in `t-foreach`), `ODOO19-ASSET-001` (`web.assets_qunit`).
@@ -48,30 +48,22 @@
 - [x] **Memory Integrity & Human HITL Locks**: Hash-chained `docs/06_project/approvals.jsonl` & `timeline.jsonl`, human-only `odoo-harness approve` blocked from agents by `.agents/hooks.json` (`pre_tool_guard.py`), `classify` T0–T3 risk router.
 - [x] **Freeze Audit Streams `T1`–`T3` (`T1.1–T3.4`)**: Marked `READY_FOR_REVIEW` in `docs/HARNESS_FREEZE_AUDIT_SPEC.md`; pending human sign-off.
 
-### F. Stage 1 Closure Blockers (Action Required Before Closing Stage 1)
-- [ ] **Clean temporary test addons in `02_modules/`** (`base_account_budget`, `base_accounting_kit`, `gm_account`) — or register them in `docs/06_project/features.json` if keeping them (`STATE-FEAT-002`).
-- [ ] **Human re-approval for moved `ADR-0001` (`docs/adr/` → `docs/03_adr/`) and updated harness files:**
-  ```powershell
-  uv run odoo-harness approve adr ADR-0001 --force
-  uv run odoo-harness approve harness
-  ```
-- [ ] **Final green confirmation after approval:**
-  ```powershell
-  uv run odoo-harness check-state
-  uv run odoo-harness premerge
-  ```
+### F. Stage 1 Closure & Runner Patch Status
+- [x] **Stage 1 Closure Completed at `fb610ee`**: 3 temp addons removed, `ADR-0001` v2 & `harness` v6 signed, `uv run odoo-harness premerge` passed 6/6.
+- [x] **Odoo 19.0 Runtime Compatibility Patch**: Fixed `TEST_SUMMARY_RE` (`(?:(?:at|post)-)?tests? in`) and `--without-demo=True` in [`harness/runner.py`](../../../harness/runner.py) + [`docker/odoo.test.conf`](../../../docker/odoo.test.conf) discovered during live Docker `T4.1`.
+- [ ] **Human Re-Approval After Runner Patch**: Run `uv run odoo-harness approve harness` and commit before closing Stage 2 lock.
 - [ ] **GitHub Branch Protection**: Confirm required status check (`stage1` from `.github/workflows/ci-stage1.yml`) is enabled in GitHub repository settings (cannot be verified from local repo files).
 
 ---
 
 ## 3. Stage 2 Criteria (Docker Runtime, Acceptance & Infrastructure Hardening)
 
-| Criterion | Current Asset | Remaining Work for Stage 2 Closure |
+| Criterion | Current Asset | Stage 2 Verification Status (`103.116.104.139` Isolated Run) |
 |---|---|---|
-| **Docker Dev/Test + Enterprise Overlay** | [`docker/docker-compose.yml`](../../../docker/docker-compose.yml), [`docker-compose.enterprise.yml`](../../../docker/docker-compose.enterprise.yml), [`harness/runner.py`](../../../harness/runner.py) (`--with-runtime`) | Verify `docker compose` runtime test execution (`-i`, `--test-enable`, `-u`) on active Linux/Windows Docker daemon (`stage2.enabled` currently `false` in `config.yaml`) |
-| **CI Stage 2 Workflow (`T4`)** | [`.github/workflows/ci-stage2-runtime.yml`](../../../.github/workflows/ci-stage2-runtime.yml) | Provision `self-hosted` / `odoo-stage2` runner if used, execute Stream `T4.1`–`T4.4` (DB teardown, run idempotency diff, golden-fixture sabotage, Playwright Feature Map screenshots/video) |
-| **Production Hardening (`T5` & CD)** | [`.github/workflows/cd-deploy.yml`](../../../.github/workflows/cd-deploy.yml), [`docker/docker-compose.prod.yml`](../../../docker/docker-compose.prod.yml) | Create sandbox VM/container and execute `T5.1`–`T5.4` (policy bundle review, dead-man's switch `<30s`, convergence idempotency, external port probes) + configure CD environment secrets |
-| **Cryptographic Freeze Lock (`LOCK`)** | [`harness/checks/freeze_lock.py`](../../../harness/checks/freeze_lock.py) | Generate `HARNESS_LOCK.sha256` after human sign-off of `T1.1`–`T5.4` and verify `odoo-harness guard-freeze --strict-lock` |
+| **Docker Dev/Test + Odoo 19 Runtime (`T4.1–T4.3`)** | [`docker/docker-compose.yml`](../../../docker/docker-compose.yml), [`harness/runner.py`](../../../harness/runner.py) | `READY_FOR_REVIEW` — `T4.1` (`rc_pass=0`, `rc_fail=1`, `0` orphaned DBs), `T4.2` (`idem_diff_len=0`), `T4.3` (golden sabotage `110.0 != 111.0` caught); ephemeral env removed |
+| **Canonical Feature Map & Chrome CDP (`T4.4`)** | [`.audit/freeze_evidence/T4.4/`](../../../.audit/freeze_evidence/T4.4/) | `READY_FOR_REVIEW` — Headless Chrome CDP navigated via `action_s2_smoke_item`, rendered `.o_list_view` (`s2_smoke_item_list.png`, `23,267` B), `0` console/JS/network errors |
+| **Infrastructure Hardening Sandbox (`T5.1–T5.4`)** | [`.audit/freeze_evidence/T5.1/`](../../../.audit/freeze_evidence/T5.1/) – `T5.4/` | `READY_FOR_REVIEW` — Policy validated (`T5.1`), Dead-Man's Switch `auto_mttr=8.37s < 30s` (`T5.2`), convergence `changed=0` / PID `49` unchanged (`T5.3`), `3/3` positive & `3/3` negative probes (`T5.4`) on isolated `appslab_t5_sandbox_net` |
+| **Cryptographic Freeze Lock (`LOCK`)** | [`harness/checks/freeze_lock.py`](../../../harness/checks/freeze_lock.py) | Pending human `PASS` sign-off on `T1.1–T5.4`, re-signing `approve harness`, and `uv run odoo-harness guard-freeze --strict-lock` |
 
 ---
 

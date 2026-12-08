@@ -9,6 +9,7 @@ source = { editable = "." }
 dependencies = [
     { name = "lxml" },
     { name = "oca-odoo-pre-commit-hooks" },
+    { name = "odoo-linter" },
     { name = "polib" },
     { name = "pre-commit" },
     { name = "pylint" },
@@ -21,7 +22,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "lxml", specifier = ">=5.2.0" },
-    { name = "oca-odoo-pre-commit-hooks", git = "https://github.com/OCA/odoo-pre-commit-hooks.git?rev=v0.1.7" },
+    { name = "oca-odoo-pre-commit-hooks", specifier = ">=0.2.30" },
+    { name = "odoo-linter", specifier = ">=0.1.0a21" },
     { name = "polib", specifier = ">=1.2.0" },
     { name = "pre-commit", specifier = ">=4.0.0" },
     { name = "pylint", specifier = ">=3.3.0" },
@@ -47,6 +49,18 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/4e/b5/721b8799b04bf9afe054a3899c6cf4e880fcf8563cc71c15610242490a0c/cfgv-3.5.0.tar.gz", hash = "sha256:d5b1034354820651caa73ede66a6294d6e95c1b00acc5e9b098e917404669132", size = 7334, upload-time = "2025-11-19T20:55:51.612Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/db/3c/33bac158f8ab7f89b2e59426d5fe2e4f63f7ed25df84c036890172b412b5/cfgv-3.5.0-py2.py3-none-any.whl", hash = "sha256:a8dc6b26ad22ff227d2634a65cb388215ce6cc96bbcc5cfde7641ae87e8dacc0", size = 7445, upload-time = "2025-11-19T20:55:50.744Z" },
+]
+
+[[package]]
+name = "click"
+version = "8.1.8"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "colorama", marker = "sys_platform == 'win32'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/b9/2e/0090cbf739cee7d23781ad4b89a9894a41538e4fcf4c31dcdd705b78eb8b/click-8.1.8.tar.gz", hash = "sha256:ed53c9d8990d83c2a27deae68e4ee337473f6330c040a31d4225c9574d16096a", size = 226593, upload-time = "2024-12-21T18:38:44.339Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7e/d4/7ebdbd03970677812aac39c869717059dbb71a4cfc033ca6e5221787892c/click-8.1.8-py3-none-any.whl", hash = "sha256:63c132bbbed01578a06712a2d1f497bb62d9c1c0d329b7903a866228027263b2", size = 98188, upload-time = "2024-12-21T18:38:41.666Z" },
 ]
 
 [[package]]
@@ -86,6 +100,22 @@ wheels = [
 ]
 
 [[package]]
+name = "fixit"
+version = "2.2.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "click" },
+    { name = "libcst" },
+    { name = "moreorless" },
+    { name = "packaging" },
+    { name = "trailrunner" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/3e/e8/1e8bda8e9e6e87dc5df4e2a9c8d1e64e21dcaf3a52fd46d1dbc0df1a6af6/fixit-2.2.1.tar.gz", hash = "sha256:98f7e30be083b4002fde8da47ae6d817e4dd174f675b848577d3a4f6e0c84954", size = 230639, upload-time = "2025-11-12T22:19:11.905Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a9/d2/dd14e5b4b2657135e075527f2b7bb606f23921d5778a0b9e8f5b6d23ff8b/fixit-2.2.1-py3-none-any.whl", hash = "sha256:943e9cdf96194b4c6dc230680dffe65035eb8fd3e7485ca99f8b417b6b5c56e4", size = 94093, upload-time = "2025-11-12T22:19:10.165Z" },
+]
+
+[[package]]
 name = "identify"
 version = "2.6.20"
 source = { registry = "https://pypi.org/simple" }
@@ -117,6 +147,24 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/84/6f/44fa0de7eb71d576d08d0ad3a1d5d401d6cc0c4f908d76159c52b690e6de/isort-9.0.2-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:3fe693c1e56781de387a6c206306e9e5e560cfeb4acdfd85f0c46122afd48792", size = 1669955, upload-time = "2026-09-28T19:21:15.095Z" },
     { url = "https://files.pythonhosted.org/packages/b1/cc/89e9a499612665321a1f05e3bb1f4ff6f99e170568cff5c0162bd5d82ae6/isort-9.0.2-cp312-cp312-win_amd64.whl", hash = "sha256:f7a9efeb3689c7327a0d637eb4e12691e8d5ab1297caee997b144dc595ccb93f", size = 880360, upload-time = "2026-09-28T19:21:16.534Z" },
     { url = "https://files.pythonhosted.org/packages/8b/c9/0849e74b868ef10312eecfc24278710e97dd14bc49c1df629d7df142d318/isort-9.0.2-py3-none-any.whl", hash = "sha256:6c29deeb39698a8717823b7f75b2ac58c5e8ab8dcf6cf31205a72a6617fb454e", size = 105052, upload-time = "2026-09-28T19:21:56.512Z" },
+]
+
+[[package]]
+name = "libcst"
+version = "1.9.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pyyaml" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/02/c0/098e5c91ff1537f00c85a6438b6cb1863d17144680cc91f47c87f104a200/libcst-1.9.0.tar.gz", hash = "sha256:087b58a9afe076bb08e2d726478e1f16cb928d67ffa9092817e033c335de522a", size = 914739, upload-time = "2026-07-29T21:28:43.153Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b0/bb/d22c37c33dfe18084634f5ef89f8f0749ffe7b6e0ad312722aafd86bbbdb/libcst-1.9.0-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:cd1a3500c41784075c4946a995d5ad89f68fa0d226b63ff3c4d78f6ea6dd23e5", size = 2043159, upload-time = "2026-07-29T19:24:49.013Z" },
+    { url = "https://files.pythonhosted.org/packages/10/b8/2dedef84d72e7271119217503b69ed6dc5d0b2077685e163caae669d9c70/libcst-1.9.0-cp312-cp312-manylinux_2_28_aarch64.whl", hash = "sha256:611cebd3bbc2014576f4dcc7b845b3c594c96ddc287a3db9b78f22eff156a7d3", size = 2203245, upload-time = "2026-07-29T19:24:50.399Z" },
+    { url = "https://files.pythonhosted.org/packages/e8/90/e02ac2dad647423f947bb11f8322bfdba8ccfdd380e6c7b695add2d1acd4/libcst-1.9.0-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:8d731abe1307720ea1a52d447555e8443a6d130e0e520243c0634a58f6edbc9d", size = 2255388, upload-time = "2026-07-29T19:24:52.21Z" },
+    { url = "https://files.pythonhosted.org/packages/13/5f/6089a51518cfd2ff40950eb26bcc36951d7b6d4f4213568aa0290265aff7/libcst-1.9.0-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:8bc5351d92ca6ac1cc32e097700e1161ad1ceaa4d9b2cca5abadb1e94576b325", size = 2268982, upload-time = "2026-07-29T19:24:53.562Z" },
+    { url = "https://files.pythonhosted.org/packages/ed/78/26881ec466fb70cbc129dca26ccb5a52a0061face2c5822e4b61f00f9699/libcst-1.9.0-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:03165a264653bb77f6a11b412ae09c08bdb0c25864f3b8d42b816ac64b9d4b9e", size = 2378174, upload-time = "2026-07-29T19:24:55.175Z" },
+    { url = "https://files.pythonhosted.org/packages/e1/7a/a4dba5f11faf12a12ffba06d18019987851aab33b590242a602ffd4fb1bd/libcst-1.9.0-cp312-cp312-win_amd64.whl", hash = "sha256:b755ed4a4bc2faee849b54820023137d60d4c199e0a0822f0ff0c1bc49e49b48", size = 2103462, upload-time = "2026-07-29T19:24:56.966Z" },
+    { url = "https://files.pythonhosted.org/packages/f5/13/57cb129093e0d6744b3c914ba6cbbdf51ed1b2c823882936c553a3a0cf1b/libcst-1.9.0-cp312-cp312-win_arm64.whl", hash = "sha256:6e50576bad7d56459d9792cd0b0dfe5469dad13646e9a9c0a8b1ba20b269f332", size = 1979825, upload-time = "2026-07-29T19:24:58.403Z" },
 ]
 
 [[package]]
@@ -155,6 +203,15 @@ wheels = [
 ]
 
 [[package]]
+name = "moreorless"
+version = "0.6.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/66/cd/388ad4893c29cc8d54bc35ef6d699f747c7602132361f289dd28ae614448/moreorless-0.6.0.tar.gz", hash = "sha256:175e8afa824006c4356353d97b1cc9699a6ef68a851e0859257cde8d00e88a64", size = 15607, upload-time = "2026-05-12T06:15:40.303Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/03/41/503e35f695f45e2f07c623d9540377761beebf5a3ecb2322769b98f284d2/moreorless-0.6.0-py3-none-any.whl", hash = "sha256:b00997fee924ab86f2e135ba08e4d70d3295a7226d3d083a5c69ec4e2a9e9e83", size = 10801, upload-time = "2026-05-12T06:15:38.805Z" },
+]
+
+[[package]]
 name = "mypy-extensions"
 version = "1.2.0"
 source = { registry = "https://pypi.org/simple" }
@@ -174,13 +231,33 @@ wheels = [
 
 [[package]]
 name = "oca-odoo-pre-commit-hooks"
-version = "0.1.7"
-source = { git = "https://github.com/OCA/odoo-pre-commit-hooks.git?rev=v0.1.7#9729f4adc7fe126fba593ce248b0692bc6fc3be2" }
+version = "0.2.30"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "colorama" },
+    { name = "fixit" },
     { name = "lxml" },
     { name = "packaging" },
     { name = "polib" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/cd/36/710429581e6938b153bcac34d56f20dbb488971338145131b720c435555b/oca_odoo_pre_commit_hooks-0.2.30.tar.gz", hash = "sha256:cfc8ba24f052e660daed44dba7281b9ba84216f51ae953fd7db630399bf772f8", size = 115079, upload-time = "2026-12-06T19:57:45.413Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d1/29/9c48fbf6a86bcb7425dca2ff04cbc602f1ed364731ca10fdc2d7e0625e1c/oca_odoo_pre_commit_hooks-0.2.30-py3-none-any.whl", hash = "sha256:5a36678fcc935b770620319b66faa7f1fd596814cd3639537d10e4188c26e784", size = 85822, upload-time = "2026-12-06T19:57:44.335Z" },
+]
+
+[[package]]
+name = "odoo-linter"
+version = "0.1.0a21"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/95/ef/5278f06a2d238495eb46e72f81683b10496885974f67deafd788bb2499e2/odoo_linter-0.1.0a21.tar.gz", hash = "sha256:59801bafcf3f0a090283b7d1384906c800118081caf8001d5e1d51ebc98c0f2a", size = 426037, upload-time = "2026-11-07T16:18:36.755Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/cc/29/e12a865ea8aa8a87de80932efd21805576649116a6fc5ceb722dde40b1db/odoo_linter-0.1.0a21-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:23c58ffbed2a4e32b9e7f63fa825550065cbfd72d50d975288676101dcaf4319", size = 4966732, upload-time = "2026-11-07T16:18:21.822Z" },
+    { url = "https://files.pythonhosted.org/packages/08/26/1470c786d8f6a9cd7b3d85f01a0efcd6b0d2860d1af62f8138d09dfc2929/odoo_linter-0.1.0a21-py3-none-macosx_11_0_arm64.whl", hash = "sha256:413a1e3a4ac4116cb390b4ae3391a59c5d922760cc62e5e969806574df5e2313", size = 4698379, upload-time = "2026-11-07T16:18:23.997Z" },
+    { url = "https://files.pythonhosted.org/packages/dc/9f/1f1523d8842bd5ad921f4144aedf60779fd01eead5366f0cf6e38915e6e5/odoo_linter-0.1.0a21-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:7f43e62e86773a7f4e7f8c17094a3d423b63fd8d94aad06fb43ce01c8894ce78", size = 4814472, upload-time = "2026-11-07T16:18:26.01Z" },
+    { url = "https://files.pythonhosted.org/packages/a5/d6/3286dd93590c93d87898110ac8e2fe4fbd789131a2eb939f0aefc6869be5/odoo_linter-0.1.0a21-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:8267e7b54702dc27d2d0ca4d30b3e64302fb954ad6c4e14c9753f28a942eb85e", size = 5123941, upload-time = "2026-11-07T16:18:28.236Z" },
+    { url = "https://files.pythonhosted.org/packages/f8/7d/0e37dc559db2071d9eec1de127ef269cf781b4015321ef7ea6f00020492c/odoo_linter-0.1.0a21-py3-none-musllinux_1_2_aarch64.whl", hash = "sha256:44b457ea4e8ad2737e7f563cc116c196a8eea131459038b07fc853c8ad21bbd0", size = 4828521, upload-time = "2026-11-07T16:18:30.449Z" },
+    { url = "https://files.pythonhosted.org/packages/4b/c1/e4d3b0fabff4d8eb0d4313748db98c6b3d95bc1d7a06cc2b155891efffd7/odoo_linter-0.1.0a21-py3-none-musllinux_1_2_x86_64.whl", hash = "sha256:3f7e94d640ee650698b5b713a0b5bcffe3d95d4b14684d197dadaab087d9a4c6", size = 5252203, upload-time = "2026-11-07T16:18:32.437Z" },
+    { url = "https://files.pythonhosted.org/packages/ed/d6/446b5b45c7111d42a49836e0f253b1f302ba62302a58332eefac0b249adc/odoo_linter-0.1.0a21-py3-none-win_amd64.whl", hash = "sha256:be4127809a0f4e179142f256899abbcaebd5e874209438fffb759ae10ba97688", size = 5254125, upload-time = "2026-11-07T16:18:34.673Z" },
 ]
 
 [[package]]
@@ -190,6 +267,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/c3/75/ffb1dc0ed12352139fb4ca0e3fde4325a23e3d0f3f40efe89717bc4f557b/packaging-26.4.tar.gz", hash = "sha256:c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a", size = 355877, upload-time = "2026-11-23T21:44:11.152Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl", hash = "sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2", size = 140049, upload-time = "2026-11-23T21:44:09.531Z" },
+]
+
+[[package]]
+name = "pathspec"
+version = "1.1.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/5a/82/42f767fc1c1143d6fd36efb827202a2d997a375e160a71eb2888a925aac1/pathspec-1.1.1.tar.gz", hash = "sha256:17db5ecd524104a120e173814c90367a96a98d07c45b2e10c2f3919fff91bf5a", size = 135180, upload-time = "2026-04-27T01:46:08.907Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f1/d9/7fb5aa316bc299258e68c73ba3bddbc499654a07f151cba08f6153988714/pathspec-1.1.1-py3-none-any.whl", hash = "sha256:a00ce642f577bf7f473932318056212bc4f8bfdf53128c78bbd5af0b9b20b189", size = 57328, upload-time = "2026-04-27T01:46:07.06Z" },
 ]
 
 [[package]]
@@ -365,6 +451,18 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/c9/85/4a7c68111c057a6498f5bc721ef93b388b420bb31d7020759f18a5f0c2ec/tomlkit-0.15.3.tar.gz", hash = "sha256:b3c3020ec1a4bd469d12e31fb4da938e7f6ba758cdbec3fd9047db63120eaf81", size = 204435, upload-time = "2026-11-24T07:21:10.422Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c3/49/6b0a22e69c844c0b18cb66c206bdd791693d0cf845badc5f84e6448f2192/tomlkit-0.15.3-py3-none-any.whl", hash = "sha256:a83ce6de3b648e68dd9b50aabadad749ba823eb58b1d026f3c0a283c4767a9c1", size = 55467, upload-time = "2026-11-24T07:21:11.239Z" },
+]
+
+[[package]]
+name = "trailrunner"
+version = "1.4.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pathspec" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/4d/93/630e10bacd897daeb9ff5a408f4e7cb0fc2f243e7e3ef00f9e6cf319b11c/trailrunner-1.4.0.tar.gz", hash = "sha256:3fe61e259e6b2e5192f321c265985b7a0dc18497ced62b2da244f08104978398", size = 15836, upload-time = "2023-03-27T07:54:35.515Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b1/29/21001afea86bac5016c3940b43de3ce4786b0d8337d4ea79bb903c649ce3/trailrunner-1.4.0-py3-none-any.whl", hash = "sha256:a286d39f2723f28d167347f41cf8f232832648709366e722f55cf5545772a48e", size = 11071, upload-time = "2023-03-27T07:54:32.514Z" },
 ]
 
 [[package]]

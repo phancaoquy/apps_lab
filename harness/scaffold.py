@@ -84,7 +84,7 @@ def _scaffold_owl_layers(module_dir: Path, *, name: str, class_name: str) -> Non
     )
 
     xml_component = (
-        '<?xml version="1.0" encoding="utf-8" ?>\n'
+        '<?xml version="1.0" encoding="UTF-8" ?>\n'
         '<templates xml:space="preserve">\n'
         f'  <t t-name="{name}.{class_name}Panel">\n'
         f'    <div class="o_{name}_panel">\n'
@@ -264,7 +264,7 @@ def scaffold_module(
     )
 
     views_content = (
-        '<?xml version="1.0" encoding="utf-8" ?>\n'
+        '<?xml version="1.0" encoding="UTF-8" ?>\n'
         "<odoo>\n"
         f'  <record id="{name}_view_list" model="ir.ui.view">\n'
         f'    <field name="name">{model_name}.list</field>\n'

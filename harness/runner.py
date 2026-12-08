@@ -35,7 +35,10 @@ PRETTIER_EXTENSIONS = {
     ".yaml",
     ".yml",
 }
-TEST_SUMMARY_RE = re.compile(r"(\d+)\s+tests?\s+in\s+[\d.]+s", re.IGNORECASE)
+TEST_SUMMARY_RE = re.compile(
+    r"(\d+)\s+(?:(?:at|post)-)?tests?\s+in\s+[\d.]+s",
+    re.IGNORECASE,
+)
 FAIL_LINE_RE = re.compile(
     r"(At least one test failed|^\d{4}-\d{2}-\d{2}.*\b(ERROR|CRITICAL)\b|^FAIL:)",
     re.MULTILINE,
@@ -316,8 +319,9 @@ def run_static_gates(
         )
     )
 
+    oca_env = {"FIXIT_ODOO_VERSION": get_effective_odoo_version(root)}
     oca_cmd = [oca_checks_exe, *addon_args]
-    rc, dur, out, err = _run_cmd(oca_cmd, cwd=root)
+    rc, dur, out, err = _run_cmd(oca_cmd, cwd=root, extra_env=oca_env)
     results.append(
         GateResult(
             name="oca-checks-odoo-module",
@@ -566,7 +570,7 @@ def run_runtime_gate(
             "--test-enable",
             "--stop-after-init",
             "--log-level=test",
-            "--without-demo=all",
+            "--without-demo=True",
         ]
         rc, dur, out, err = _run_cmd(install_cmd, cwd=root, timeout=300)
         combined = f"{out}\n{err}"

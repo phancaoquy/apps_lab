@@ -7,7 +7,8 @@ dependencies = [
     "ruff>=0.13.0",
     "pylint>=3.3.0",
     "pylint-odoo>=10.0.8",
-    "oca-odoo-pre-commit-hooks @ git+https://github.com/OCA/odoo-pre-commit-hooks.git@v0.1.7",
+    "oca-odoo-pre-commit-hooks>=0.2.30",
+    "odoo-linter>=0.1.0a21",
     "pre-commit>=4.0.0",
     "lxml>=5.2.0",
     "polib>=1.2.0",
@@ -27,3 +28,12 @@ include = ["harness*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests_harness"]
+
+[tool.odoo-lint]
+target-version = "19.0"
+ignore = [
+    # Allow company/internal addon author alongside OCA in __manifest__.py
+    "C8101",
+    # Allow explicit "application": False in scaffolded __manifest__.py
+    "C8116",
+]

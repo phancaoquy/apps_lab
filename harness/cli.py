@@ -77,6 +77,16 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         exists = _tool_exists(resolved)
         checks.append((tool_name, "OK" if exists else "FAIL", resolved if exists else "missing"))
 
+    odl_resolved = find_venv_bin("odl", root)
+    odl_exists = _tool_exists(odl_resolved)
+    checks.append(
+        (
+            "odl (inner-loop)",
+            "OK" if odl_exists else "INFO",
+            odl_resolved if odl_exists else "optional fast inner-loop not installed",
+        )
+    )
+
     for node_tool in ("prettier", "eslint"):
         resolved = find_node_bin(node_tool, root)
         exists = _tool_exists(resolved)

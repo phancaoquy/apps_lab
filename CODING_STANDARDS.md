@@ -1,38 +1,65 @@
-# Coding Standards — Odoo 19.0 Community (OCA Standard)
+# Coding Standards — Odoo (Version-Generic, OCA Standard, Community / Enterprise)
 
-> **Scope**: Mechanical rules (PEP 8/Ruff formatting, isort section ordering, manifest keys/versions/load order, `pylint-odoo` mandatory checks, `<list>` instead of `<tree>`, no `attrs`/`states`/`t-raw`/`_sql_constraints`/`groups_id`/`_cr`/`odoo.osv`/`read_group()`/`type="json"`/`check_access_rights()`, ACL presence for concrete & transient models, cross-module XML ID & `_inherit` validation, multi-company `_check_company_auto`/`check_company`/`ir.rule` wiring, `# sudo:`/`# auth-review:`/`# csrf-review:` annotations, `.po`/`.pot` checks, `AC-XX` spec traceability, and deterministic LOC + low-level Python/OWL limits) are enforced deterministically by `uv run odoo-harness lint` / `verify` / `check-loc`. Reviewers should skip those and focus on the architectural, security, and behavioral standards below.
+> **Target version**: These standards are version-generic. The active Odoo series is the one vendored in `01_base/` (read from `01_base/community/odoo/release.py`) and reported by `uv run odoo-harness detect-version` (currently **19.0**, Community, OWL 2.8). Version-specific mechanical rules come from `harness/standards/versions/<series>/profile.yaml`; never apply an API newer than the detected series, and always confirm names against `01_base/community/` (plus `01_base/enterprise/` when the edition is Enterprise) before coding.
+>
+> **Scope**: Mechanical rules are enforced deterministically by `uv run odoo-harness lint` / `verify` / `check-loc`, using the active version profile. They cover PEP 8/Ruff formatting, isort section ordering, manifest keys, `<series>.x.y.z` versions and load order, the mandatory `pylint-odoo` checks, and deprecated or forbidden constructs for the series (for example `<tree>`, `attrs`/`states`, `t-raw`/`t-esc`, `_sql_constraints`, `groups_id`, `_cr`, `odoo.osv`, `read_group()`, `type="json"`, `check_access_rights()`, `name_get`, `odoo.define`, QUnit). They also cover ACL presence for concrete and transient models, cross-module XML ID and `_inherit` validation, multi-company `_check_company_auto`/`check_company`/`ir.rule` wiring, `# sudo:`/`# auth-review:`/`# csrf-review:` annotations, `.po`/`.pot` checks, `AC-XX` spec traceability, and deterministic LOC plus low-level Python/OWL limits. Reviewers should skip those and focus on the architectural, security, and behavioral standards below.
 
 ## 1. OCA Module Architecture & Boundaries
 
-- **Single responsibility**: Split reusable domain capabilities under `02_modules/apps/` and project glue/overrides under `02_modules/custom/`. Avoid bloating one module with unrelated models or views.
-- **Extension cleanliness**: When inheriting existing Odoo models (`_inherit`), keep overrides minimal, preserve `super()` return contracts, and extract cohesive private helpers (`_prepare_*`, `_compute_*`, `_check_*`).
-- **XML & ID naming**: Prefix XML record IDs with the module name or model prefix (`<module>_view_<model>_form`, `<module>_action_<model>`, `rule_<model>_company`). Separate views, menus, data, and security cleanly across `views/`, `data/`, and `security/`.
-- **Upgrade safety**: Schema changes and `models.Constraint` definitions must survive both clean install (`-i`) and module upgrade (`-u`) without manual intervention.
+- **Single responsibility**: Put reusable domain capabilities under `02_modules/apps/` and project glue or overrides under `02_modules/custom/`. Do not pack unrelated models or views into one module.
+- **Extension cleanliness**: When you inherit existing Odoo models (`_inherit`), keep overrides minimal, preserve the `super()` return contract, and extract cohesive private helpers (`_prepare_*`, `_compute_*`, `_check_*`).
+- **XML & ID naming**: Prefix XML record IDs with the module name or model prefix (`<module>_view_<model>_form`, `<module>_action_<model>`, `rule_<model>_company`). Keep views, menus, data, and security in separate `views/`, `data/`, and `security/` folders.
+- **Upgrade safety**: Schema changes and SQL constraints must survive both a clean install (`-i`) and a module upgrade (`-u`) without manual steps. Use the series' constraint API: `models.Constraint` / `models.Index` from 19.0, `_sql_constraints` before that.
 
 ## 2. Security, Access Control & Multi-Company Isolation
 
-- **Least-privilege ACLs**: Grant only necessary `perm_read`/`perm_write`/`perm_create`/`perm_unlink` in `security/ir.model.access.csv`; separate user vs manager/system groups when mutations are privileged.
-- **Record rules (`ir.rule`)**: Multi-user ownership or multi-company models must enforce explicit `ir.rule` domains (using `company_ids` for multi-company) rather than relying solely on UI filters.
+- **Least-privilege ACLs**: In `security/ir.model.access.csv`, grant only the `perm_read`/`perm_write`/`perm_create`/`perm_unlink` rights each group needs. Use separate user and manager/system groups when changes are privileged.
+- **Record rules (`ir.rule`)**: Models with per-user ownership or multiple companies must enforce explicit `ir.rule` domains (using `company_ids` for multi-company). UI filters alone are not enough.
 - **Multi-company safety**: Models with `company_id` must set `_check_company_auto = True` and `check_company=True` on company-dependent relational fields (`Many2one`, `One2many`, `Many2many`).
-- **Safe `sudo()` & RPC boundaries**: Even with a `# sudo:` comment, `sudo()` must wrap the narrowest possible operation after validating user permissions/ownership. Internal helper methods must start with `_` or carry `@api.private` so they are not RPC-callable.
-- **Controllers & routes**: Public/portal routes must explicitly justify `auth=`, validate record ownership, avoid unescaped HTML, and keep CSRF protection enabled unless stateless signed tokens are required.
+- **Safe `sudo()` & RPC boundaries**: Even with a `# sudo:` comment, `sudo()` must wrap the smallest possible operation, and only after checking the user's permissions or ownership. Internal helper methods must start with `_` (or carry `@api.private` from 19.0) so they cannot be called over RPC.
+- **Controllers & routes**: Public and portal routes must justify their `auth=` value, check record ownership, avoid unescaped HTML, and keep CSRF protection on unless stateless signed tokens are required. Use the series' JSON route type (`type="jsonrpc"` from 19.0, `type="json"` before).
 
-## 3. Odoo 19 ORM & Performance
+## 3. ORM & Performance (Version-Aware)
 
-- **Batch-first methods**: Methods decorated with `@api.model_create_multi`, `write`, `unlink`, and `@api.depends` compute methods must handle multi-record recordsets without `self.ensure_one()` unless strictly single-record actions (e.g., button wizards).
-- **Avoid N+1 queries**: Prefetch via `mapped()`, `grouped()`, `_read_group()` / `formatted_read_group()`, or batch `search()` instead of issuing `search()`/`browse()` inside `for record in self:` loops.
-- **Domain & SQL safety**: Compose dynamic domains using `odoo.fields.Domain` (`&`, `|`) rather than list concatenation (`+`), and use `odoo.tools.SQL` for any query that cannot be expressed cleanly via the ORM.
-- **Translation hygiene**: Mark all user-facing strings (exceptions, notifications, dynamic labels) with `self.env._("...")` (no f-strings inside `_()`).
+- **Batch-first methods**: Methods decorated with `@api.model_create_multi`, plus `write`, `unlink`, and `@api.depends` compute methods, must handle multi-record recordsets. Do not call `self.ensure_one()` in them unless the action is strictly single-record (for example, button wizards).
+- **Avoid N+1 queries**: Do not call `search()` or `browse()` inside `for record in self:` loops. Prefetch with `mapped()`, the series' grouping API, or one batched `search()` instead.
+- **Domain & SQL safety**: Build dynamic domains with the series' domain combinators, never with list concatenation (`+`). For queries the ORM cannot express cleanly, use parameterized SQL (`odoo.tools.SQL` from 17.0).
+- **Translation hygiene**: Mark every user-facing string (exceptions, notifications, dynamic labels) for translation with the series' translation helper. Never put f-strings inside `_()`.
+- **API by series**: Use the newest API the detected series provides:
+
+| Concern | 16.0 | 17.0 | 18.0 | 19.0+ |
+| --- | --- | --- | --- | --- |
+| Domain composition | `expression.AND/OR` | `expression.AND/OR` | `expression.AND/OR` | `odoo.fields.Domain` (`&`, `\|`) |
+| Raw SQL | `cr.execute(query, params)` | `odoo.tools.SQL` | `odoo.tools.SQL` | `odoo.tools.SQL` via `env.cr` |
+| Aggregation | `read_group()` | `_read_group()` | `_read_group()` | `_read_group()` / `formatted_read_group()` |
+| Grouping helper | — | `grouped()` | `grouped()` | `grouped()` |
+| Translation | `_()` | `_()` | `self.env._()` | `self.env._()` |
+| SQL constraints | `_sql_constraints` | `_sql_constraints` | `_sql_constraints` | `models.Constraint` / `models.Index` |
+| List views | `<tree>` | `<tree>` | `<list>` | `<list>` |
+| Conditional UI | `attrs` / `states` | inline `invisible`/`readonly` | inline | inline |
+| JS unit tests | QUnit | QUnit | Hoot | Hoot |
 
 ## 4. Test Quality & Verification Evidence
 
-- **Behavioral coverage**: Tests in `tests/test_*.py` must cover happy paths, constraint rejections (`ValidationError` / database constraint), computed/inverse logic, and security access checks (`with_user(...)` expecting `AccessError` for unauthorized users).
-- **Deterministic isolation**: Tests must not depend on external network calls, wall-clock flakiness, or pre-existing demo data (`--without-demo=all`).
-- **Evidence-backed review**: Every change must include a fresh `.harness/evidence/latest-<module>.md` from local Stage 1 verification (`uv run odoo-harness verify <module>`). Stage 2 Docker install/test/upgrade (`--with-runtime`) and acceptance evidence run after Stage 1 passes, per `harness/config.yaml` (`stage2`) via `ci-stage2-runtime.yml` and the Stage 2 server.
+- **Behavioral coverage**: Tests in `tests/test_*.py` must cover happy paths, constraint rejections (`ValidationError` or database constraint errors), computed/inverse logic, and access checks (`with_user(...)` expecting `AccessError` for unauthorized users).
+- **Deterministic isolation**: Tests must not depend on external network calls, wall-clock timing, or existing demo data (`--without-demo=all`).
+- **Evidence-backed review**: Every change must come with a fresh `.harness/evidence/latest-<module>.md` from local Stage 1 verification (`uv run odoo-harness verify <module>`). Stage 2 Docker install/test/upgrade (`--with-runtime`) and acceptance evidence run after Stage 1 passes, as configured in `harness/config.yaml` (`stage2`), through `ci-stage2-runtime.yml` and the Stage 2 server. The Docker image tag must match the detected series.
 
 ## 5. Pure Core / Thin Orchestrator & LOC Budgets (Python + OWL)
 
-- **Layered addon layout**: Put deterministic pure business logic under `domain/` (Python without `odoo`/I/O/wall-clock) and `static/src/domain/` (JS without `@odoo/owl`, DOM, `fetch`, `Date.now()`). Keep `models/`, `controllers/`, `static/src/components/`, and `static/src/views/` as thin orchestrators, and isolate high-risk wrappers (`.sudo()`, parameterized `cr.execute()`, raw `rpc`/`fetch`) inside `primitives/` or `static/src/services/`.
+- **Layered addon layout**:
+  - Put deterministic, pure business logic under `domain/` (Python without `odoo`, I/O, or wall-clock calls) and `static/src/domain/` (JS without `@odoo/owl`, DOM, `fetch`, or `Date.now()`).
+  - Keep `models/`, `controllers/`, `static/src/components/`, and `static/src/views/` as thin orchestrators.
+  - Isolate high-risk wrappers (`.sudo()`, parameterized `cr.execute()`, raw `rpc`/`fetch`) inside `primitives/` or `static/src/services/`.
 - **Low-level thresholds** (enforced by `.ruff.toml`, `eslint.config.cjs`, `code_org.py`, and `loc_budget.py`):
-  - Functions <= 60 SLOC, Cyclomatic Complexity <= 10, nesting depth <= 3, business params <= 3, Class <= 300 SLOC, max 1 Python base / max 1 OWL Component per file.
-  - LOC limits (excluding tests, formal specs, lockfiles, migrations, and deletions): 1 File soft 500 / hard 1,000 SLOC; 1 Commit soft 250 / hard 500 LOC; 1 PR soft 400 / hard 1,000 LOC; 1 Feature addon soft 2,500 / hard 4,000 SLOC; reverse rule `Test SLOC / Source SLOC >= 0.8` when Source SLOC >= 50.
+  - Functions ≤ 60 SLOC, cyclomatic complexity ≤ 10, nesting depth ≤ 3, business params ≤ 3, classes ≤ 300 SLOC; at most 1 Python base class and 1 OWL Component per file.
+  - LOC limits exclude tests, formal specs, lockfiles, migrations, and deletions:
+
+| Unit | Soft limit | Hard limit |
+| --- | --- | --- |
+| File | 500 SLOC | 1,000 SLOC |
+| Commit | 250 LOC | 500 LOC |
+| PR | 400 LOC | 1,000 LOC |
+| Feature addon | 2,500 SLOC | 4,000 SLOC |
+
+  - Reverse rule: once Source SLOC ≥ 50, Test SLOC / Source SLOC must be ≥ 0.8.
