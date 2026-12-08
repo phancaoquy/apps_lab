@@ -97,6 +97,19 @@ def _cmd_doctor(_args: argparse.Namespace) -> int:
         )
     )
 
+    from harness.checks.state_check import check_project_state
+
+    state_violations = [v for v in check_project_state(root) if v.severity == "ERROR"]
+    checks.append(
+        (
+            "project state",
+            "OK" if not state_violations else "FAIL",
+            "valid (features/tasks/timeline/ADRs)"
+            if not state_violations
+            else f"{len(state_violations)} violation(s) (run: uv run odoo-harness check-state)",
+        )
+    )
+
     compose_file = root / "docker" / "docker-compose.yml"
     compose_prod_file = root / "docker" / "docker-compose.prod.yml"
     compose_ok = False
@@ -165,6 +178,7 @@ def _cmd_scaffold(args: argparse.Namespace) -> int:
         license_name=args.license,
         depends=depends,
         repo_root=get_repo_root(),
+        register_state=True,
     )
     print(f"Scaffolded OCA 19.0 module at: {module_dir}")
     return 0
@@ -248,6 +262,33 @@ def _verify_single_module(
     _print_gate_results(all_results)
     json_path, md_path = write_evidence(module_name, all_results, repo_root=root)
     print(f"Evidence written to: {md_path} ({json_path.name})")
+
+    from harness.state import extract_spec_ac_ids, features_path, record_verification_result
+
+    if features_path(root).is_file():
+        try:
+            rel_module = module_dir.resolve().relative_to((root / "02_modules").resolve())
+            tier = rel_module.parts[0]
+        except Exception:
+            tier = module_dir.parent.name
+        if tier in ("apps", "custom"):
+            spec_file = root / "specs" / f"{module_name}.md"
+            ac_ids = extract_spec_ac_ids(spec_file) if spec_file.is_file() else None
+            try:
+                rel_evidence = md_path.resolve().relative_to(root.resolve()).as_posix()
+            except ValueError:
+                rel_evidence = md_path.as_posix()
+            stage2_passed = (exit_code == 0) if (with_runtime and static_ok) else None
+            record_verification_result(
+                root,
+                module=module_name,
+                tier=tier,
+                stage1_passed=static_ok,
+                stage2_passed=stage2_passed,
+                evidence_path=rel_evidence,
+                ac_ids=ac_ids,
+            )
+
     return exit_code
 
 
@@ -313,6 +354,165 @@ def _cmd_check_spec(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_check_state(_args: argparse.Namespace) -> int:
+    """Validate project/features.json, project/tasks.json, timeline.jsonl, and ADRs."""
+    from harness.checks.state_check import check_project_state
+
+    root = get_repo_root()
+    violations = check_project_state(root)
+    for item in violations:
+        print(item.format_line())
+    if any(v.severity == "ERROR" for v in violations):
+        return 1
+    print("[PASS] project-state (features, tasks, timeline, ADRs)")
+    return 0
+
+
+def _cmd_status(_args: argparse.Namespace) -> int:
+    """Print compact deterministic project state summary."""
+    from harness.state import build_status_summary
+
+    print(build_status_summary(get_repo_root()))
+    return 0
+
+
+def _cmd_feature(args: argparse.Namespace) -> int:
+    """Manage project/features.json entries."""
+    from harness.state import load_features, register_feature
+
+    root = get_repo_root()
+    if args.feature_action == "add":
+        rec = register_feature(
+            root,
+            module=args.module,
+            tier=args.tier,
+            summary=args.summary,
+            spec=args.spec,
+            status="planned",
+        )
+        print(f"Registered feature {rec['module']} (tier={rec['tier']}, status={rec['status']})")
+        return 0
+    if args.feature_action == "list":
+        features = load_features(root).get("features", [])
+        if not features:
+            print("No features registered in project/features.json.")
+            return 0
+        for f in features:
+            print(
+                f"{f['module']} [{f['tier']}] status={f['status']} "
+                f"s1={f.get('stage1_passed')} s2={f.get('stage2_passed')}"
+            )
+        return 0
+    return 1
+
+
+def _cmd_task(args: argparse.Namespace) -> int:
+    """Manage project/tasks.json vertical-slice tasks."""
+    from harness.state import (
+        add_task,
+        complete_task,
+        load_tasks,
+        next_unblocked_tasks,
+        start_task,
+    )
+
+    root = get_repo_root()
+    try:
+        if args.task_action == "add":
+            ac_ids = [a.strip() for a in args.ac.split(",") if a.strip()]
+            blockers = [b.strip() for b in args.blocked_by.split(",") if b.strip()]
+            rec = add_task(
+                root,
+                title=args.title,
+                module=args.module,
+                ac_ids=ac_ids,
+                blocked_by=blockers,
+                issue_ref=args.issue,
+            )
+            print(f"Added task {rec['id']}: {rec['title']}")
+            return 0
+        if args.task_action == "list":
+            tasks = load_tasks(root).get("tasks", [])
+            if args.status:
+                tasks = [t for t in tasks if t.get("status") == args.status]
+            if not tasks:
+                print("No matching tasks.")
+                return 0
+            for t in tasks:
+                blockers = ",".join(t.get("blocked_by", [])) or "-"
+                print(
+                    f"{t['id']} [{t['status']}] module={t.get('module') or '-'} "
+                    f"blocked_by={blockers} :: {t['title']}"
+                )
+            return 0
+        if args.task_action == "next":
+            in_prog, ready = next_unblocked_tasks(root)
+            for t in in_prog:
+                print(f"[IN_PROGRESS] {t['id']} ({t.get('module') or '-'}): {t['title']}")
+            for t in ready:
+                print(f"[READY]       {t['id']} ({t.get('module') or '-'}): {t['title']}")
+            if not in_prog and not ready:
+                print("No unblocked tasks available.")
+            return 0
+        if args.task_action == "start":
+            rec = start_task(root, args.task_id)
+            print(f"Started {rec['id']}: {rec['title']}")
+            return 0
+        if args.task_action == "done":
+            rec = complete_task(
+                root,
+                args.task_id,
+                require_verified=not args.no_require_verified,
+            )
+            print(f"Completed {rec['id']}: {rec['title']}")
+            return 0
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    return 1
+
+
+def _cmd_adr(args: argparse.Namespace) -> int:
+    """Create or list Architecture Decision Records."""
+    from harness.state import create_adr, list_adrs
+
+    root = get_repo_root()
+    if args.adr_action == "new":
+        path = create_adr(root, title=args.title, status=args.status)
+        print(f"Created ADR: {path}")
+        return 0
+    if args.adr_action == "list":
+        adrs = list_adrs(root)
+        if not adrs:
+            print("No ADRs found under docs/adr/.")
+            return 0
+        for p in adrs:
+            print(p.name)
+        return 0
+    return 1
+
+
+def _cmd_log(args: argparse.Namespace) -> int:
+    """Append a structured timeline event to project/timeline.jsonl."""
+    from harness.state import append_timeline
+
+    root = get_repo_root()
+    try:
+        entry = append_timeline(
+            root,
+            event=args.event,
+            summary=args.summary,
+            module=args.module,
+            task_id=args.task_id,
+            next_step=args.next_step,
+        )
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    print(f"Logged [{entry['event']}] {entry['summary']}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build top-level CLI argument parser."""
     parser = argparse.ArgumentParser(prog="odoo-harness")
@@ -360,6 +560,66 @@ def build_parser() -> argparse.ArgumentParser:
     p_spec = sub.add_parser("check-spec", help="Validate specs/<module>.md and test AC traceability")
     p_spec.add_argument("module_name", help="Addon technical name")
     p_spec.set_defaults(func=_cmd_check_spec)
+
+    p_state = sub.add_parser("check-state", help="Validate project features, tasks, timeline, and ADRs")
+    p_state.set_defaults(func=_cmd_check_state)
+
+    p_status = sub.add_parser("status", help="Show compact deterministic project state summary")
+    p_status.set_defaults(func=_cmd_status)
+
+    p_feat = sub.add_parser("feature", help="Manage project/features.json")
+    feat_sub = p_feat.add_subparsers(dest="feature_action", required=True)
+    p_f_add = feat_sub.add_parser("add", help="Register a planned module feature")
+    p_f_add.add_argument("module", help="Snake_case addon technical name")
+    p_f_add.add_argument("--tier", choices=["apps", "custom"], default="custom")
+    p_f_add.add_argument("--summary", default="")
+    p_f_add.add_argument("--spec", default=None)
+    p_f_add.set_defaults(func=_cmd_feature)
+    p_f_list = feat_sub.add_parser("list", help="List tracked features")
+    p_f_list.set_defaults(func=_cmd_feature)
+
+    p_task = sub.add_parser("task", help="Manage project/tasks.json")
+    task_sub = p_task.add_subparsers(dest="task_action", required=True)
+    p_t_add = task_sub.add_parser("add", help="Add a vertical-slice task")
+    p_t_add.add_argument("title", help="Short imperative task title")
+    p_t_add.add_argument("--module", default=None)
+    p_t_add.add_argument("--ac", default="", help="Comma-separated AC-XX IDs")
+    p_t_add.add_argument("--blocked-by", default="", help="Comma-separated task IDs")
+    p_t_add.add_argument("--issue", default=None, help="Issue reference (e.g. #12)")
+    p_t_add.set_defaults(func=_cmd_task)
+    p_t_list = task_sub.add_parser("list", help="List tasks")
+    p_t_list.add_argument("--status", choices=["todo", "in_progress", "blocked", "done"], default=None)
+    p_t_list.set_defaults(func=_cmd_task)
+    p_t_next = task_sub.add_parser("next", help="Show active and unblocked ready tasks")
+    p_t_next.set_defaults(func=_cmd_task)
+    p_t_start = task_sub.add_parser("start", help="Mark task in_progress (checks blockers)")
+    p_t_start.add_argument("task_id", help="Task ID (e.g. T-001)")
+    p_t_start.set_defaults(func=_cmd_task)
+    p_t_done = task_sub.add_parser("done", help="Mark task done (checks blockers & Stage 1 verify)")
+    p_t_done.add_argument("task_id", help="Task ID (e.g. T-001)")
+    p_t_done.add_argument("--no-require-verified", action="store_true")
+    p_t_done.set_defaults(func=_cmd_task)
+
+    p_adr = sub.add_parser("adr", help="Manage docs/adr/ decision records")
+    adr_sub = p_adr.add_subparsers(dest="adr_action", required=True)
+    p_a_new = adr_sub.add_parser("new", help="Create a numbered ADR")
+    p_a_new.add_argument("title", help="Decision title")
+    p_a_new.add_argument("--status", choices=["Proposed", "Accepted", "Deprecated", "Superseded"], default="Accepted")
+    p_a_new.set_defaults(func=_cmd_adr)
+    p_a_list = adr_sub.add_parser("list", help="List ADRs")
+    p_a_list.set_defaults(func=_cmd_adr)
+
+    p_log = sub.add_parser("log", help="Append an event to project/timeline.jsonl")
+    p_log.add_argument("summary", help="One-line event summary")
+    p_log.add_argument(
+        "--event",
+        choices=["milestone", "decision", "ratchet", "deploy"],
+        default="milestone",
+    )
+    p_log.add_argument("--module", default=None)
+    p_log.add_argument("--task", dest="task_id", default=None)
+    p_log.add_argument("--next", dest="next_step", default=None)
+    p_log.set_defaults(func=_cmd_log)
 
     return parser
 

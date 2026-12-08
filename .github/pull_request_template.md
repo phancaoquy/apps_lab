@@ -6,8 +6,9 @@
 ## Deterministic Verification Evidence
 
 - [ ] `uv run odoo-harness check-spec <module>` passes (if `specs/<module>.md` exists)
+- [ ] `uv run odoo-harness check-state` passes (`project/features.json`, `tasks.json`, `timeline.jsonl`, `docs/adr/`)
 - [ ] Stage 1 static gates pass locally (`uv run odoo-harness verify <module>`) and `.harness/evidence/latest-<module>.md` is attached/summarized
-- [ ] Stage 2 Docker runtime (`ci-stage2-runtime.yml`: clean `-i` + `--test-enable` + `-u` upgrade) passes on PR
+- [ ] Stage 2 Docker runtime (`ci-stage2-runtime.yml` / deploy server: clean `-i` + `--test-enable` + `-u` upgrade) passes when targeting runtime deploy
 
 ## Cold Two-Axis Review (`code-review` + `odoo-code-review`)
 

@@ -39,5 +39,8 @@ jobs:
       - name: Run harness doctor
         run: uv run odoo-harness doctor
 
+      - name: Validate deterministic project state
+        run: uv run odoo-harness check-state
+
       - name: Run Stage 1 static OCA 19.0 gates across 02_modules/
         run: uv run odoo-harness lint

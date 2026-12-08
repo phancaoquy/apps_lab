@@ -6,9 +6,11 @@
 - `02_modules/apps/` — Reusable greenfield OCA-compliant product modules.
 - `02_modules/custom/` — Project-specific customization modules.
 - `specs/` — Deterministic module specifications (`specs/<module>.md`) with `AC-XX` acceptance criteria traced to tests.
-- `harness/` — Deterministic static checkers, compressed Odoo 19 core index (`harness/data/`), OCA scaffolder, runtime test runner, and Antigravity lifecycle hooks.
+- `project/` — Deterministic Project State (`features.json`, `tasks.json`, append-only `timeline.jsonl`) validated by `check-state`.
+- `docs/` — Architecture Decision Records (`docs/adr/ADR-XXXX-*.md`) and domain glossary (`docs/GLOSSARY.md`).
+- `harness/` — Deterministic static checkers, compressed Odoo 19 core index (`harness/data/`), OCA scaffolder, state engine, runtime runner, and Antigravity hooks.
 - `docker/` — Hardened dev/test (`odoo:19.0` + Chromium + `postgres:16-alpine`) and production Compose configs plus `backup.sh` / `upgrade.sh` / `rollback.sh`.
-- `.github/workflows/` — Stage 1 CI, Stage 2 Docker runtime PR verification, and gated production CD.
+- `.github/workflows/` — Stage 1 CI (`ci-stage1.yml`), manual Stage 2 Docker runtime (`ci-stage2-runtime.yml`), and gated production CD (`cd-deploy.yml`).
 - `.agents/` — Skills (`odoo-19.0`, `odoo-auto-develop`, `odoo-test-writer`, `code-review`, etc.) and lifecycle guardrails (`hooks.json`).
 - `.harness/evidence/` — Machine-generated verification bundles (`.json` + `latest-<module>.md`).
 
@@ -16,7 +18,7 @@
 
 1. **Deterministic gates over prose**: Formatting, imports, OCA 19.0 manifest/lint/PO rules, XML `<list>`/`t-out` rules, cross-module XML ID & `_inherit` validation, multi-company guards, spec `AC-XX` traceability, and Odoo 19 API checks are enforced automatically by `odoo-harness` and `.agents/hooks.json`. Fix reported failures rather than bypassing hooks (`--no-verify` is blocked).
 2. **Ground in `01_base/` before coding**: Inspect the real Odoo 19 model/view/security XML in `01_base/` instead of guessing field names or inheritance targets.
-3. **Never claim done without evidence**: Local development is only complete after `uv run odoo-harness verify <module>` passes Stage 1 and writes `.harness/evidence/latest-<module>.md`. Stage 2 Docker runtime (`--with-runtime` / `test`) runs automatically on PRs (`ci-stage2-runtime.yml`) and on the deploy server.
+3. **Never claim done without evidence**: Local development is only complete after `uv run odoo-harness verify <module>` and `uv run odoo-harness check-state` pass Stage 1 and write `.harness/evidence/latest-<module>.md`. Stage 2 Docker runtime (`--with-runtime` / `test`) runs via `ci-stage2-runtime.yml` (`workflow_dispatch`) and on the deploy server.
 
 ## Mandatory Harness Commands
 
@@ -32,6 +34,12 @@
   `uv run odoo-harness verify <name>` (or `uv run odoo-harness verify --all`)
 - Run Stage 2 Docker Odoo 19 runtime install + `--test-enable` + upgrade (CI / deploy server):
   `uv run odoo-harness verify <name> --with-runtime` (or `uv run odoo-harness test <name>`)
+- Inspect project state & unblocked tasks:
+  `uv run odoo-harness status` / `uv run odoo-harness task next`
+- Validate deterministic project state (`features.json`, `tasks.json`, `timeline.jsonl`, `docs/adr/`):
+  `uv run odoo-harness check-state`
+- Manage tasks & decisions:
+  `uv run odoo-harness task <add|start|done> ...` / `uv run odoo-harness adr new "<title>"` / `uv run odoo-harness log "<summary>"`
 - Rebuild the compressed Odoo 19.0 core reference index from `01_base/`:
   `uv run odoo-harness build-index`
 

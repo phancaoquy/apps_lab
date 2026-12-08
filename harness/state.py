@@ -1,0 +1,555 @@
+"""Deterministic Project State & Memory Engine (features, tasks, timeline, ADRs)."""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Iterable
+
+FEATURE_STATUSES = ("planned", "in_progress", "stage1_passed", "stage2_passed", "deployed")
+TASK_STATUSES = ("todo", "in_progress", "blocked", "done")
+TIMELINE_EVENTS = (
+    "scaffold",
+    "verify_stage1",
+    "verify_stage2",
+    "task_started",
+    "task_done",
+    "adr_created",
+    "decision",
+    "milestone",
+    "ratchet",
+    "deploy",
+)
+ADR_STATUSES = ("Proposed", "Accepted", "Deprecated", "Superseded")
+VALID_TIERS = ("apps", "custom")
+MODULE_NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+TASK_ID_RE = re.compile(r"^T-(\d{3,})$")
+ADR_FILE_RE = re.compile(r"^ADR-(\d{4})-[a-z0-9-]+\.md$")
+AC_DEF_RE = re.compile(r"\b(AC-\d+)\b")
+
+
+def features_path(repo_root: Path) -> Path:
+    return repo_root / "project" / "features.json"
+
+
+def tasks_path(repo_root: Path) -> Path:
+    return repo_root / "project" / "tasks.json"
+
+
+def timeline_path(repo_root: Path) -> Path:
+    return repo_root / "project" / "timeline.jsonl"
+
+
+def adr_dir(repo_root: Path) -> Path:
+    return repo_root / "docs" / "adr"
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def _current_git_sha(repo_root: Path) -> str:
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=str(repo_root),
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if proc.returncode == 0:
+            return proc.stdout.strip() or "unborn"
+    except Exception:
+        pass
+    return "unknown"
+
+
+def _write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def load_features(repo_root: Path) -> dict[str, Any]:
+    path = features_path(repo_root)
+    if not path.is_file():
+        return {"schema_version": 1, "features": []}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def save_features(repo_root: Path, data: dict[str, Any]) -> None:
+    _write_json(features_path(repo_root), data)
+
+
+def load_tasks(repo_root: Path) -> dict[str, Any]:
+    path = tasks_path(repo_root)
+    if not path.is_file():
+        return {"schema_version": 1, "tasks": []}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def save_tasks(repo_root: Path, data: dict[str, Any]) -> None:
+    _write_json(tasks_path(repo_root), data)
+
+
+def load_timeline(repo_root: Path) -> list[dict[str, Any]]:
+    path = timeline_path(repo_root)
+    if not path.is_file():
+        return []
+    entries: list[dict[str, Any]] = []
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if line:
+            entries.append(json.loads(line))
+    return entries
+
+
+def append_timeline(
+    repo_root: Path,
+    *,
+    event: str,
+    summary: str,
+    module: str | None = None,
+    task_id: str | None = None,
+    next_step: str | None = None,
+    commit: str | None = None,
+    timestamp_utc: str | None = None,
+) -> dict[str, Any]:
+    if event not in TIMELINE_EVENTS:
+        raise ValueError(f"Invalid timeline event {event!r}; expected one of {TIMELINE_EVENTS}.")
+    clean_summary = summary.strip()
+    if not clean_summary:
+        raise ValueError("Timeline summary must be non-empty.")
+
+    entry: dict[str, Any] = {
+        "timestamp_utc": timestamp_utc or _utc_now_iso(),
+        "event": event,
+        "commit": commit if commit is not None else _current_git_sha(repo_root),
+        "module": module,
+        "task_id": task_id,
+        "summary": clean_summary,
+        "next_step": next_step.strip() if isinstance(next_step, str) and next_step.strip() else None,
+    }
+    path = timeline_path(repo_root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write(json.dumps(entry) + "\n")
+    return entry
+
+
+def extract_spec_ac_ids(spec_file: Path) -> list[str]:
+    """Extract ordered unique AC-XX IDs from ## Acceptance Criteria in a spec file."""
+    if not spec_file.is_file():
+        return []
+    in_ac = False
+    seen: list[str] = []
+    for line in spec_file.read_text(encoding="utf-8", errors="replace").splitlines():
+        stripped = line.strip()
+        if stripped.startswith("## "):
+            in_ac = stripped == "## Acceptance Criteria"
+            continue
+        if in_ac:
+            for match in AC_DEF_RE.finditer(line):
+                ac_id = match.group(1)
+                if ac_id not in seen:
+                    seen.append(ac_id)
+    return seen
+
+
+def register_feature(
+    repo_root: Path,
+    *,
+    module: str,
+    tier: str,
+    summary: str,
+    spec: str | None = None,
+    status: str = "planned",
+    ac_ids: Iterable[str] | None = None,
+) -> dict[str, Any]:
+    """Idempotently register or update a module entry in project/features.json."""
+    if not MODULE_NAME_RE.match(module):
+        raise ValueError(f"Invalid module name {module!r}: must match ^[a-z][a-z0-9_]*$.")
+    if tier not in VALID_TIERS:
+        raise ValueError(f"Invalid tier {tier!r}: expected one of {VALID_TIERS}.")
+    if status not in FEATURE_STATUSES:
+        raise ValueError(f"Invalid feature status {status!r}: expected one of {FEATURE_STATUSES}.")
+
+    data = load_features(repo_root)
+    features: list[dict[str, Any]] = data.setdefault("features", [])
+    existing = next((f for f in features if f.get("module") == module), None)
+
+    resolved_spec = spec
+    if resolved_spec is None:
+        candidate = repo_root / "specs" / f"{module}.md"
+        if candidate.is_file():
+            resolved_spec = f"specs/{module}.md"
+
+    resolved_acs = list(ac_ids) if ac_ids is not None else (
+        extract_spec_ac_ids(repo_root / resolved_spec) if resolved_spec else []
+    )
+
+    if existing is None:
+        record: dict[str, Any] = {
+            "module": module,
+            "tier": tier,
+            "summary": summary.strip() or module,
+            "spec": resolved_spec,
+            "status": status,
+            "ac_ids": resolved_acs,
+            "stage1_passed": False,
+            "stage2_passed": False,
+            "last_verified_utc": None,
+            "last_verified_commit": None,
+            "evidence_path": None,
+        }
+        features.append(record)
+    else:
+        existing["tier"] = tier
+        if summary.strip():
+            existing["summary"] = summary.strip()
+        if resolved_spec is not None:
+            existing["spec"] = resolved_spec
+        if ac_ids is not None or resolved_acs:
+            existing["ac_ids"] = resolved_acs
+        if existing.get("status") == "planned" and status == "in_progress":
+            existing["status"] = "in_progress"
+        record = existing
+
+    save_features(repo_root, data)
+    return record
+
+
+def record_verification_result(
+    repo_root: Path,
+    *,
+    module: str,
+    tier: str,
+    stage1_passed: bool,
+    stage2_passed: bool | None = None,
+    evidence_path: str | None = None,
+    ac_ids: Iterable[str] | None = None,
+) -> dict[str, Any]:
+    """Deterministically record verify outcomes into project/features.json and timeline."""
+    data = load_features(repo_root)
+    features: list[dict[str, Any]] = data.setdefault("features", [])
+    entry = next((f for f in features if f.get("module") == module), None)
+    if entry is None:
+        spec_rel = f"specs/{module}.md" if (repo_root / "specs" / f"{module}.md").is_file() else None
+        entry = {
+            "module": module,
+            "tier": tier,
+            "summary": module,
+            "spec": spec_rel,
+            "status": "in_progress",
+            "ac_ids": [],
+            "stage1_passed": False,
+            "stage2_passed": False,
+            "last_verified_utc": None,
+            "last_verified_commit": None,
+            "evidence_path": None,
+        }
+        features.append(entry)
+
+    now = _utc_now_iso()
+    sha = _current_git_sha(repo_root)
+
+    entry["tier"] = tier
+    entry["stage1_passed"] = bool(stage1_passed)
+    if not stage1_passed:
+        entry["stage2_passed"] = False
+    elif stage2_passed is not None:
+        entry["stage2_passed"] = bool(stage2_passed)
+
+    entry["last_verified_utc"] = now
+    entry["last_verified_commit"] = sha
+    if evidence_path is not None:
+        entry["evidence_path"] = evidence_path
+    if ac_ids is not None:
+        entry["ac_ids"] = list(ac_ids)
+
+    if not entry["stage1_passed"]:
+        entry["status"] = "in_progress"
+    elif entry.get("stage2_passed"):
+        if entry.get("status") != "deployed":
+            entry["status"] = "stage2_passed"
+    else:
+        entry["status"] = "stage1_passed"
+
+    save_features(repo_root, data)
+
+    event_name = "verify_stage2" if stage2_passed is not None else "verify_stage1"
+    outcome = (
+        ("PASS" if stage2_passed else "FAIL")
+        if stage2_passed is not None
+        else ("PASS" if stage1_passed else "FAIL")
+    )
+    append_timeline(
+        repo_root,
+        event=event_name,
+        module=module,
+        commit=sha,
+        timestamp_utc=now,
+        summary=f"{module}: {event_name} {outcome} (status={entry['status']})",
+    )
+    return entry
+
+
+def add_task(
+    repo_root: Path,
+    *,
+    title: str,
+    module: str | None = None,
+    ac_ids: Iterable[str] = (),
+    blocked_by: Iterable[str] = (),
+    issue_ref: str | None = None,
+) -> dict[str, Any]:
+    """Add a new task T-NNN to project/tasks.json with deterministic ID & validation."""
+    clean_title = title.strip()
+    if not clean_title:
+        raise ValueError("Task title must be non-empty.")
+
+    if module is not None:
+        features = load_features(repo_root).get("features", [])
+        if not any(f.get("module") == module for f in features):
+            raise ValueError(
+                f"Module {module!r} is not registered in project/features.json."
+            )
+
+    data = load_tasks(repo_root)
+    tasks: list[dict[str, Any]] = data.setdefault("tasks", [])
+    existing_ids = {t.get("id"): t for t in tasks}
+
+    blockers = [b.strip() for b in blocked_by if b.strip()]
+    for b_id in blockers:
+        if b_id not in existing_ids:
+            raise ValueError(f"Blocking task {b_id!r} does not exist in project/tasks.json.")
+
+    max_num = 0
+    for t_id in existing_ids:
+        if isinstance(t_id, str):
+            m = TASK_ID_RE.match(t_id)
+            if m:
+                max_num = max(max_num, int(m.group(1)))
+    new_id = f"T-{max_num + 1:03d}"
+
+    now = _utc_now_iso()
+    record: dict[str, Any] = {
+        "id": new_id,
+        "module": module,
+        "title": clean_title,
+        "status": "todo",
+        "ac_ids": [a.strip() for a in ac_ids if a.strip()],
+        "blocked_by": blockers,
+        "issue_ref": issue_ref.strip() if isinstance(issue_ref, str) and issue_ref.strip() else None,
+        "created_utc": now,
+        "updated_utc": now,
+    }
+    tasks.append(record)
+    save_tasks(repo_root, data)
+    return record
+
+
+def start_task(repo_root: Path, task_id: str) -> dict[str, Any]:
+    """Transition a task to in_progress if all blockers are done."""
+    data = load_tasks(repo_root)
+    tasks: list[dict[str, Any]] = data.get("tasks", [])
+    by_id = {t.get("id"): t for t in tasks}
+    task = by_id.get(task_id)
+    if task is None:
+        raise ValueError(f"Task {task_id!r} not found.")
+
+    unfinished = [
+        b_id
+        for b_id in task.get("blocked_by", [])
+        if by_id.get(b_id, {}).get("status") != "done"
+    ]
+    if unfinished:
+        raise ValueError(
+            f"Cannot start {task_id}: blocked by unfinished tasks {', '.join(unfinished)}."
+        )
+
+    now = _utc_now_iso()
+    task["status"] = "in_progress"
+    task["updated_utc"] = now
+    save_tasks(repo_root, data)
+    append_timeline(
+        repo_root,
+        event="task_started",
+        module=task.get("module"),
+        task_id=task_id,
+        timestamp_utc=now,
+        summary=f"Started {task_id}: {task.get('title')}",
+    )
+    return task
+
+
+def complete_task(
+    repo_root: Path,
+    task_id: str,
+    *,
+    require_verified: bool = True,
+) -> dict[str, Any]:
+    """Transition a task to done, enforcing blocker & Stage 1 verification gates."""
+    data = load_tasks(repo_root)
+    tasks: list[dict[str, Any]] = data.get("tasks", [])
+    by_id = {t.get("id"): t for t in tasks}
+    task = by_id.get(task_id)
+    if task is None:
+        raise ValueError(f"Task {task_id!r} not found.")
+
+    unfinished = [
+        b_id
+        for b_id in task.get("blocked_by", [])
+        if by_id.get(b_id, {}).get("status") != "done"
+    ]
+    if unfinished:
+        raise ValueError(
+            f"Cannot complete {task_id}: blocked by unfinished tasks {', '.join(unfinished)}."
+        )
+
+    module = task.get("module")
+    if require_verified and module:
+        features = load_features(repo_root).get("features", [])
+        feat = next((f for f in features if f.get("module") == module), None)
+        if feat is None or not feat.get("stage1_passed"):
+            raise ValueError(
+                f"Cannot complete {task_id}: module {module!r} has not passed Stage 1 verify "
+                "(run `uv run odoo-harness verify <module>` first)."
+            )
+
+    now = _utc_now_iso()
+    task["status"] = "done"
+    task["updated_utc"] = now
+    save_tasks(repo_root, data)
+    append_timeline(
+        repo_root,
+        event="task_done",
+        module=module,
+        task_id=task_id,
+        timestamp_utc=now,
+        summary=f"Completed {task_id}: {task.get('title')}",
+    )
+    return task
+
+
+def next_unblocked_tasks(
+    repo_root: Path,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Return (in_progress_tasks, ready_todo_tasks_with_all_blockers_done)."""
+    tasks = load_tasks(repo_root).get("tasks", [])
+    by_id = {t.get("id"): t for t in tasks}
+    in_progress = [t for t in tasks if t.get("status") == "in_progress"]
+    ready_todo: list[dict[str, Any]] = []
+    for t in tasks:
+        if t.get("status") != "todo":
+            continue
+        if all(by_id.get(b, {}).get("status") == "done" for b in t.get("blocked_by", [])):
+            ready_todo.append(t)
+    return in_progress, ready_todo
+
+
+def _slugify(title: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+    return slug or "decision"
+
+
+def create_adr(
+    repo_root: Path,
+    *,
+    title: str,
+    status: str = "Accepted",
+) -> Path:
+    """Create a sequentially numbered ADR file under docs/adr/ and log it."""
+    clean_title = title.strip()
+    if not clean_title:
+        raise ValueError("ADR title must be non-empty.")
+    if status not in ADR_STATUSES:
+        raise ValueError(f"Invalid ADR status {status!r}; expected one of {ADR_STATUSES}.")
+
+    folder = adr_dir(repo_root)
+    folder.mkdir(parents=True, exist_ok=True)
+    max_num = 0
+    for path in folder.glob("ADR-*.md"):
+        m = ADR_FILE_RE.match(path.name)
+        if m:
+            max_num = max(max_num, int(m.group(1)))
+
+    num_str = f"{max_num + 1:04d}"
+    slug = _slugify(clean_title)
+    out_path = folder / f"ADR-{num_str}-{slug}.md"
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+    content = (
+        f"# ADR-{num_str}: {clean_title}\n\n"
+        "## Status\n\n"
+        f"{status} ({today})\n\n"
+        "## Context\n\n"
+        "Describe the technical problem, constraints, and alternatives considered.\n\n"
+        "## Decision\n\n"
+        "State the architectural decision clearly and concisely.\n\n"
+        "## Consequences\n\n"
+        "- Positive outcomes and trade-offs.\n"
+        "- Deterministic checks / ratchet rules impacted (if any).\n"
+    )
+    out_path.write_text(content, encoding="utf-8", newline="\n")
+    append_timeline(
+        repo_root,
+        event="adr_created",
+        summary=f"ADR-{num_str}: {clean_title} ({status})",
+    )
+    return out_path
+
+
+def list_adrs(repo_root: Path) -> list[Path]:
+    folder = adr_dir(repo_root)
+    if not folder.is_dir():
+        return []
+    return sorted(p for p in folder.glob("ADR-*.md") if p.is_file())
+
+
+def build_status_summary(repo_root: Path, max_recent: int = 3) -> str:
+    """Render a compact (<25 lines) deterministic project state summary."""
+    features = load_features(repo_root).get("features", [])
+    tasks = load_tasks(repo_root).get("tasks", [])
+    in_progress, ready_todo = next_unblocked_tasks(repo_root)
+    done_count = sum(1 for t in tasks if t.get("status") == "done")
+    adrs = list_adrs(repo_root)
+    timeline = load_timeline(repo_root)
+
+    counts: dict[str, int] = {}
+    for f in features:
+        st = str(f.get("status", "unknown"))
+        counts[st] = counts.get(st, 0) + 1
+    feat_summary = ", ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "none"
+
+    lines = [
+        f"Project State | Features: {len(features)} ({feat_summary}) | Tasks: {done_count}/{len(tasks)} done",
+    ]
+    if in_progress:
+        active = "; ".join(f"{t['id']} [{t.get('module') or '-'}] {t['title']}" for t in in_progress[:3])
+        lines.append(f"Active Tasks: {active}")
+    if ready_todo:
+        ready = "; ".join(f"{t['id']} [{t.get('module') or '-'}] {t['title']}" for t in ready_todo[:3])
+        lines.append(f"Next Ready Tasks: {ready}")
+    if not in_progress and not ready_todo:
+        lines.append("Tasks: none pending")
+
+    if adrs:
+        recent_adrs = ", ".join(p.stem for p in adrs[-3:])
+        lines.append(f"Recent ADRs ({len(adrs)} total): {recent_adrs}")
+    else:
+        lines.append("Recent ADRs: none")
+
+    if timeline:
+        lines.append("Recent Timeline:")
+        for item in timeline[-max_recent:]:
+            ts = str(item.get("timestamp_utc", ""))[:19]
+            ev = item.get("event", "")
+            summ = item.get("summary", "")
+            lines.append(f"  - {ts} [{ev}] {summ}")
+    else:
+        lines.append("Recent Timeline: empty")
+
+    return "\n".join(lines)

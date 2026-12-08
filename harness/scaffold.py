@@ -30,6 +30,7 @@ def scaffold_module(
     depends: Iterable[str] = ("base",),
     target_root: Path | None = None,
     repo_root: Path | None = None,
+    register_state: bool = False,
 ) -> Path:
     """Create a complete OCA 19.0 compliant Odoo module skeleton."""
     if not MODULE_NAME_RE.match(name):
@@ -213,5 +214,24 @@ def scaffold_module(
         encoding="utf-8",
         newline="\n",
     )
+
+    if register_state and target_root is None:
+        from harness.state import append_timeline, features_path, register_feature
+
+        if features_path(base).is_file():
+            register_feature(
+                base,
+                module=name,
+                tier=tier,
+                summary=summary_text,
+                status="in_progress",
+            )
+            append_timeline(
+                base,
+                event="scaffold",
+                module=name,
+                summary=f"Scaffolded OCA 19.0 module {name} under 02_modules/{tier}/",
+                next_step=f"Implement models/security/views/tests and run `uv run odoo-harness verify {name}`",
+            )
 
     return module_dir
