@@ -94,11 +94,11 @@ def hello_bonjour(self):
 ### HTTP Methods
 
 ```python
-@http.route('/api/data', methods=['GET'], auth='user', type='json')
+@http.route('/api/data', methods=['GET'], auth='user', type='jsonrpc')
 def get_data(self):
     return {'data': 'value'}
 
-@http.route('/api/data', methods=['POST'], auth='user', type='json')
+@http.route('/api/data', methods=['POST'], auth='user', type='jsonrpc')
 def post_data(self, **kwargs):
     return {'result': 'created'}
 ```
@@ -130,7 +130,7 @@ def user_page(self):
     return "Only logged users can see this"
 
 # No authentication
-@http.route('/api/status', auth='none', type='json')
+@http.route('/api/status', auth='none', type='jsonrpc')
 def status(self):
     return {'status': 'ok'}
 ```
@@ -204,7 +204,7 @@ def html_response(self):
     return "<h1>Hello</h1>"
 
 # JSON response
-@http.route('/json', auth='public', type='json')
+@http.route('/json', auth='public', type='jsonrpc')
 def json_response(self):
     return {'key': 'value'}
 ```
@@ -242,7 +242,7 @@ def download_file(self):
 ### JSON Controller
 
 ```python
-@http.route('/api/search', auth='user', type='json', methods=['POST'])
+@http.route('/api/search', auth='user', type='jsonrpc', methods=['POST'])
 def json_search(self, model, domain, fields=None):
     Model = http.request.env[model]
     records = Model.search(domain)

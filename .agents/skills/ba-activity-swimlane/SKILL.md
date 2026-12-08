@@ -3,7 +3,7 @@ name: ba-activity-swimlane
 description: Dùng khi cần vẽ sơ đồ hoạt động phân làn thực sự (swimlane PlantUML) cho quy trình đa vai trò có nhiều tương tác chéo làn. Xuất mã nguồn .puml và file ảnh render .svg.
 ---
 
-> **apps_lab integration:** Read source inputs from `docs/00_raw_inputs/` (read-only), write BA requirements to `docs/01_requirements/<module>.md`, and produce Odoo module specs + 3 Mermaid diagrams under `specs/<module>/`. Resolve all `[OQ-XX]`/`TBD` items and pass `uv run odoo-harness check-ba <module>` before Coding Agent handoff.
+> **apps_lab integration:** Read source inputs from `docs/00_raw_inputs/` (read-only), write BA requirements to `docs/01_requirements/<module>.md`, and produce Odoo module specs + 3 Mermaid diagrams under `docs/02_specs/<module>/`. Resolve all `[OQ-XX]`/`TBD` items and pass `uv run odoo-harness check-ba <module>` before Coding Agent handoff.
 
 
 

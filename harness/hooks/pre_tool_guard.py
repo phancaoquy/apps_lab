@@ -9,6 +9,19 @@ from pathlib import Path
 
 from harness.checks.freeze_lock import is_frozen_harness_path
 
+AGENT_FORBIDDEN_WRITE_FILENAMES = {
+    "APPROVED.lock",
+    "HARNESS_LOCK.sha256",
+    "CODEOWNERS",
+    "approvals.jsonl",
+}
+AGENT_FORBIDDEN_WRITE_RELS = {
+    "docs/06_project/approvals.jsonl",
+    "project/approvals.jsonl",
+    ".github/CODEOWNERS",
+    "HARNESS_LOCK.sha256",
+}
+
 DANGEROUS_COMMAND_PATTERNS = (
     (re.compile(r"--no-verify\b"), "do not bypass pre-commit hooks (--no-verify)."),
     (re.compile(r"\bgit\s+push\b[^\n]*(--force\b|-f\b)"), "force push is blocked."),
@@ -20,6 +33,23 @@ DANGEROUS_COMMAND_PATTERNS = (
     (
         re.compile(r"\bgit\s+branch\b[^\n]*\s-D\b"),
         "destructive git branch -D is blocked.",
+    ),
+    (
+        re.compile(r"\bodoo-harness\b[^\n]*\bapprove\b"),
+        "human-only approval gate: agents cannot execute `odoo-harness approve`. Ask the human reviewer to run it.",
+    ),
+    (
+        re.compile(r"\bmemory_lock\b[^\n]*\bapprove_artifact\b"),
+        "human-only approval gate: agents cannot invoke approve_artifact via shell.",
+    ),
+    (
+        re.compile(
+            r"(?:\b(?:rm|del|Remove-Item|mv|Move-Item|Set-Content|Out-File)\b[^\n]*(?:APPROVED\.lock|HARNESS_LOCK\.sha256|(?:docs[/\\]06_project|project)[/\\]approvals\.jsonl|\.github[/\\]CODEOWNERS)"
+            r"|\bsed\s+-i[^\n]*(?:APPROVED\.lock|HARNESS_LOCK\.sha256|(?:docs[/\\]06_project|project)[/\\]approvals\.jsonl|\.github[/\\]CODEOWNERS)"
+            r"|>\s*[\"']?[^\"'\s]*(?:APPROVED\.lock|HARNESS_LOCK\.sha256|(?:docs[/\\]06_project|project)[/\\]approvals\.jsonl|\.github[/\\]CODEOWNERS))",
+            re.IGNORECASE,
+        ),
+        "approval locks and ledgers are human-owned; shell mutations are blocked.",
     ),
     (
         re.compile(
@@ -76,14 +106,25 @@ def evaluate_pre_tool(payload: dict[str, object], repo_root: Path | None = None)
                     "decision": "deny",
                     "reason": (
                         "docs/00_raw_inputs/ is read-only source input. "
-                        "Write distilled requirements under docs/01_requirements/ or specs/."
+                        "Write distilled requirements under docs/01_requirements/ or docs/02_specs/."
+                    ),
+                }
+            try:
+                rel_posix = target_path.resolve().relative_to(root).as_posix()
+            except ValueError:
+                rel_posix = ""
+            if (
+                target_path.name in AGENT_FORBIDDEN_WRITE_FILENAMES
+                or rel_posix in AGENT_FORBIDDEN_WRITE_RELS
+            ):
+                return {
+                    "decision": "deny",
+                    "reason": (
+                        f"{rel_posix or target_path.name!r} is a human-only approval lock/ledger. "
+                        "Ask the human operator to run `uv run odoo-harness approve ...` in their terminal."
                     ),
                 }
             if (root / "HARNESS_LOCK.sha256").is_file():
-                try:
-                    rel_posix = target_path.resolve().relative_to(root).as_posix()
-                except ValueError:
-                    rel_posix = ""
                 if rel_posix and is_frozen_harness_path(rel_posix):
                     return {
                         "decision": "deny",

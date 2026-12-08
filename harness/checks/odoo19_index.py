@@ -12,7 +12,12 @@ from pathlib import Path
 
 from lxml import etree
 
-from harness.config import get_effective_edition, load_harness_config
+from harness.config import (
+    get_base_dir,
+    get_effective_edition,
+    get_enterprise_dir,
+    load_harness_config,
+)
 
 CORE_INDEX_REL = Path("harness/data/odoo19_core_index.json.gz")
 ENTERPRISE_INDEX_REL = Path("harness/data/odoo19_enterprise_index.json.gz")
@@ -212,9 +217,10 @@ def _scan_enterprise_tree(enterprise_dir: Path) -> dict[str, dict[str, list[str]
 def build_core_index(repo_root: Path) -> tuple[Path, int]:
     """Build compressed Odoo 19 core index (and optional Enterprise index)."""
     root = repo_root.resolve()
-    base_dir = root / "01_base"
+    cfg = load_harness_config(root)
+    base_dir = get_base_dir(root, cfg)
     if not (base_dir / "odoo" / "release.py").is_file():
-        raise FileNotFoundError(f"01_base/ not found at {base_dir}")
+        raise FileNotFoundError(f"Odoo 19 base directory not found at {base_dir}")
 
     modules = _scan_base_tree(base_dir)
     out_path = root / CORE_INDEX_REL
@@ -222,7 +228,7 @@ def build_core_index(repo_root: Path) -> tuple[Path, int]:
     payload = json.dumps(modules, ensure_ascii=True, separators=(",", ":"), sort_keys=True)
     out_path.write_bytes(gzip.compress(payload.encode("utf-8"), compresslevel=9, mtime=0))
 
-    ent_dir = root / "01_enterprise"
+    ent_dir = get_enterprise_dir(root, cfg)
     if ent_dir.is_dir():
         ent_modules = _scan_enterprise_tree(ent_dir)
         ent_out = root / ENTERPRISE_INDEX_REL
@@ -241,36 +247,59 @@ def _load_core_index_cached(index_path_str: str, mtime_ns: int) -> dict[str, dic
     return data if isinstance(data, dict) else {}
 
 
+def _load_ce_index(root: Path) -> dict[str, dict[str, list[str]]] | None:
+    """Load upstream Odoo 19 Community index without custom addons."""
+    index_path = root / CORE_INDEX_REL
+    if index_path.is_file():
+        stat = index_path.stat()
+        return dict(_load_core_index_cached(str(index_path), stat.st_mtime_ns))
+    base_dir = get_base_dir(root)
+    if (base_dir / "odoo" / "release.py").is_file():
+        return _scan_base_tree(base_dir)
+    package_index = Path(__file__).resolve().parents[2] / CORE_INDEX_REL
+    if package_index.is_file():
+        stat = package_index.stat()
+        return dict(_load_core_index_cached(str(package_index), stat.st_mtime_ns))
+    return None
+
+
+def _load_ee_index(root: Path) -> dict[str, dict[str, list[str]]]:
+    """Load upstream Odoo 19 Enterprise index if present on disk or in package."""
+    ent_index_path = root / ENTERPRISE_INDEX_REL
+    if ent_index_path.is_file():
+        stat = ent_index_path.stat()
+        return dict(_load_core_index_cached(str(ent_index_path), stat.st_mtime_ns))
+    ent_dir = get_enterprise_dir(root)
+    if ent_dir.is_dir():
+        return _scan_enterprise_tree(ent_dir)
+    package_ent_index = Path(__file__).resolve().parents[2] / ENTERPRISE_INDEX_REL
+    if package_ent_index.is_file():
+        stat = package_ent_index.stat()
+        return dict(_load_core_index_cached(str(package_ent_index), stat.st_mtime_ns))
+    return {}
+
+
+def load_upstream_core_index(repo_root: Path) -> dict[str, dict[str, list[str]]]:
+    """Load upstream Odoo 19 Community + Enterprise index without 02_modules/ overlay."""
+    root = repo_root.resolve()
+    combined = _load_ce_index(root) or {}
+    combined.update(_load_ee_index(root))
+    return combined
+
+
 def load_combined_index(
     repo_root: Path,
     extra_addons: tuple[Path, ...] = (),
 ) -> dict[str, dict[str, list[str]]] | None:
     """Load core index overlaid with live 02_modules/ (and any extra addon paths)."""
     root = repo_root.resolve()
-    index_path = root / CORE_INDEX_REL
-    combined: dict[str, dict[str, list[str]]] | None = None
-
-    if index_path.is_file():
-        stat = index_path.stat()
-        combined = dict(_load_core_index_cached(str(index_path), stat.st_mtime_ns))
-    elif (root / "01_base" / "odoo" / "release.py").is_file():
-        combined = _scan_base_tree(root / "01_base")
-    else:
-        package_index = Path(__file__).resolve().parents[2] / CORE_INDEX_REL
-        if package_index.is_file():
-            stat = package_index.stat()
-            combined = dict(_load_core_index_cached(str(package_index), stat.st_mtime_ns))
-        else:
-            return None
+    combined = _load_ce_index(root)
+    if combined is None:
+        return None
 
     cfg = load_harness_config(root)
     if get_effective_edition(root, cfg) == "enterprise":
-        ent_index_path = root / ENTERPRISE_INDEX_REL
-        if ent_index_path.is_file():
-            stat = ent_index_path.stat()
-            combined.update(_load_core_index_cached(str(ent_index_path), stat.st_mtime_ns))
-        elif (root / "01_enterprise").is_dir():
-            combined.update(_scan_enterprise_tree(root / "01_enterprise"))
+        combined.update(_load_ee_index(root))
 
     for tier in ("apps", "custom"):
         tier_dir = root / "02_modules" / tier

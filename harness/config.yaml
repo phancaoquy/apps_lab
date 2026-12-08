@@ -1,10 +1,10 @@
-version: "1.0-foundation"
+version: "2.0-pipeline"
 
 odoo:
   version: "19.0"
   edition: "community" # community | enterprise (overridable via ODOO_EDITION env)
-  base_dir: "01_base"
-  enterprise_dir: "01_enterprise"
+  base_dir: "01_base/community"
+  enterprise_dir: "01_base/enterprise"
   allowed_licenses:
     community:
       - "LGPL-3"
@@ -44,10 +44,11 @@ odoo:
 paths:
   raw_inputs_dir: "docs/00_raw_inputs"
   requirements_dir: "docs/01_requirements"
-  specs_dir: "specs"
-  adr_dir: "docs/adr"
-  workflows_dir: "docs/04_workflows"
-  project_state_dir: "project"
+  specs_dir: "docs/02_specs"
+  adr_dir: "docs/03_adr"
+  plans_dir: "docs/04_plans"
+  workflows_dir: "docs/05_workflows"
+  project_state_dir: "docs/06_project"
 
 architecture:
   enforce_tier_isolation: true
@@ -98,3 +99,153 @@ code_organization:
   max_params: 3
   enforce_pure_domain: true
   enforce_owl_boundaries: true
+
+pipeline:
+  stages:
+    - "ba"
+    - "spec_freeze"
+    - "arch_design"
+    - "dev"
+    - "static"
+    - "runtime"
+    - "evidence"
+    - "acceptance"
+    - "staging"
+    - "release"
+
+hitl:
+  identity_source: "github"
+  nodes:
+    - "HITL-1:spec"
+    - "HITL-2:arch_design"
+    - "HITL-3:code_core"
+    - "HITL-4:acceptance"
+    - "HITL-5:release"
+  agent_forbidden_writes:
+    - "**/APPROVED.lock"
+    - "HARNESS_LOCK.sha256"
+    - "docs/06_project/approvals.jsonl"
+    - "project/approvals.jsonl"
+    - ".github/CODEOWNERS"
+  agent_forbidden_commands:
+    - "approve"
+
+ba_gate:
+  default_kind: "workflow"
+  required_diagrams_by_kind:
+    bugfix: []
+    tinker: []
+    small_feature: []
+    data_only:
+      - "erd.mmd"
+    workflow:
+      - "flow.mmd"
+      - "state.mmd"
+      - "erd.mmd"
+  optional_design_docs:
+    - "architecture.md"
+    - "design.md"
+  hash_spec_md: true
+  hash_requirements_md: true
+
+ac_quality:
+  require_structured_format: true
+  require_actor: true
+  banned_terms:
+    - "TBD"
+    - "TODO"
+    - "etc"
+    - "etc."
+    - "v.v."
+    - "appropriate"
+    - "properly"
+    - "fast"
+    - "user-friendly"
+    - "nhanh"
+    - "dễ dùng"
+    - "phù hợp"
+    - "tối ưu"
+    - "hợp lý"
+  require_state_transition_coverage: true
+  require_negative_security_ac: true
+
+risk:
+  core_codebase_index: true
+  high_paths:
+    - "security/"
+    - "migrations/"
+    - "controllers/"
+    - "hooks.py"
+    - "harness/"
+    - "docker/"
+    - ".github/workflows/"
+  high_patterns:
+    - ".sudo("
+    - "auth=\"public\""
+    - "auth='public'"
+    - "auth=\"none\""
+    - "auth='none'"
+    - "csrf=False"
+    - "cr.execute("
+    - "SQL("
+    - "pre_init_hook"
+    - "post_init_hook"
+    - "noupdate=\"1\""
+  reverse_dep_threshold: 2
+
+memory_integrity:
+  approvals_ledger: "docs/06_project/approvals.jsonl"
+  enforce_timeline_hash_chain: true
+  enforce_done_task_immutability: true
+  enforce_accepted_adr_immutability: true
+  enforce_content_dedup: true
+  locked_artifact_types:
+    - "spec"
+    - "architecture"
+    - "design"
+    - "adr"
+    - "feature"
+    - "task"
+    - "harness"
+
+stage2:
+  enabled: false
+  trigger: "after_stage1"
+  runner: "hybrid"
+  ci_runner_labels:
+    - "self-hosted"
+    - "odoo-stage2"
+  test_matrix:
+    - "no_demo"
+    - "with_demo"
+    - "all_addons"
+    - "upgrade_from_last_tag"
+  coverage_min:
+    module: 80
+    domain: 90
+
+evidence:
+  strategy: "hybrid"
+  technical_tests: "odoo_httpcase_tour"
+  acceptance_runner: "pytest-playwright"
+  video_required_if:
+    flow_nodes_gte: 3
+    state_transitions_gte: 2
+  screenshot_otherwise: true
+
+staging:
+  strategy: "hybrid"
+  e2e_data: "synthetic_seed"
+  preprod_data: "anonymized_prod_neutralize"
+  require_neutralize_sql_for_pii: true
+
+deploy:
+  environments:
+    - "staging"
+    - "production"
+  promote_image_digest: true
+  module_detection: "click-odoo-update"
+  auto_rollback:
+    db: true
+    filestore: true
+    image: true

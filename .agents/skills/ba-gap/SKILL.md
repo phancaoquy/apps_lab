@@ -3,7 +3,7 @@ name: ba-gap
 description: Dùng khi cần kiểm tra một tính năng còn thiếu luồng nghiệp vụ gì (vào được trạng thái mà không ra được, có hành động thiếu chiều ngược, nhánh error/edge chưa phủ) kèm ma trận truy vết (traceability matrix).
 ---
 
-> **apps_lab integration:** Read source inputs from `docs/00_raw_inputs/` (read-only), write BA requirements to `docs/01_requirements/<module>.md`, and produce Odoo module specs + 3 Mermaid diagrams under `specs/<module>/`. Resolve all `[OQ-XX]`/`TBD` items and pass `uv run odoo-harness check-ba <module>` before Coding Agent handoff.
+> **apps_lab integration:** Read source inputs from `docs/00_raw_inputs/` (read-only), write BA requirements to `docs/01_requirements/<module>.md`, and produce Odoo module specs + 3 Mermaid diagrams under `docs/02_specs/<module>/`. Resolve all `[OQ-XX]`/`TBD` items and pass `uv run odoo-harness check-ba <module>` before Coding Agent handoff.
 
 
 

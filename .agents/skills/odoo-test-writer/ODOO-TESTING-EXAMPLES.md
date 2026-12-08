@@ -7,6 +7,8 @@ These examples are templates. Adapt model names, XML IDs, users, fields, and fix
 ```python
 from unittest.mock import MagicMock
 
+from odoo.fields import Command
+
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
 
 
@@ -24,7 +26,7 @@ class YourModuleTestCommon(AccountTestInvoicingCommon):
             "name": "Test Approver",
             "login": "test_approver",
             "email": "approver@example.com",
-            "groups_id": [(6, 0, [cls.env.ref("base.group_user").id])],
+            "group_ids": [Command.set([cls.env.ref("base.group_user").id])],
         })
 
         cls.env["ir.config_parameter"].sudo().set_param(

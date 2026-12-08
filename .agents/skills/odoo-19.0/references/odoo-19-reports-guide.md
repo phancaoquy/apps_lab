@@ -68,7 +68,7 @@ Reports consist of:
 | `print_report_name` | Python expression for filename            |
 | `paperformat_id`    | Paper format                              |
 | `binding_model_id`  | Model to show in Print menu               |
-| `groups_id`         | Groups allowed to use report              |
+| `group_ids`         | Groups allowed to use report              |
 | `multi`             | If True, don't show on form view          |
 | `attachment_use`    | Generate once, reprint from stored        |
 | `attachment`        | Python expression for attachment          |

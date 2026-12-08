@@ -16,10 +16,11 @@ from lxml import etree
 
 from harness.checks.odoo19_index import load_combined_index, transitive_depends
 from harness.config import get_effective_edition, load_harness_config
+from harness.standards import get_effective_odoo_version, load_standards_profile
 
 ALLOWED_LICENSES = {"LGPL-3", "AGPL-3"}
 DEPRECATED_MANIFEST_KEYS = {"description", "active"}
-MANIFEST_VERSION_RE = re.compile(r"^19\.0\.\d+\.\d+\.\d+$")
+DEFAULT_MANIFEST_VERSION_RE = re.compile(r"^19\.0\.\d+\.\d+\.\d+$")
 ADDON_SEARCH_ROOTS = ("02_modules/apps", "02_modules/custom")
 TEST_FILE_RE = re.compile(r"^(test_[a-z0-9_]+)\.py$")
 QUALIFIED_XML_ID_RE = re.compile(r"^([a-z][a-z0-9_]*)\.([a-zA-Z0-9_]+)$")
@@ -118,6 +119,8 @@ def check_single_addon(addon_dir: Path, repo_root: Path | None = None) -> list[V
     """Run all deterministic checks on a single Odoo 19 addon directory."""
     base = (repo_root or addon_dir.parent).resolve()
     cfg = load_harness_config(base)
+    odoo_version = get_effective_odoo_version(base, cfg)
+    profile = load_standards_profile(odoo_version, base)
     edition = get_effective_edition(base, cfg)
     enterprise_only = set(cfg.get("odoo", {}).get("enterprise_only_modules", ()))
     allowed_licenses = set(
@@ -137,6 +140,7 @@ def check_single_addon(addon_dir: Path, repo_root: Path | None = None) -> list[V
         base,
         allowed_licenses=allowed_licenses,
         block_unsolicited_md=block_unsolicited_md,
+        profile=profile,
     )
     violations.extend(manifest_violations)
 
@@ -226,6 +230,7 @@ def check_single_addon(addon_dir: Path, repo_root: Path | None = None) -> list[V
             enforce_tier_isolation=enforce_tier_isolation,
             custom_modules=custom_modules,
             ban_slop_comments=ban_slop_comments,
+            profile=profile,
         )
         violations.extend(py_violations)
         acl_models.extend(found_acl_models)
@@ -265,6 +270,7 @@ def check_single_addon(addon_dir: Path, repo_root: Path | None = None) -> list[V
             trans_deps=trans_deps,
             edition=edition,
             enterprise_only=enterprise_only,
+            profile=profile,
         )
         violations.extend(xml_viols)
         rel_in_addon = xml_file.relative_to(addon_dir).as_posix()
@@ -287,11 +293,40 @@ def check_single_addon(addon_dir: Path, repo_root: Path | None = None) -> list[V
                 )
             )
 
-    violations.extend(_check_migrations(addon_dir, base))
+    violations.extend(_check_migrations(addon_dir, base, profile=profile))
 
     from harness.checks.code_org import check_addon_code_organization
 
     violations.extend(check_addon_code_organization(addon_dir, base, cfg))
+    return violations
+
+
+def _check_manifest_assets(
+    manifest_data: dict[str, object],
+    manifest_rel: str,
+    manifest_prof: dict[str, object],
+) -> list[Violation]:
+    """Validate manifest `assets` bundles against forbidden legacy bundles."""
+    assets = manifest_data.get("assets")
+    if not isinstance(assets, dict):
+        return []
+    forbidden = {str(b) for b in (manifest_prof.get("forbidden_asset_bundles") or [])}
+    unit_bundle = str(manifest_prof.get("unit_test_bundle") or "web.assets_unit_tests")
+    violations: list[Violation] = []
+    for bundle in sorted(str(k) for k in assets):
+        if bundle in forbidden:
+            violations.append(
+                Violation(
+                    rule_id="ODOO19-ASSET-001",
+                    severity="ERROR",
+                    path=manifest_rel,
+                    line=1,
+                    message=(
+                        f"Legacy asset bundle {bundle!r} is removed in this Odoo version; "
+                        f"use {unit_bundle!r}."
+                    ),
+                )
+            )
     return violations
 
 
@@ -301,6 +336,7 @@ def _check_manifest_and_layout(
     *,
     allowed_licenses: set[str] | None = None,
     block_unsolicited_md: bool = True,
+    profile: dict[str, object] | None = None,
 ) -> tuple[dict[str, object] | None, list[Violation]]:
     """Validate OCA module layout, README.rst, tests/, icon, load order, and __manifest__.py."""
     violations: list[Violation] = []
@@ -375,17 +411,27 @@ def _check_manifest_and_layout(
                 )
             )
 
+    manifest_prof = dict((profile or {}).get("manifest") or {})
+    ver_regex_str = str(manifest_prof.get("version_regex") or "")
+    manifest_ver_re = (
+        re.compile(ver_regex_str) if ver_regex_str else DEFAULT_MANIFEST_VERSION_RE
+    )
+    ver_prefix = str(manifest_prof.get("version_prefix") or "19.0.")
     version = str(manifest_data.get("version", ""))
-    if not MANIFEST_VERSION_RE.match(version):
+    if not manifest_ver_re.match(version):
         violations.append(
             Violation(
                 rule_id="OCA-MANIFEST-001",
                 severity="ERROR",
                 path=manifest_rel,
                 line=1,
-                message=f"Manifest 'version' must match 19.0.x.y.z (got {version!r}).",
+                message=(
+                    f"Manifest 'version' must match {ver_prefix}x.y.z (got {version!r})."
+                ),
             )
         )
+
+    violations.extend(_check_manifest_assets(manifest_data, manifest_rel, manifest_prof))
 
     effective_licenses = allowed_licenses or ALLOWED_LICENSES
     license_name = str(manifest_data.get("license", ""))
@@ -914,6 +960,7 @@ def _check_route_decorators(
     *,
     lines: list[str],
     rel_path: str,
+    forbid_type_json: bool = True,
 ) -> list[Violation]:
     """Check @http.route / @route decorators for Odoo 19 JSON-RPC and auth/CSRF reviews."""
     violations: list[Violation] = []
@@ -924,7 +971,12 @@ def _check_route_decorators(
         if dec_name != "route":
             continue
         for kw in dec.keywords:
-            if kw.arg == "type" and isinstance(kw.value, ast.Constant) and kw.value.value == "json":
+            if (
+                forbid_type_json
+                and kw.arg == "type"
+                and isinstance(kw.value, ast.Constant)
+                and kw.value.value == "json"
+            ):
                 violations.append(
                     Violation(
                         rule_id="ODOO19-PY-008",
@@ -977,6 +1029,77 @@ def _check_route_decorators(
     return violations
 
 
+def _is_raw_x2many_tuple(node: ast.AST) -> bool:
+    """Return True for legacy Odoo x2many 3-tuples like `(0, 0, {...})` or `(6, 0, ids)`."""
+    if not isinstance(node, ast.Tuple) or len(node.elts) != 3:
+        return False
+    code_elt, id_elt, third_elt = node.elts
+    if not isinstance(code_elt, ast.Constant) or type(code_elt.value) is not int:
+        return False
+    code = code_elt.value
+    if code in {0, 1}:
+        return isinstance(third_elt, ast.Dict)
+    if code == 6:
+        id_zero = isinstance(id_elt, ast.Constant) and id_elt.value == 0
+        return id_zero and isinstance(
+            third_elt, (ast.List, ast.Call, ast.Attribute, ast.Name, ast.Set, ast.Tuple)
+        )
+    if code in {2, 3, 4}:
+        third_zero = isinstance(third_elt, ast.Constant) and third_elt.value in {0, False}
+        nonzero_or_expr = isinstance(id_elt, (ast.Name, ast.Attribute, ast.Call)) or (
+            isinstance(id_elt, ast.Constant)
+            and type(id_elt.value) is int
+            and id_elt.value > 0
+        )
+        return third_zero and nonzero_or_expr
+    return False
+
+
+def _has_decorator_named(func: ast.FunctionDef | ast.AsyncFunctionDef, target: str) -> bool:
+    for dec in func.decorator_list:
+        if isinstance(dec, ast.Name) and dec.id == target:
+            return True
+        if isinstance(dec, ast.Attribute) and dec.attr == target:
+            return True
+    return False
+
+
+def _check_n_plus_one_loops(
+    tree: ast.Module,
+    rel_path: str,
+    py_prof: dict[str, object],
+) -> list[Violation]:
+    """Warn on ORM search()/search_count()/browse() inside `for ... in self:` loops."""
+    if not py_prof.get("warn_n_plus_one_in_self_loop", True):
+        return []
+    violations: list[Violation] = []
+    for loop in ast.walk(tree):
+        if not isinstance(loop, ast.For):
+            continue
+        if not (isinstance(loop.iter, ast.Name) and loop.iter.id == "self"):
+            continue
+        for inner in ast.walk(loop):
+            if not isinstance(inner, ast.Call):
+                continue
+            if (
+                isinstance(inner.func, ast.Attribute)
+                and inner.func.attr in {"search", "search_count", "browse"}
+            ):
+                violations.append(
+                    Violation(
+                        rule_id="ODOO19-PERF-001",
+                        severity="WARNING",
+                        path=rel_path,
+                        line=inner.lineno,
+                        message=(
+                            f"Potential N+1 ORM query '.{inner.func.attr}()' inside "
+                            "'for ... in self:' loop; batch or prefetch outside loop."
+                        ),
+                    )
+                )
+    return violations
+
+
 def _check_python_ast(
     py_file: Path,
     addon_dir: Path,
@@ -989,17 +1112,19 @@ def _check_python_ast(
     enforce_tier_isolation: bool = True,
     custom_modules: set[str] | None = None,
     ban_slop_comments: bool = True,
+    profile: dict[str, object] | None = None,
 ) -> tuple[
     list[Violation],
     list[tuple[str, str, int]],
     list[tuple[str, str, int]],
     list[tuple[str, str, int]],
 ]:
-    """Run AST checks for Odoo 19 anti-patterns and collect ACL/inherit/MC metadata."""
+    """Run AST checks for Odoo anti-patterns and collect ACL/inherit/MC metadata."""
     violations: list[Violation] = []
     acl_models: list[tuple[str, str, int]] = []
     inherit_refs: list[tuple[str, str, int]] = []
     mc_models: list[tuple[str, str, int]] = []
+    py_prof = dict((profile or {}).get("python") or {})
 
     rel_path = _rel_posix(py_file, base)
     is_test_file = rel_in_addon.startswith("tests/")
@@ -1022,17 +1147,22 @@ def _check_python_ast(
                             line=start[0],
                             message=(
                                 "Unresolved slop/workaround comment found; implement root-cause fix "
-                                "or track as a task in project/tasks.json."
+                                "or track as a task in docs/06_project/tasks.json."
                             ),
                         )
                     )
         except tokenize.TokenError:
             pass
 
+    if is_runtime_code and not is_test_file:
+        violations.extend(_check_n_plus_one_loops(tree, rel_path, py_prof))
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name == "odoo.osv" or alias.name.startswith("odoo.osv."):
+                if py_prof.get("forbid_odoo_osv", True) and (
+                    alias.name == "odoo.osv" or alias.name.startswith("odoo.osv.")
+                ):
                     violations.append(
                         Violation(
                             rule_id="ODOO19-PY-006",
@@ -1059,8 +1189,10 @@ def _check_python_ast(
                         )
 
         elif isinstance(node, ast.ImportFrom):
-            if node.module and (
-                node.module == "odoo.osv" or node.module.startswith("odoo.osv.")
+            if (
+                py_prof.get("forbid_odoo_osv", True)
+                and node.module
+                and (node.module == "odoo.osv" or node.module.startswith("odoo.osv."))
             ):
                 violations.append(
                     Violation(
@@ -1106,14 +1238,28 @@ def _check_python_ast(
                     violations.extend(mc_viols)
                     if mc_model:
                         mc_models.append((mc_model, rel_path, node.lineno))
-            violations.extend(_check_class_body(node, rel_path))
+            violations.extend(
+                _check_class_body(
+                    node,
+                    rel_path,
+                    py_prof=py_prof,
+                    is_model_class=bool(bases & ACL_MODEL_BASES),
+                )
+            )
 
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             if is_runtime_code and not is_test_file:
-                violations.extend(_check_route_decorators(node, lines=lines, rel_path=rel_path))
+                violations.extend(
+                    _check_route_decorators(
+                        node,
+                        lines=lines,
+                        rel_path=rel_path,
+                        forbid_type_json=bool(py_prof.get("forbid_route_type_json", True)),
+                    )
+                )
 
         elif isinstance(node, ast.Attribute):
-            if node.attr == "_cr":
+            if node.attr == "_cr" and py_prof.get("forbid_self_cr", True):
                 violations.append(
                     Violation(
                         rule_id="ODOO19-PY-004",
@@ -1123,7 +1269,7 @@ def _check_python_ast(
                         message="Direct '_cr' access is forbidden in Odoo 19; use 'self.env.cr'.",
                     )
                 )
-            elif node.attr == "groups_id":
+            elif node.attr == "groups_id" and py_prof.get("forbid_groups_id", True):
                 violations.append(
                     Violation(
                         rule_id="ODOO19-PY-002",
@@ -1134,7 +1280,11 @@ def _check_python_ast(
                     )
                 )
 
-        elif isinstance(node, ast.Constant) and node.value == "groups_id":
+        elif (
+            isinstance(node, ast.Constant)
+            and node.value == "groups_id"
+            and py_prof.get("forbid_groups_id", True)
+        ):
             violations.append(
                 Violation(
                     rule_id="ODOO19-PY-002",
@@ -1145,6 +1295,27 @@ def _check_python_ast(
                 )
             )
 
+        elif (
+            isinstance(node, ast.List)
+            and py_prof.get("forbid_raw_x2many_tuples", True)
+            and is_runtime_code
+            and not is_test_file
+        ):
+            for elt in node.elts:
+                if _is_raw_x2many_tuple(elt):
+                    violations.append(
+                        Violation(
+                            rule_id="ODOO19-PY-010",
+                            severity="ERROR",
+                            path=rel_path,
+                            line=elt.lineno,
+                            message=(
+                                "Raw x2many command tuple is deprecated; "
+                                "use `odoo.fields.Command` helpers (create/update/unlink/link/set)."
+                            ),
+                        )
+                    )
+
         elif isinstance(node, ast.Call):
             violations.extend(
                 _check_call_node(
@@ -1154,6 +1325,7 @@ def _check_python_ast(
                     is_test_file=is_test_file,
                     is_runtime_code=is_runtime_code,
                     is_primitive_module=is_primitive_module,
+                    py_prof=py_prof,
                 )
             )
 
@@ -1223,11 +1395,18 @@ def _check_new_model_oca_conventions(
     return violations
 
 
-def _check_class_body(class_node: ast.ClassDef, rel_path: str) -> list[Violation]:
+def _check_class_body(
+    class_node: ast.ClassDef,
+    rel_path: str,
+    *,
+    py_prof: dict[str, object] | None = None,
+    is_model_class: bool = False,
+) -> list[Violation]:
     """Check Odoo model class attributes and deprecated methods."""
     violations: list[Violation] = []
+    prof = py_prof or {}
     for stmt in class_node.body:
-        if isinstance(stmt, ast.Assign):
+        if isinstance(stmt, ast.Assign) and prof.get("forbid_sql_constraints", True):
             for target in stmt.targets:
                 if isinstance(target, ast.Name) and target.id == "_sql_constraints":
                     violations.append(
@@ -1242,19 +1421,38 @@ def _check_class_body(class_node: ast.ClassDef, rel_path: str) -> list[Violation
                             ),
                         )
                     )
-        elif isinstance(stmt, ast.FunctionDef) and stmt.name == "name_get":
-            violations.append(
-                Violation(
-                    rule_id="ODOO19-PY-003",
-                    severity="ERROR",
-                    path=rel_path,
-                    line=stmt.lineno,
-                    message=(
-                        "'name_get()' was removed in Odoo 19; "
-                        "override '_compute_display_name()' instead."
-                    ),
+        elif isinstance(stmt, ast.FunctionDef):
+            if stmt.name == "name_get" and prof.get("forbid_name_get", True):
+                violations.append(
+                    Violation(
+                        rule_id="ODOO19-PY-003",
+                        severity="ERROR",
+                        path=rel_path,
+                        line=stmt.lineno,
+                        message=(
+                            "'name_get()' was removed in Odoo 19; "
+                            "override '_compute_display_name()' instead."
+                        ),
+                    )
                 )
-            )
+            elif (
+                stmt.name == "create"
+                and is_model_class
+                and prof.get("require_model_create_multi", True)
+                and not _has_decorator_named(stmt, "model_create_multi")
+            ):
+                violations.append(
+                    Violation(
+                        rule_id="ODOO19-PY-011",
+                        severity="ERROR",
+                        path=rel_path,
+                        line=stmt.lineno,
+                        message=(
+                            "Model 'create()' override must be decorated with "
+                            "'@api.model_create_multi'."
+                        ),
+                    )
+                )
     return violations
 
 
@@ -1266,11 +1464,13 @@ def _check_call_node(
     is_test_file: bool,
     is_runtime_code: bool,
     is_primitive_module: bool = False,
+    py_prof: dict[str, object] | None = None,
 ) -> list[Violation]:
     """Check dangerous or deprecated calls (sudo, execute SQL, commit, read_group, access API)."""
     violations: list[Violation] = []
     if not isinstance(node.func, ast.Attribute):
         return violations
+    prof = py_prof or {}
 
     attr = node.func.attr
     if attr == "sudo" and is_runtime_code and not is_test_file:
@@ -1301,7 +1501,12 @@ def _check_call_node(
                 )
             )
 
-    elif attr == "read_group" and is_runtime_code and not is_test_file:
+    elif (
+        attr == "read_group"
+        and prof.get("forbid_read_group", True)
+        and is_runtime_code
+        and not is_test_file
+    ):
         violations.append(
             Violation(
                 rule_id="ODOO19-PY-007",
@@ -1315,7 +1520,10 @@ def _check_call_node(
             )
         )
 
-    elif attr in {"check_access_rights", "check_access_rule", "_filter_access_rules"}:
+    elif (
+        attr in {"check_access_rights", "check_access_rule", "_filter_access_rules"}
+        and prof.get("forbid_check_access_rights", True)
+    ):
         violations.append(
             Violation(
                 rule_id="ODOO19-PY-009",
@@ -1587,6 +1795,124 @@ def _check_security_acl(
     return violations
 
 
+def _check_xml_element_rules(
+    elem: etree._Element,
+    *,
+    rel_path: str,
+    xml_prof: dict[str, object],
+    is_static_owl: bool,
+    is_static_or_test: bool,
+) -> list[Violation]:
+    """Validate Odoo version XML, view, QWeb, and OWL template rules on a single element."""
+    violations: list[Violation] = []
+    lineno = elem.sourceline or 1
+    if elem.tag == "tree" and xml_prof.get("forbid_tree_tag", True):
+        violations.append(
+            Violation(
+                rule_id="ODOO19-XML-002",
+                severity="ERROR",
+                path=rel_path,
+                line=lineno,
+                message="'<tree>' view tag was removed in Odoo 18/19; use '<list>'.",
+            )
+        )
+    if xml_prof.get("forbid_attrs_states", True) and (
+        "attrs" in elem.attrib or "states" in elem.attrib
+    ):
+        bad_attr = "attrs" if "attrs" in elem.attrib else "states"
+        violations.append(
+            Violation(
+                rule_id="ODOO19-XML-003",
+                severity="ERROR",
+                path=rel_path,
+                line=lineno,
+                message=(
+                    f"Deprecated '{bad_attr}=' attribute is removed in Odoo 17+; "
+                    "use direct Python expressions on invisible/readonly/required."
+                ),
+            )
+        )
+    if "t-raw" in elem.attrib and xml_prof.get("forbid_t_raw", True):
+        violations.append(
+            Violation(
+                rule_id="ODOO19-XML-004",
+                severity="ERROR",
+                path=rel_path,
+                line=lineno,
+                message="'t-raw' is removed/unsafe (XSS); use 't-out'.",
+            )
+        )
+    if "t-esc" in elem.attrib and xml_prof.get("forbid_t_esc", True):
+        violations.append(
+            Violation(
+                rule_id="ODOO19-XML-011",
+                severity="ERROR",
+                path=rel_path,
+                line=lineno,
+                message="'t-esc' is deprecated; use 't-out'.",
+            )
+        )
+    if (
+        is_static_owl
+        and xml_prof.get("require_t_key_in_owl_foreach", True)
+        and "t-foreach" in elem.attrib
+        and "t-key" not in elem.attrib
+    ):
+        violations.append(
+            Violation(
+                rule_id="ODOO19-OWL-001",
+                severity="ERROR",
+                path=rel_path,
+                line=lineno,
+                message="OWL 't-foreach' element must declare a unique 't-key' attribute.",
+            )
+        )
+    if not is_static_or_test and elem.tag == "field":
+        fname = elem.attrib.get("name")
+        if fname == "view_mode" and xml_prof.get("forbid_tree_in_view_mode", True):
+            modes = [tok.strip() for tok in (elem.text or "").split(",") if tok.strip()]
+            if "tree" in modes:
+                violations.append(
+                    Violation(
+                        rule_id="ODOO19-XML-008",
+                        severity="ERROR",
+                        path=rel_path,
+                        line=lineno,
+                        message=(
+                            "'tree' inside <field name='view_mode'> was removed in "
+                            "Odoo 18/19; use 'list'."
+                        ),
+                    )
+                )
+        elif fname == "groups_id" and xml_prof.get("forbid_xml_groups_id", True):
+            violations.append(
+                Violation(
+                    rule_id="ODOO19-XML-010",
+                    severity="ERROR",
+                    path=rel_path,
+                    line=lineno,
+                    message="XML field 'groups_id' was renamed to 'group_ids' in Odoo 19.",
+                )
+            )
+        elif fname == "numbercall" and xml_prof.get("forbid_cron_numbercall", True):
+            parent = elem.getparent()
+            if (
+                parent is not None
+                and parent.tag == "record"
+                and parent.attrib.get("model") == "ir.cron"
+            ):
+                violations.append(
+                    Violation(
+                        rule_id="ODOO19-XML-009",
+                        severity="ERROR",
+                        path=rel_path,
+                        line=lineno,
+                        message="'numbercall' field on ir.cron was removed in Odoo 18/19.",
+                    )
+                )
+    return violations
+
+
 def _check_xml_file(
     xml_file: Path,
     *,
@@ -1596,13 +1922,16 @@ def _check_xml_file(
     trans_deps: set[str] | None = None,
     edition: str = "community",
     enterprise_only: set[str] | None = None,
+    profile: dict[str, object] | None = None,
 ) -> tuple[list[Violation], set[str]]:
-    """Validate XML well-formedness, Odoo 19 XML rules, cross-module refs, and ir.rule MC."""
+    """Validate XML well-formedness, versioned XML rules, cross-module refs, and ir.rule MC."""
     violations: list[Violation] = []
     mc_rule_models: set[str] = set()
     rel_path = _rel_posix(xml_file, base)
     rel_parts = xml_file.relative_to(addon_dir).parts
     is_static_or_test = "static" in rel_parts or "tests" in rel_parts
+    is_static_owl = "static" in rel_parts and "src" in rel_parts and "tests" not in rel_parts
+    xml_prof = dict((profile or {}).get("xml") or {})
 
     try:
         parser = etree.XMLParser(resolve_entities=False, no_network=True)
@@ -1620,7 +1949,7 @@ def _check_xml_file(
         return violations, mc_rule_models
 
     root = tree.getroot()
-    if root.tag == "openerp":
+    if root.tag == "openerp" and xml_prof.get("forbid_openerp_tag", True):
         violations.append(
             Violation(
                 rule_id="ODOO19-XML-005",
@@ -1635,40 +1964,15 @@ def _check_xml_file(
         if not isinstance(elem.tag, str):
             continue
         lineno = elem.sourceline or 1
-        if elem.tag == "tree":
-            violations.append(
-                Violation(
-                    rule_id="ODOO19-XML-002",
-                    severity="ERROR",
-                    path=rel_path,
-                    line=lineno,
-                    message="'<tree>' view tag was removed in Odoo 18/19; use '<list>'.",
-                )
+        violations.extend(
+            _check_xml_element_rules(
+                elem,
+                rel_path=rel_path,
+                xml_prof=xml_prof,
+                is_static_owl=is_static_owl,
+                is_static_or_test=is_static_or_test,
             )
-        if "attrs" in elem.attrib or "states" in elem.attrib:
-            bad_attr = "attrs" if "attrs" in elem.attrib else "states"
-            violations.append(
-                Violation(
-                    rule_id="ODOO19-XML-003",
-                    severity="ERROR",
-                    path=rel_path,
-                    line=lineno,
-                    message=(
-                        f"Deprecated '{bad_attr}=' attribute is removed in Odoo 17+; "
-                        "use direct Python expressions on invisible/readonly/required."
-                    ),
-                )
-            )
-        if "t-raw" in elem.attrib:
-            violations.append(
-                Violation(
-                    rule_id="ODOO19-XML-004",
-                    severity="ERROR",
-                    path=rel_path,
-                    line=lineno,
-                    message="'t-raw' is removed/unsafe (XSS); use 't-out'.",
-                )
-            )
+        )
 
         if not is_static_or_test:
             for attr_name in ("ref", "parent", "action"):
@@ -1759,18 +2063,29 @@ def _extract_mc_rule_model(record_elem: etree._Element) -> str | None:
     return local_ref if local_ref.startswith("model_") else None
 
 
-def _check_migrations(addon_dir: Path, base: Path) -> list[Violation]:
-    """Validate OCA/Odoo 19 migration folder versions and migrate(cr, version) scripts."""
+def _check_migrations(
+    addon_dir: Path,
+    base: Path,
+    *,
+    profile: dict[str, object] | None = None,
+) -> list[Violation]:
+    """Validate OCA/Odoo migration folder versions and migrate(cr, version) scripts."""
     mig_dir = addon_dir / "migrations"
     if not mig_dir.is_dir():
         return []
+
+    manifest_prof = dict((profile or {}).get("manifest") or {})
+    ver_regex_str = str(manifest_prof.get("version_regex") or "")
+    ver_re = re.compile(ver_regex_str) if ver_regex_str else DEFAULT_MANIFEST_VERSION_RE
+    ver_prefix = str(manifest_prof.get("version_prefix") or "19.0.")
+    odoo_ver = str((profile or {}).get("odoo_version") or "19.0")
 
     violations: list[Violation] = []
     for sub in sorted(mig_dir.iterdir()):
         if not sub.is_dir() or sub.name == "__pycache__":
             continue
         sub_rel = _rel_posix(sub, base)
-        if not MANIFEST_VERSION_RE.match(sub.name):
+        if not ver_re.match(sub.name):
             violations.append(
                 Violation(
                     rule_id="ODOO19-MIG-001",
@@ -1778,8 +2093,8 @@ def _check_migrations(addon_dir: Path, base: Path) -> list[Violation]:
                     path=sub_rel,
                     line=1,
                     message=(
-                        f"Migration folder {sub.name!r} must match Odoo 19 version "
-                        "format '19.0.x.y.z'."
+                        f"Migration folder {sub.name!r} must match Odoo {odoo_ver} version "
+                        f"format '{ver_prefix}x.y.z'."
                     ),
                 )
             )

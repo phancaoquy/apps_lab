@@ -3,7 +3,7 @@ name: ba-brd
 description: Dùng khi cần ghi lý do kinh doanh, mục tiêu, phạm vi, stakeholder, business rule và rủi ro cấp nghiệp vụ cho 1 feature. Kích hoạt khi user muốn viết BRD, làm rõ mục tiêu kinh doanh, phạm vi dự án hoặc quy tắc nghiệp vụ.
 ---
 
-> **apps_lab integration:** Read source inputs from `docs/00_raw_inputs/` (read-only), write BA requirements to `docs/01_requirements/<module>.md`, and produce Odoo module specs + 3 Mermaid diagrams under `specs/<module>/`. Resolve all `[OQ-XX]`/`TBD` items and pass `uv run odoo-harness check-ba <module>` before Coding Agent handoff.
+> **apps_lab integration:** Read source inputs from `docs/00_raw_inputs/` (read-only), write BA requirements to `docs/01_requirements/<module>.md`, and produce Odoo module specs + 3 Mermaid diagrams under `docs/02_specs/<module>/`. Resolve all `[OQ-XX]`/`TBD` items and pass `uv run odoo-harness check-ba <module>` before Coding Agent handoff.
 
 
 

@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
+
+from harness.config import get_adr_dir, get_project_state_dir, get_specs_dir
 
 FEATURE_STATUSES = ("planned", "in_progress", "stage1_passed", "stage2_passed", "deployed")
 TASK_STATUSES = ("todo", "in_progress", "blocked", "done")
@@ -22,6 +25,7 @@ TIMELINE_EVENTS = (
     "milestone",
     "ratchet",
     "deploy",
+    "approval",
 )
 ADR_STATUSES = ("Proposed", "Accepted", "Deprecated", "Superseded")
 VALID_TIERS = ("apps", "custom")
@@ -32,19 +36,47 @@ AC_DEF_RE = re.compile(r"\b(AC-\d+)\b")
 
 
 def features_path(repo_root: Path) -> Path:
-    return repo_root / "project" / "features.json"
+    return get_project_state_dir(repo_root) / "features.json"
 
 
 def tasks_path(repo_root: Path) -> Path:
-    return repo_root / "project" / "tasks.json"
+    return get_project_state_dir(repo_root) / "tasks.json"
 
 
 def timeline_path(repo_root: Path) -> Path:
-    return repo_root / "project" / "timeline.jsonl"
+    return get_project_state_dir(repo_root) / "timeline.jsonl"
+
+
+def approvals_path(repo_root: Path) -> Path:
+    return get_project_state_dir(repo_root) / "approvals.jsonl"
 
 
 def adr_dir(repo_root: Path) -> Path:
-    return repo_root / "docs" / "adr"
+    return get_adr_dir(repo_root)
+
+
+def canonical_sha256(payload: Any) -> str:
+    """Compute deterministic SHA-256 hex digest of a JSON-serializable object."""
+    serialized = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(serialized.encode("utf-8")).hexdigest().lower()
+
+
+def compute_timeline_entry_hash(entry: dict[str, Any], prev_hash: str) -> str:
+    """Compute chained hash for a timeline/approval JSONL entry."""
+    body = {k: v for k, v in entry.items() if k not in {"entry_hash", "prev_hash"}}
+    return canonical_sha256({"prev_hash": prev_hash, "entry": body})
+
+
+def compute_task_snapshot_hash(task: dict[str, Any]) -> str:
+    """Compute immutable snapshot hash for a completed task."""
+    return canonical_sha256(
+        {
+            "id": task.get("id"),
+            "module": task.get("module"),
+            "title": str(task.get("title", "")).strip(),
+            "ac_ids": sorted(str(a) for a in task.get("ac_ids", [])),
+        }
+    )
 
 
 def _utc_now_iso() -> str:
@@ -133,6 +165,17 @@ def append_timeline(
         "next_step": next_step.strip() if isinstance(next_step, str) and next_step.strip() else None,
     }
     path = timeline_path(repo_root)
+    prev_hash = "GENESIS"
+    if path.is_file():
+        existing_lines = [ln.strip() for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        if existing_lines:
+            last_entry = json.loads(existing_lines[-1])
+            if isinstance(last_entry, dict) and isinstance(last_entry.get("entry_hash"), str):
+                prev_hash = last_entry["entry_hash"]
+            else:
+                prev_hash = canonical_sha256(last_entry)
+    entry["prev_hash"] = prev_hash
+    entry["entry_hash"] = compute_timeline_entry_hash(entry, prev_hash)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8", newline="\n") as handle:
         handle.write(json.dumps(entry) + "\n")
@@ -168,7 +211,7 @@ def register_feature(
     status: str = "planned",
     ac_ids: Iterable[str] | None = None,
 ) -> dict[str, Any]:
-    """Idempotently register or update a module entry in project/features.json."""
+    """Idempotently register or update a module entry in features.json."""
     if not MODULE_NAME_RE.match(module):
         raise ValueError(f"Invalid module name {module!r}: must match ^[a-z][a-z0-9_]*$.")
     if tier not in VALID_TIERS:
@@ -182,9 +225,9 @@ def register_feature(
 
     resolved_spec = spec
     if resolved_spec is None:
-        candidate = repo_root / "specs" / f"{module}.md"
+        candidate = get_specs_dir(repo_root) / f"{module}.md"
         if candidate.is_file():
-            resolved_spec = f"specs/{module}.md"
+            resolved_spec = candidate.resolve().relative_to(repo_root.resolve()).as_posix()
 
     resolved_acs = list(ac_ids) if ac_ids is not None else (
         extract_spec_ac_ids(repo_root / resolved_spec) if resolved_spec else []
@@ -231,12 +274,17 @@ def record_verification_result(
     evidence_path: str | None = None,
     ac_ids: Iterable[str] | None = None,
 ) -> dict[str, Any]:
-    """Deterministically record verify outcomes into project/features.json and timeline."""
+    """Deterministically record verify outcomes into features.json and timeline."""
     data = load_features(repo_root)
     features: list[dict[str, Any]] = data.setdefault("features", [])
     entry = next((f for f in features if f.get("module") == module), None)
     if entry is None:
-        spec_rel = f"specs/{module}.md" if (repo_root / "specs" / f"{module}.md").is_file() else None
+        cand_spec = get_specs_dir(repo_root) / f"{module}.md"
+        spec_rel = (
+            cand_spec.resolve().relative_to(repo_root.resolve()).as_posix()
+            if cand_spec.is_file()
+            else None
+        )
         entry = {
             "module": module,
             "tier": tier,
@@ -304,8 +352,10 @@ def add_task(
     ac_ids: Iterable[str] = (),
     blocked_by: Iterable[str] = (),
     issue_ref: str | None = None,
+    work_kind: str | None = None,
+    hitl_tier: str | None = None,
 ) -> dict[str, Any]:
-    """Add a new task T-NNN to project/tasks.json with deterministic ID & validation."""
+    """Add a new task T-NNN to tasks.json with deterministic ID & dedup validation."""
     clean_title = title.strip()
     if not clean_title:
         raise ValueError("Task title must be non-empty.")
@@ -314,17 +364,24 @@ def add_task(
         features = load_features(repo_root).get("features", [])
         if not any(f.get("module") == module for f in features):
             raise ValueError(
-                f"Module {module!r} is not registered in project/features.json."
+                f"Module {module!r} is not registered in docs/06_project/features.json."
             )
 
     data = load_tasks(repo_root)
     tasks: list[dict[str, Any]] = data.setdefault("tasks", [])
+    norm_key = (module, " ".join(clean_title.lower().split()))
+    for existing in tasks:
+        ex_title = str(existing.get("title", "")).strip().lower()
+        if (existing.get("module"), " ".join(ex_title.split())) == norm_key:
+            raise ValueError(
+                f"Duplicate task for module={module!r}: {existing.get('id')} already has title {clean_title!r}."
+            )
     existing_ids = {t.get("id"): t for t in tasks}
 
     blockers = [b.strip() for b in blocked_by if b.strip()]
     for b_id in blockers:
         if b_id not in existing_ids:
-            raise ValueError(f"Blocking task {b_id!r} does not exist in project/tasks.json.")
+            raise ValueError(f"Blocking task {b_id!r} does not exist in docs/06_project/tasks.json.")
 
     max_num = 0
     for t_id in existing_ids:
@@ -346,6 +403,10 @@ def add_task(
         "created_utc": now,
         "updated_utc": now,
     }
+    if work_kind is not None:
+        record["work_kind"] = work_kind
+    if hitl_tier is not None:
+        record["hitl_tier"] = hitl_tier
     tasks.append(record)
     save_tasks(repo_root, data)
     return record
@@ -422,6 +483,7 @@ def complete_task(
     now = _utc_now_iso()
     task["status"] = "done"
     task["updated_utc"] = now
+    task["done_snapshot_hash"] = compute_task_snapshot_hash(task)
     save_tasks(repo_root, data)
     append_timeline(
         repo_root,
@@ -461,7 +523,7 @@ def create_adr(
     title: str,
     status: str = "Accepted",
 ) -> Path:
-    """Create a sequentially numbered ADR file under docs/adr/ and log it."""
+    """Create a sequentially numbered ADR file under docs/03_adr/ and log it."""
     clean_title = title.strip()
     if not clean_title:
         raise ValueError("ADR title must be non-empty.")
@@ -556,7 +618,7 @@ def build_status_summary(repo_root: Path, max_recent: int = 3) -> str:
 
 
 def render_status_markdown(repo_root: Path) -> tuple[Path, Path]:
-    """Deterministically generate project/CURRENT_STATUS.md and project/ROADMAP.md."""
+    """Deterministically generate CURRENT_STATUS.md and ROADMAP.md."""
     root = repo_root.resolve()
     features = load_features(root).get("features", [])
     tasks = load_tasks(root).get("tasks", [])
@@ -566,7 +628,7 @@ def render_status_markdown(repo_root: Path) -> tuple[Path, Path]:
 
     header = "<!-- AUTO-GENERATED by `uv run odoo-harness render-status`; DO NOT EDIT MANUALLY -->\n"
 
-    # 1. project/CURRENT_STATUS.md
+    # 1. CURRENT_STATUS.md
     cs_lines = [
         header.strip(),
         "",
@@ -599,10 +661,11 @@ def render_status_markdown(repo_root: Path) -> tuple[Path, Path]:
     else:
         cs_lines.append("- _No timeline events yet._")
 
-    current_status_path = root / "project" / "CURRENT_STATUS.md"
+    current_status_path = get_project_state_dir(root) / "CURRENT_STATUS.md"
+    current_status_path.parent.mkdir(parents=True, exist_ok=True)
     current_status_path.write_text("\n".join(cs_lines) + "\n", encoding="utf-8", newline="\n")
 
-    # 2. project/ROADMAP.md
+    # 2. ROADMAP.md
     rm_lines = [
         header.strip(),
         "",
@@ -633,6 +696,7 @@ def render_status_markdown(repo_root: Path) -> tuple[Path, Path]:
     else:
         rm_lines.append("| _none_ | - | - | - | - |")
 
-    roadmap_path = root / "project" / "ROADMAP.md"
+    roadmap_path = get_project_state_dir(root) / "ROADMAP.md"
+    roadmap_path.parent.mkdir(parents=True, exist_ok=True)
     roadmap_path.write_text("\n".join(rm_lines) + "\n", encoding="utf-8", newline="\n")
     return current_status_path, roadmap_path

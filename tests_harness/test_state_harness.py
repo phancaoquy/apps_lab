@@ -24,6 +24,7 @@ from harness.state import (
     save_features,
     save_tasks,
     start_task,
+    timeline_path,
 )
 
 
@@ -145,7 +146,7 @@ def test_task_blockers_cycles_and_verify_gate(tmp_path: Path) -> None:
 
 def test_rejects_bad_timeline_entries(tmp_path: Path) -> None:
     root = _init_project_root(tmp_path)
-    tl = root / "project" / "timeline.jsonl"
+    tl = timeline_path(root)
     tl.write_text(
         '{"timestamp_utc":"2026-12-07T12:00:00+00:00","event":"milestone","summary":"ok"}\n'
         '{"timestamp_utc":"2026-12-07T11:00:00+00:00","event":"bad_ev","summary":""}\n',

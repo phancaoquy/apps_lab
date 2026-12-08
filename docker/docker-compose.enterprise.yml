@@ -3,7 +3,7 @@
 services:
   odoo:
     volumes:
-      - ../01_enterprise:/mnt/enterprise-addons:ro
+      - ../01_base/enterprise:/mnt/enterprise-addons:ro
       - ../02_modules/apps:/mnt/extra-addons/apps
       - ../02_modules/custom:/mnt/extra-addons/custom
       - ./odoo.enterprise.conf:/etc/odoo/odoo.conf:ro
@@ -11,7 +11,7 @@ services:
 
   odoo-test:
     volumes:
-      - ../01_enterprise:/mnt/enterprise-addons:ro
+      - ../01_base/enterprise:/mnt/enterprise-addons:ro
       - ../02_modules/apps:/mnt/extra-addons/apps:ro
       - ../02_modules/custom:/mnt/extra-addons/custom:ro
       - ./odoo.enterprise.conf:/etc/odoo/odoo.test.conf:ro

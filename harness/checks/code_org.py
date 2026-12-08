@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from harness.checks.odoo19_structural import Violation, _rel_posix
+from harness.standards import get_effective_odoo_version, load_standards_profile
 
 NESTING_NODE_TYPES = (
     ast.If,
@@ -72,10 +73,12 @@ JS_DOMAIN_FORBIDDEN_RE = re.compile(
     r"""sessionStorage\b|Date\.now\s*\(|new\s+Date\s*\(\s*\)|Math\.random\s*\()"""
 )
 JS_COMPONENT_IO_RE = re.compile(
-    r"""\buseService\s*\(\s*['"]rpc['"]\s*\)|\bfetch\s*\(|\bXMLHttpRequest\b|"""
-    r"""\blocalStorage\b|\bsessionStorage\b|\.(?:innerHTML|outerHTML)\s*=|"""
-    r"""document\.write\s*\("""
+    r"""\bfetch\s*\(|\bXMLHttpRequest\b|\blocalStorage\b|\bsessionStorage\b|"""
+    r"""\.(?:innerHTML|outerHTML)\s*=|document\.write\s*\("""
 )
+JS_USE_SERVICE_RPC_RE = re.compile(r"""\buseService\s*\(\s*['"]rpc['"]\s*\)""")
+JS_ODOO_DEFINE_RE = re.compile(r"""\bodoo\.define\s*\(""")
+JS_QUNIT_RE = re.compile(r"""\bQUnit\.(?:module|test)\s*\(""")
 
 
 def _docstring_lines(node: ast.AST) -> set[int]:
@@ -593,12 +596,87 @@ def _check_js_classes(
     return violations
 
 
-def _check_js_boundaries(
+def _check_js_domain_dir(
     source: str,
     no_comments: str,
     rel_path: str,
-    rel_in_addon: str,
 ) -> list[Violation]:
+    violations: list[Violation] = []
+    for bad in JS_DOMAIN_IMPORT_RE.finditer(no_comments):
+        violations.append(
+            Violation(
+                rule_id="CODE-ORG-JS-002",
+                severity="ERROR",
+                path=rel_path,
+                line=_line_of_offset(source, bad.start()),
+                message=(
+                    "Pure `static/src/domain/` forbids importing OWL/Odoo "
+                    "or UI/service modules. [AGENT-FIX] Keep domain logic pure JS."
+                ),
+            )
+        )
+    for bad in JS_DOMAIN_FORBIDDEN_RE.finditer(no_comments):
+        violations.append(
+            Violation(
+                rule_id="CODE-ORG-JS-002",
+                severity="ERROR",
+                path=rel_path,
+                line=_line_of_offset(source, bad.start()),
+                message=(
+                    "Pure `static/src/domain/` forbids DOM, storage, network, "
+                    "Date.now(), new Date(), or Math.random(). "
+                    "[AGENT-FIX] Pass values as function arguments."
+                ),
+            )
+        )
+    return violations
+
+
+def _check_js_ui_dir(
+    source: str,
+    no_comments: str,
+    rel_path: str,
+    fe_prof: dict[str, Any],
+) -> list[Violation]:
+    violations: list[Violation] = []
+    for bad in JS_COMPONENT_IO_RE.finditer(no_comments):
+        violations.append(
+            Violation(
+                rule_id="CODE-ORG-JS-003",
+                severity="ERROR",
+                path=rel_path,
+                line=_line_of_offset(source, bad.start()),
+                message=(
+                    "OWL components/views forbid raw I/O or innerHTML/outerHTML "
+                    "injection. [AGENT-FIX] Move calls to `static/src/services/`."
+                ),
+            )
+        )
+    if fe_prof.get("forbid_use_service_rpc", True):
+        for bad_rpc in JS_USE_SERVICE_RPC_RE.finditer(no_comments):
+            violations.append(
+                Violation(
+                    rule_id="CODE-ORG-JS-003",
+                    severity="ERROR",
+                    path=rel_path,
+                    line=_line_of_offset(source, bad_rpc.start()),
+                    message=(
+                        "`useService('rpc')` was removed in Odoo 18/19; "
+                        "use `import {rpc} from '@web/core/network/rpc'` "
+                        "inside `static/src/services/` or `static/src/primitives/`."
+                    ),
+                )
+            )
+    return violations
+
+
+def _check_js_boundaries(
+    source: str,
+    no_comments: str,
+    paths: tuple[str, str],
+    fe_prof: dict[str, Any],
+) -> list[Violation]:
+    rel_path, rel_in_addon = paths
     violations: list[Violation] = []
     for props_mut in JS_PROPS_MUTATION_RE.finditer(no_comments):
         violations.append(
@@ -613,59 +691,59 @@ def _check_js_boundaries(
                 ),
             )
         )
+    if fe_prof.get("forbid_odoo_define", True):
+        for bad_def in JS_ODOO_DEFINE_RE.finditer(no_comments):
+            violations.append(
+                Violation(
+                    rule_id="CODE-ORG-JS-006",
+                    severity="ERROR",
+                    path=rel_path,
+                    line=_line_of_offset(source, bad_def.start()),
+                    message=(
+                        "`odoo.define(...)` legacy AMD modules are forbidden; "
+                        "use native ES module `import` / `export`."
+                    ),
+                )
+            )
     if rel_in_addon.startswith("static/src/domain/"):
-        for bad in JS_DOMAIN_IMPORT_RE.finditer(no_comments):
-            violations.append(
-                Violation(
-                    rule_id="CODE-ORG-JS-002",
-                    severity="ERROR",
-                    path=rel_path,
-                    line=_line_of_offset(source, bad.start()),
-                    message=(
-                        "Pure `static/src/domain/` forbids importing OWL/Odoo "
-                        "or UI/service modules. [AGENT-FIX] Keep domain logic pure JS."
-                    ),
-                )
-            )
-        for bad in JS_DOMAIN_FORBIDDEN_RE.finditer(no_comments):
-            violations.append(
-                Violation(
-                    rule_id="CODE-ORG-JS-002",
-                    severity="ERROR",
-                    path=rel_path,
-                    line=_line_of_offset(source, bad.start()),
-                    message=(
-                        "Pure `static/src/domain/` forbids DOM, storage, network, "
-                        "Date.now(), new Date(), or Math.random(). "
-                        "[AGENT-FIX] Pass values as function arguments."
-                    ),
-                )
-            )
+        violations.extend(_check_js_domain_dir(source, no_comments, rel_path))
     if rel_in_addon.startswith(("static/src/components/", "static/src/views/")):
-        for bad in JS_COMPONENT_IO_RE.finditer(no_comments):
-            violations.append(
-                Violation(
-                    rule_id="CODE-ORG-JS-003",
-                    severity="ERROR",
-                    path=rel_path,
-                    line=_line_of_offset(source, bad.start()),
-                    message=(
-                        "OWL components/views forbid raw I/O, `useService('rpc')`, "
-                        "or innerHTML/outerHTML injection. [AGENT-FIX] Move RPC/"
-                        "network calls to `static/src/services/` (`@web/core/network/"
-                        "rpc`) or `static/src/primitives/`."
-                    ),
-                )
+        violations.extend(_check_js_ui_dir(source, no_comments, rel_path, fe_prof))
+    return violations
+
+
+def _check_js_test_file(
+    source: str,
+    rel_path: str,
+    fe_prof: dict[str, Any],
+) -> list[Violation]:
+    if not fe_prof.get("forbid_qunit", True):
+        return []
+    no_comments = _mask_js_comments_and_strings(source, mask_strings=False)
+    violations: list[Violation] = []
+    for match in JS_QUNIT_RE.finditer(no_comments):
+        violations.append(
+            Violation(
+                rule_id="CODE-ORG-JS-007",
+                severity="ERROR",
+                path=rel_path,
+                line=_line_of_offset(source, match.start()),
+                message=(
+                    "Legacy `QUnit` tests are removed in Odoo 18/19; "
+                    "use `@odoo/hoot` (`describe`, `test`, `expect`)."
+                ),
             )
+        )
     return violations
 
 
 def _check_js_owl_file(
     source: str,
-    rel_path: str,
-    rel_in_addon: str,
+    paths: tuple[str, str],
     cfg: dict[str, Any],
+    fe_prof: dict[str, Any] | None = None,
 ) -> list[Violation]:
+    rel_path, rel_in_addon = paths
     if not rel_in_addon.startswith("static/src/"):
         return []
     no_comments = _mask_js_comments_and_strings(source, mask_strings=False)
@@ -680,7 +758,7 @@ def _check_js_owl_file(
     )
     if cfg.get("enforce_owl_boundaries", True):
         violations.extend(
-            _check_js_boundaries(source, no_comments, rel_path, rel_in_addon)
+            _check_js_boundaries(source, no_comments, paths, fe_prof or {})
         )
     return violations
 
@@ -803,6 +881,8 @@ def check_addon_code_organization(
     """Run deterministic LOC limits and low-level Python/JS-OWL checks on an addon."""
     loc_cfg = cfg.get("loc_limits", {})
     org_cfg = cfg.get("code_organization", {})
+    odoo_ver = get_effective_odoo_version(base, cfg)
+    fe_prof = dict(load_standards_profile(odoo_ver, base).get("frontend") or {})
     violations: list[Violation] = []
     source_sloc = 0
     test_sloc = 0
@@ -819,6 +899,10 @@ def check_addon_code_organization(
         sloc = count_python_sloc(text) if suffix == ".py" else count_js_sloc(text)
         if _is_test_file(rel_in_addon):
             test_sloc += sloc
+            if suffix == ".js":
+                violations.extend(
+                    _check_js_test_file(text, _rel_posix(path, base), fe_prof)
+                )
             continue
 
         source_sloc += sloc
@@ -829,7 +913,11 @@ def check_addon_code_organization(
                 _analyze_python_source(text, rel_path, rel_in_addon, org_cfg)
             )
         else:
-            violations.extend(_check_js_owl_file(text, rel_path, rel_in_addon, org_cfg))
+            violations.extend(
+                _check_js_owl_file(
+                    text, (rel_path, rel_in_addon), org_cfg, fe_prof
+                )
+            )
 
     violations.extend(_check_addon_totals(addon_rel, source_sloc, test_sloc, loc_cfg))
     return violations

@@ -1,0 +1,55 @@
+odoo_version: '17.0'
+last_synced_utc: null
+sources:
+- id: coding_guidelines
+  title: Odoo 17.0 Coding Guidelines
+  url: https://www.odoo.com/documentation/17.0/contributing/development/coding_guidelines.html
+- id: backend_orm
+  title: Odoo 17.0 ORM API Reference
+  url: https://www.odoo.com/documentation/17.0/developer/reference/backend/orm.html
+- id: backend_security
+  title: Odoo 17.0 Security Reference
+  url: https://www.odoo.com/documentation/17.0/developer/reference/backend/security.html
+- id: backend_performance
+  title: Odoo 17.0 Performance Reference
+  url: https://www.odoo.com/documentation/17.0/developer/reference/backend/performance.html
+- id: backend_testing
+  title: Odoo 17.0 Testing Reference
+  url: https://www.odoo.com/documentation/17.0/developer/reference/backend/testing.html
+- id: backend_http
+  title: Odoo 17.0 Web Controllers Reference
+  url: https://www.odoo.com/documentation/17.0/developer/reference/backend/http.html
+- id: backend_actions
+  title: Odoo 17.0 Actions Reference
+  url: https://www.odoo.com/documentation/17.0/developer/reference/backend/actions.html
+- id: backend_data
+  title: Odoo 17.0 Data Files Reference
+  url: https://www.odoo.com/documentation/17.0/developer/reference/backend/data.html
+- id: backend_mixins
+  title: Odoo 17.0 Mixins Reference
+  url: https://www.odoo.com/documentation/17.0/developer/reference/backend/mixins.html
+- id: backend_module
+  title: Odoo 17.0 Manifest Reference
+  url: https://www.odoo.com/documentation/17.0/developer/reference/backend/module.html
+- id: frontend_owl
+  title: Odoo 17.0 OWL Components Reference
+  url: https://www.odoo.com/documentation/17.0/developer/reference/frontend/owl_components.html
+- id: frontend_qweb
+  title: Odoo 17.0 QWeb Reference
+  url: https://www.odoo.com/documentation/17.0/developer/reference/frontend/qweb.html
+- id: frontend_assets
+  title: Odoo 17.0 Assets Reference
+  url: https://www.odoo.com/documentation/17.0/developer/reference/frontend/assets.html
+- id: frontend_testing
+  title: Odoo 17.0 Frontend Unit Testing Reference
+  url: https://www.odoo.com/documentation/17.0/developer/reference/frontend/unit_testing.html
+- id: oca_contributing
+  title: OCA Technical Contributing Guidelines
+  url: https://raw.githubusercontent.com/OCA/odoo-community.org/master/website/Contribution/CONTRIBUTING.rst
+- id: oca_readme_template
+  title: OCA Module README Template
+  url: https://raw.githubusercontent.com/OCA/maintainer-tools/master/template/module/README.rst
+- id: oca_pylint_odoo
+  title: OCA pylint-odoo Rules Reference
+  url: https://raw.githubusercontent.com/OCA/pylint-odoo/master/README.rst
+snapshots: {}

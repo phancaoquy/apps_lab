@@ -1,6 +1,46 @@
 const globals = require("globals");
 const jsdoc = require("eslint-plugin-jsdoc");
 
+const odooMajor = Number.parseInt(process.env.ODOO_VERSION || "19", 10) || 19;
+
+const srcRestrictedSyntax = [
+    ...(odooMajor >= 18
+        ? [
+              {
+                  selector:
+                      "CallExpression[callee.name='useService'][arguments.0.value='rpc']",
+                  message:
+                      "[AGENT-FIX] useService('rpc') was removed in Odoo 18/19; use import {rpc} from '@web/core/network/rpc' inside static/src/services/ or static/src/primitives/.",
+              },
+          ]
+        : []),
+    ...(odooMajor >= 17
+        ? [
+              {
+                  selector:
+                      "CallExpression[callee.object.name='odoo'][callee.property.name='define']",
+                  message:
+                      "[AGENT-FIX] Legacy odoo.define(...) AMD module is forbidden; use native ES module import/export.",
+              },
+          ]
+        : []),
+    {
+        selector: "AssignmentExpression[left.property.name='innerHTML']",
+        message:
+            "[AGENT-FIX] Unsafe DOM innerHTML mutation; render via OWL QWeb t-out or markup().",
+    },
+    {
+        selector: "AssignmentExpression[left.property.name='outerHTML']",
+        message:
+            "[AGENT-FIX] Unsafe DOM outerHTML mutation; render via OWL QWeb t-out or markup().",
+    },
+    {
+        selector:
+            "CallExpression[callee.object.name='document'][callee.property.name='write']",
+        message: "[AGENT-FIX] document.write() is forbidden in OWL/Odoo.",
+    },
+];
+
 const config = [
     {
         ignores: [
@@ -175,7 +215,7 @@ const config = [
             strict: ["error", "function"],
             "use-isnan": "error",
 
-            "jsdoc/check-tag-names": "warn",
+            "jsdoc/check-tag-names": ["warn", {definedTags: ["odoo-module"]}],
             "jsdoc/check-types": "warn",
             "jsdoc/require-param-description": "off",
             "jsdoc/require-return": "off",
@@ -237,33 +277,7 @@ const config = [
                 {max: 60, skipBlankLines: true, skipComments: true, IIFEs: true},
             ],
             "max-classes-per-file": ["error", 1],
-            "no-restricted-syntax": [
-                "error",
-                {
-                    selector:
-                        "CallExpression[callee.name='useService'][arguments.0.value='rpc']",
-                    message:
-                        "[AGENT-FIX] useService('rpc') was removed in Odoo 19; use import {rpc} from '@web/core/network/rpc' inside static/src/services/ or static/src/primitives/.",
-                },
-                {
-                    selector:
-                        "AssignmentExpression[left.property.name='innerHTML']",
-                    message:
-                        "[AGENT-FIX] Unsafe DOM innerHTML mutation; render via OWL QWeb t-out or markup().",
-                },
-                {
-                    selector:
-                        "AssignmentExpression[left.property.name='outerHTML']",
-                    message:
-                        "[AGENT-FIX] Unsafe DOM outerHTML mutation; render via OWL QWeb t-out or markup().",
-                },
-                {
-                    selector:
-                        "CallExpression[callee.object.name='document'][callee.property.name='write']",
-                    message:
-                        "[AGENT-FIX] document.write() is forbidden in OWL/Odoo 19.",
-                },
-            ],
+            "no-restricted-syntax": ["error", ...srcRestrictedSyntax],
         },
     },
     {
@@ -407,12 +421,16 @@ const config = [
             ],
             "no-restricted-syntax": [
                 "error",
-                {
-                    selector:
-                        "CallExpression[callee.name='useService'][arguments.0.value='rpc']",
-                    message:
-                        "[AGENT-FIX] useService('rpc') was removed in Odoo 19; use import {rpc} from '@web/core/network/rpc' inside static/src/services/ or static/src/primitives/.",
-                },
+                ...(odooMajor >= 18
+                    ? [
+                          {
+                              selector:
+                                  "CallExpression[callee.name='useService'][arguments.0.value='rpc']",
+                              message:
+                                  "[AGENT-FIX] useService('rpc') was removed in Odoo 18/19; use import {rpc} from '@web/core/network/rpc' inside static/src/services/ or static/src/primitives/.",
+                          },
+                      ]
+                    : []),
                 {
                     selector:
                         "AssignmentExpression[left.property.name='innerHTML']",
@@ -471,7 +489,18 @@ const config = [
             "max-params": "off",
             "max-classes-per-file": "off",
             "no-restricted-globals": "off",
-            "no-restricted-syntax": "off",
+            "no-restricted-syntax":
+                odooMajor >= 18
+                    ? [
+                          "error",
+                          {
+                              selector:
+                                  "CallExpression[callee.object.name='QUnit'][callee.property.name=/^(module|test)$/]",
+                              message:
+                                  "[AGENT-FIX] QUnit is removed in Odoo 18/19; use @odoo/hoot (describe, test, expect).",
+                          },
+                      ]
+                    : "off",
             "no-restricted-imports": "off",
         },
     },

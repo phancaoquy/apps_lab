@@ -1,0 +1,37 @@
+odoo_version: '20.0'
+status: draft
+owl_version: '2.8'
+manifest:
+  version_regex: ^20\.0\.\d+\.\d+\.\d+$
+  version_prefix: 20.0.
+  forbidden_asset_bundles:
+  - web.assets_qunit
+  unit_test_bundle: web.assets_unit_tests
+xml:
+  forbid_openerp_tag: true
+  forbid_tree_tag: true
+  forbid_tree_in_view_mode: true
+  forbid_attrs_states: true
+  forbid_t_raw: true
+  forbid_t_esc: true
+  require_t_key_in_owl_foreach: true
+  forbid_cron_numbercall: true
+  forbid_xml_groups_id: true
+python:
+  forbid_sql_constraints: true
+  forbid_groups_id: true
+  forbid_name_get: true
+  forbid_self_cr: true
+  forbid_odoo_osv: true
+  forbid_read_group: true
+  forbid_route_type_json: true
+  forbid_check_access_rights: true
+  forbid_raw_x2many_tuples: true
+  require_model_create_multi: true
+  warn_n_plus_one_in_self_loop: true
+frontend:
+  forbid_use_service_rpc: true
+  forbid_odoo_define: true
+  forbid_qunit: true
+pylint:
+  valid_odoo_versions: '20.0'

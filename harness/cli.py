@@ -9,9 +9,16 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import TextIO
 
 from harness.checks.odoo19_structural import discover_addon_dirs
-from harness.config import get_effective_edition, load_harness_config
+from harness.config import (
+    get_base_dir,
+    get_effective_edition,
+    get_enterprise_dir,
+    get_specs_dir,
+    load_harness_config,
+)
 from harness.runner import (
     GateResult,
     check_docker_daemon,
@@ -46,12 +53,23 @@ def _tool_exists(resolved: str) -> bool:
 
 def _cmd_doctor(args: argparse.Namespace) -> int:
     """Inspect and report workspace toolchain, skills, and Docker readiness."""
+    from harness.standards import detect_project_odoo_version, get_effective_odoo_version
+
     root = get_repo_root()
     cfg = load_harness_config(root)
     edition = get_effective_edition(root, cfg)
+    odoo_ver = get_effective_odoo_version(root, cfg)
+    detected = detect_project_odoo_version(root)
     checks: list[tuple[str, str, str]] = []
 
     checks.append(("python", "OK", sys.version.split()[0]))
+    checks.append(
+        (
+            "odoo version",
+            "OK",
+            f"{odoo_ver} (detected={detected.version}, owl={detected.owl_version or 'n/a'}, js={detected.unit_test_framework or 'n/a'})",
+        )
+    )
     checks.append(("odoo edition", "OK", edition))
 
     for tool_name in ("ruff", "pylint", "oca-checks-odoo-module", "oca-checks-po", "pre-commit"):
@@ -74,14 +92,23 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         )
     )
 
-    release_file = root / "01_base" / "odoo" / "release.py"
+    base_dir = get_base_dir(root, cfg)
+    release_file = base_dir / "odoo" / "release.py"
     base_present = release_file.is_file()
     if base_present:
-        checks.append(("01_base (Odoo 19)", "OK", "present"))
+        checks.append(("01_base/community (Odoo 19)", "OK", "present"))
     elif index_ok:
-        checks.append(("01_base (Odoo 19)", "INFO", "absent (using compressed odoo19 core index)"))
+        checks.append(("01_base/community (Odoo 19)", "INFO", "absent (using compressed odoo19 core index)"))
     else:
-        checks.append(("01_base (Odoo 19)", "FAIL", "missing (and core index missing)"))
+        checks.append(("01_base/community (Odoo 19)", "FAIL", "missing (and core index missing)"))
+
+    ent_dir = get_enterprise_dir(root, cfg)
+    if ent_dir.is_dir():
+        checks.append(("01_base/enterprise", "OK", str(ent_dir)))
+    elif edition == "enterprise":
+        checks.append(("01_base/enterprise", "FAIL", "enterprise edition enabled but directory missing"))
+    else:
+        checks.append(("01_base/enterprise", "INFO", "not installed (community edition)"))
 
     skills_root = root / ".agents" / "skills"
     missing_skills = [s for s in CURATED_SKILLS if not (skills_root / s / "SKILL.md").is_file()]
@@ -189,12 +216,29 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         )
     )
 
+    from harness.search_index import get_index_stats
+
+    s_stats = get_index_stats(root)
+    checks.append(
+        (
+            "search index",
+            "OK" if s_stats.exists else "INFO",
+            (
+                f"{s_stats.total_files} files, {s_stats.total_symbols} symbols "
+                f"({s_stats.size_kb} KiB)"
+            )
+            if s_stats.exists
+            else "not built yet (run: uv run odoo-harness build-index)",
+        )
+    )
+
     hard_fail = any(status == "FAIL" for _, status, _ in checks)
     if getattr(args, "json_output", False):
         print(
             json.dumps(
                 {
                     "ok": not hard_fail,
+                    "odoo_version": odoo_ver,
                     "edition": edition,
                     "checks": [{"name": k, "status": s, "detail": d} for k, s, d in checks],
                 },
@@ -215,7 +259,8 @@ def _cmd_scaffold(args: argparse.Namespace) -> int:
     from harness.checks.ba_diagram_gate import check_ba_gate
 
     root = get_repo_root()
-    ba_violations = check_ba_gate(args.name, root, require_lock=True)
+    kind = getattr(args, "kind", None)
+    ba_violations = check_ba_gate(args.name, root, require_lock=True, kind=kind)
     if any(v.severity == "ERROR" for v in ba_violations):
         for item in ba_violations:
             print(item.format_line(), file=sys.stderr)
@@ -242,6 +287,28 @@ def _cmd_scaffold(args: argparse.Namespace) -> int:
     return 0
 
 
+def _ensure_utf8_stdio() -> None:
+    """Reconfigure stdout and stderr to UTF-8 with replacement on Windows."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfig = getattr(stream, "reconfigure", None)
+        if callable(reconfig):
+            try:
+                reconfig(encoding="utf-8", errors="replace")
+            except (OSError, ValueError):
+                pass
+
+
+def _safe_print(text: str, *, file: TextIO | None = None) -> None:
+    """Print text safely even if the stream uses a narrow encoding like cp1252."""
+    target = sys.stdout if file is None else file
+    try:
+        print(text, file=target)
+    except UnicodeEncodeError:
+        enc = getattr(target, "encoding", None) or "ascii"
+        sanitized = text.encode(enc, errors="replace").decode(enc, errors="replace")
+        print(sanitized, file=target)
+
+
 def _print_gate_results(results: list[GateResult]) -> None:
     """Print gate execution summary and failure details."""
     for gate in results:
@@ -249,9 +316,9 @@ def _print_gate_results(results: list[GateResult]) -> None:
         print(f"[{status:4s}] {gate.name} ({gate.duration_s:.2f}s)")
         if not gate.passed:
             if gate.stdout.strip():
-                print(gate.stdout.strip())
+                _safe_print(gate.stdout.strip())
             if gate.stderr.strip():
-                print(gate.stderr.strip(), file=sys.stderr)
+                _safe_print(gate.stderr.strip(), file=sys.stderr)
 
 
 def _cmd_lint(args: argparse.Namespace) -> int:
@@ -334,7 +401,7 @@ def _verify_single_module(
         except Exception:
             tier = module_dir.parent.name
         if tier in ("apps", "custom"):
-            spec_file = root / "specs" / f"{module_name}.md"
+            spec_file = get_specs_dir(root) / f"{module_name}.md"
             ac_ids = extract_spec_ac_ids(spec_file) if spec_file.is_file() else None
             try:
                 rel_evidence = md_path.resolve().relative_to(root.resolve()).as_posix()
@@ -390,23 +457,93 @@ def _cmd_verify(args: argparse.Namespace) -> int:
     )
 
 
-def _cmd_build_index(_args: argparse.Namespace) -> int:
-    """Build compressed Odoo 19.0 core reference index from 01_base/."""
+def _cmd_build_index(args: argparse.Namespace) -> int:
+    """Build compressed Odoo 19.0 core reference index and SQLite FTS5 search index."""
     from harness.checks.odoo19_index import build_core_index
+    from harness.search_index import sync_all_index, sync_workspace_index
 
     root = get_repo_root()
-    out_path, count = build_core_index(root)
-    size_kb = out_path.stat().st_size / 1024
-    print(f"Built Odoo 19 core index ({count} modules, {size_kb:.1f} KiB): {out_path}")
+    if not getattr(args, "workspace_only", False):
+        out_path, count = build_core_index(root)
+        size_kb = out_path.stat().st_size / 1024
+        print(f"Built Odoo 19 core index ({count} modules, {size_kb:.1f} KiB): {out_path}")
+
+    if not getattr(args, "no_search", False):
+        stats = (
+            sync_workspace_index(root)
+            if getattr(args, "workspace_only", False)
+            else sync_all_index(root)
+        )
+        print(
+            f"Synced SQLite FTS5 index ({stats.total_files} files, "
+            f"{stats.total_symbols} symbols, updated={stats.updated_files}, "
+            f"removed={stats.removed_files}, {stats.size_kb} KiB in {stats.duration_s}s)"
+        )
+    return 0
+
+
+def _cmd_search(args: argparse.Namespace) -> int:
+    """Query SQLite FTS5 + B-Tree symbol index across Odoo 19 & workspace files."""
+    from harness.search_index import SearchQueryOptions, search_index
+
+    root = get_repo_root()
+    opts = SearchQueryOptions(
+        scope=args.scope,
+        kind=args.kind,
+        module=args.module,
+        limit=args.limit,
+        auto_sync_workspace=not getattr(args, "no_sync", False),
+        sync_base=bool(getattr(args, "sync_base", False)),
+    )
+    payload = search_index(root, args.query, options=opts)
+    if getattr(args, "json_output", False):
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        return 0
+
+    if payload.get("hint"):
+        print(f"[INFO] {payload['hint']}")
+    hits = payload.get("hits", [])
+    if not hits:
+        print(f"No matches for {args.query!r} (scope={args.scope}, kind={args.kind}).")
+        return 0
+    for hit in hits:
+        print(
+            f"[{hit['scope']}:{hit['kind']}] {hit['path']}:{hit['line']} "
+            f"— {hit['title']}"
+        )
+        if hit.get("snippet"):
+            print(f"    {hit['snippet']}")
+    return 0
+
+
+def _cmd_context(args: argparse.Namespace) -> int:
+    """Pack compact deterministic context for a module (spec, tasks, ADRs, timeline)."""
+    from harness.context_packer import pack_module_context, render_context_markdown
+
+    root = get_repo_root()
+    ctx = pack_module_context(
+        args.module_name,
+        root,
+        timeline_limit=args.timeline_limit,
+    )
+    if getattr(args, "json_output", False):
+        print(json.dumps(ctx, indent=2, ensure_ascii=False))
+        return 0
+    print(render_context_markdown(ctx))
     return 0
 
 
 def _cmd_check_ba(args: argparse.Namespace) -> int:
-    """Validate specs/<module_name>/ 3 Mermaid diagrams and APPROVED.lock."""
+    """Validate docs/02_specs/<module_name>/ BA artifacts and APPROVED.lock."""
     from harness.checks.ba_diagram_gate import check_ba_gate
 
     root = get_repo_root()
-    violations = check_ba_gate(args.module_name, root, require_lock=not args.no_lock)
+    violations = check_ba_gate(
+        args.module_name,
+        root,
+        require_lock=not args.no_lock,
+        kind=getattr(args, "kind", None),
+    )
     ok = not any(v.severity == "ERROR" for v in violations)
     if getattr(args, "json_output", False):
         print(json.dumps({"passed": ok, "module": args.module_name, "violations": [v.to_dict() for v in violations]}, indent=2))
@@ -416,6 +553,103 @@ def _cmd_check_ba(args: argparse.Namespace) -> int:
     if not ok:
         return 1
     print(f"[PASS] ba-diagram-gate for {args.module_name!r}")
+    return 0
+
+
+def _cmd_check_ac(args: argparse.Namespace) -> int:
+    """Lint docs/02_specs/<module_name>.md Acceptance Criteria quality & coverage."""
+    from harness.checks.ac_lint import check_ac_quality
+
+    root = get_repo_root()
+    report = check_ac_quality(args.module_name, root)
+    ok = report.clarity == "CLEAR"
+    if getattr(args, "json_output", False):
+        print(json.dumps(report.to_dict(), indent=2))
+        return 0 if ok else 1
+    for item in report.violations:
+        print(item.format_line())
+    if not ok:
+        print(f"[FAIL] ac-lint {report.module}: clarity={report.clarity} (ac_count={report.ac_count})")
+        return 1
+    print(f"[PASS] ac-lint {report.module}: clarity={report.clarity} (ac_count={report.ac_count})")
+    return 0
+
+
+def _cmd_classify(args: argparse.Namespace) -> int:
+    """Classify module or git diff into HITL tier (T0-T3) using Risk x AC Clarity."""
+    from harness.checks.risk_classifier import classify_change
+
+    root = get_repo_root()
+    result = classify_change(
+        root,
+        module=getattr(args, "module_name", None),
+        base_ref=getattr(args, "base", None),
+        kind=getattr(args, "kind", None),
+    )
+    if getattr(args, "json_output", False):
+        print(json.dumps(result.to_dict(), indent=2))
+        return 0
+
+    print(
+        f"Tier={result.tier} | kind={result.work_kind} | clarity={result.ac_clarity} | "
+        f"risk={result.risk_level} | arch_design={result.needs_arch_design} | "
+        f"evidence={result.evidence_mode} | merge_allowed={result.merge_allowed}"
+    )
+    print(f"Required HITL : {', '.join(result.required_hitl) or 'none'}")
+    if result.core_touches:
+        print(f"Core touches  : {', '.join(result.core_touches)}")
+    if result.risk_signals:
+        print(f"Risk signals  : {', '.join(result.risk_signals)}")
+    return 0
+
+
+def _cmd_check_memory(args: argparse.Namespace) -> int:
+    """Validate approval ledger, hash chains, immutability, and deduplication."""
+    from harness.checks.memory_lock import check_memory_integrity
+
+    root = get_repo_root()
+    violations = check_memory_integrity(root)
+    ok = not any(v.severity == "ERROR" for v in violations)
+    if getattr(args, "json_output", False):
+        print(json.dumps({"passed": ok, "violations": [v.to_dict() for v in violations]}, indent=2))
+        return 0 if ok else 1
+    for item in violations:
+        print(item.format_line())
+    if not ok:
+        return 1
+    print("[PASS] memory-integrity (approvals ledger, immutability, dedup)")
+    return 0
+
+
+def _cmd_approve(args: argparse.Namespace) -> int:
+    """Record human approval, write lock files, and append hash-chained ledger entry."""
+    from harness.checks.memory_lock import approve_artifact
+
+    root = get_repo_root()
+    try:
+        rec = approve_artifact(
+            root,
+            args.artifact_type,
+            args.target_id,
+            approved_by=getattr(args, "by", None),
+            kind=getattr(args, "kind", None),
+            note=getattr(args, "note", None),
+            force=bool(getattr(args, "force", False)),
+        )
+    except ValueError as exc:
+        if getattr(args, "json_output", False):
+            print(json.dumps({"approved": False, "error": str(exc)}, indent=2))
+        else:
+            print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if getattr(args, "json_output", False):
+        print(json.dumps({"approved": True, "record": rec}, indent=2))
+    else:
+        print(
+            f"[APPROVED] {rec['artifact_type']}:{rec['artifact_id']} "
+            f"v{rec['version']} by @{rec['approved_by']} ({rec['bundle_sha256'][:12]})"
+        )
     return 0
 
 
@@ -526,7 +760,7 @@ def _cmd_check_loc(args: argparse.Namespace) -> int:
 
 
 def _cmd_check_state(args: argparse.Namespace) -> int:
-    """Validate project/features.json, project/tasks.json, timeline.jsonl, and ADRs."""
+    """Validate docs/06_project state files and docs/03_adr/."""
     from harness.checks.state_check import check_project_state
 
     root = get_repo_root()
@@ -568,7 +802,7 @@ def _cmd_status(args: argparse.Namespace) -> int:
 
 
 def _cmd_render_status(_args: argparse.Namespace) -> int:
-    """Generate deterministic project/CURRENT_STATUS.md and project/ROADMAP.md."""
+    """Generate deterministic docs/06_project/CURRENT_STATUS.md and ROADMAP.md."""
     from harness.state import render_status_markdown
 
     cs_path, rm_path = render_status_markdown(get_repo_root())
@@ -640,15 +874,16 @@ def _cmd_verify_changed(args: argparse.Namespace) -> int:
     state_viols = [v for v in check_project_state(root) if v.severity == "ERROR"]
     failures.extend(v.format_line() for v in state_viols)
 
+    specs_root = get_specs_dir(root)
     verified_mods: list[str] = []
     for addon_dir in changed_addons:
         mod = addon_dir.name
         verified_mods.append(mod)
-        if (root / "specs" / f"{mod}.md").is_file():
+        if (specs_root / f"{mod}.md").is_file():
             for v in check_spec_for_addon(mod, addon_dir, repo_root=root):
                 if v.severity == "ERROR":
                     failures.append(v.format_line())
-        if (root / "specs" / mod).is_dir():
+        if (specs_root / mod).is_dir() or (specs_root / f"{mod}.md").is_file():
             for v in check_ba_gate(mod, root, require_lock=True):
                 if v.severity == "ERROR":
                     failures.append(v.format_line())
@@ -679,7 +914,7 @@ def _cmd_verify_changed(args: argparse.Namespace) -> int:
 
 
 def _cmd_feature(args: argparse.Namespace) -> int:
-    """Manage project/features.json entries."""
+    """Manage docs/06_project/features.json entries."""
     from harness.state import load_features, register_feature
 
     root = get_repo_root()
@@ -697,7 +932,7 @@ def _cmd_feature(args: argparse.Namespace) -> int:
     if args.feature_action == "list":
         features = load_features(root).get("features", [])
         if not features:
-            print("No features registered in project/features.json.")
+            print("No features registered in docs/06_project/features.json.")
             return 0
         for f in features:
             print(
@@ -709,7 +944,7 @@ def _cmd_feature(args: argparse.Namespace) -> int:
 
 
 def _cmd_task(args: argparse.Namespace) -> int:
-    """Manage project/tasks.json vertical-slice tasks."""
+    """Manage docs/06_project/tasks.json vertical-slice tasks."""
     from harness.state import (
         add_task,
         complete_task,
@@ -786,7 +1021,7 @@ def _cmd_adr(args: argparse.Namespace) -> int:
     if args.adr_action == "list":
         adrs = list_adrs(root)
         if not adrs:
-            print("No ADRs found under docs/adr/.")
+            print("No ADRs found under docs/03_adr/.")
             return 0
         for p in adrs:
             print(p.name)
@@ -795,7 +1030,7 @@ def _cmd_adr(args: argparse.Namespace) -> int:
 
 
 def _cmd_log(args: argparse.Namespace) -> int:
-    """Append a structured timeline event to project/timeline.jsonl."""
+    """Append a structured timeline event to docs/06_project/timeline.jsonl."""
     from harness.state import append_timeline
 
     root = get_repo_root()
@@ -837,6 +1072,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Scaffold pure domain/ + thin OWL component/ + JS unit test layout",
     )
+    p_scaf.add_argument(
+        "--kind",
+        choices=["workflow", "data_only", "small_feature", "bugfix", "tinker"],
+        default=None,
+        help="Override BA work kind (workflow, data_only, small_feature, bugfix, tinker)",
+    )
     p_scaf.set_defaults(func=_cmd_scaffold)
 
     p_lint = sub.add_parser("lint", help="Run Stage 1 static OCA 19.0 gates")
@@ -864,18 +1105,132 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_verify.set_defaults(func=_cmd_verify)
 
-    p_idx = sub.add_parser("build-index", help="Build Odoo 19 core reference index from 01_base/")
+    p_idx = sub.add_parser(
+        "build-index",
+        help="Build Odoo 19 core index & SQLite FTS5 search DB",
+    )
+    p_idx.add_argument(
+        "--workspace-only",
+        action="store_true",
+        help="Only sync workspace modules/specs/docs into SQLite FTS5",
+    )
+    p_idx.add_argument(
+        "--no-search",
+        action="store_true",
+        help="Skip SQLite FTS5 search index build",
+    )
     p_idx.set_defaults(func=_cmd_build_index)
 
-    p_spec = sub.add_parser("check-spec", help="Validate specs/<module>.md and test AC traceability")
+    p_search = sub.add_parser(
+        "search",
+        help="BM25 + symbol search via SQLite FTS5 (.harness/search_index.sqlite3)",
+    )
+    p_search.add_argument("query", help="Model name, XML ID, symbol, or keywords")
+    p_search.add_argument(
+        "--scope",
+        choices=["all", "base", "enterprise", "modules", "docs"],
+        default="all",
+    )
+    p_search.add_argument(
+        "--kind",
+        choices=[
+            "all",
+            "model",
+            "xml_id",
+            "owl_component",
+            "js_export",
+            "class",
+            "func",
+            "ac",
+            "adr",
+            "py",
+            "xml",
+            "js",
+            "doc",
+        ],
+        default="all",
+    )
+    p_search.add_argument("--module", default=None, help="Filter by module name")
+    p_search.add_argument("--limit", type=int, default=10)
+    p_search.add_argument(
+        "--sync-base",
+        action="store_true",
+        help="Build/sync 01_base into SQLite FTS5 before querying",
+    )
+    p_search.add_argument(
+        "--no-sync",
+        action="store_true",
+        help="Skip incremental workspace sync before querying",
+    )
+    p_search.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_search.set_defaults(func=_cmd_search)
+
+    p_ctx = sub.add_parser(
+        "context",
+        help="Pack compact deterministic module context (spec, tasks, ADRs, timeline)",
+    )
+    p_ctx.add_argument("module_name", help="Addon technical name")
+    p_ctx.add_argument("--timeline-limit", type=int, default=8)
+    p_ctx.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_ctx.set_defaults(func=_cmd_context)
+
+    p_spec = sub.add_parser("check-spec", help="Validate docs/02_specs/<module>.md and test AC traceability")
     p_spec.add_argument("module_name", help="Addon technical name")
     p_spec.set_defaults(func=_cmd_check_spec)
 
-    p_ba = sub.add_parser("check-ba", help="Validate specs/<module>/ 3 Mermaid diagrams & APPROVED.lock")
+    p_ba = sub.add_parser("check-ba", help="Validate docs/02_specs/<module>/ BA artifacts & APPROVED.lock")
     p_ba.add_argument("module_name", help="Addon technical name")
     p_ba.add_argument("--no-lock", action="store_true", help="Skip APPROVED.lock checksum check")
+    p_ba.add_argument(
+        "--kind",
+        choices=["workflow", "data_only", "small_feature", "bugfix", "tinker"],
+        default=None,
+        help="Override BA work kind",
+    )
     p_ba.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_ba.set_defaults(func=_cmd_check_ba)
+
+    p_ac = sub.add_parser("check-ac", help="Lint docs/02_specs/<module>.md Acceptance Criteria quality")
+    p_ac.add_argument("module_name", help="Addon technical name")
+    p_ac.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_ac.set_defaults(func=_cmd_check_ac)
+
+    p_cls = sub.add_parser("classify", help="Classify module or diff into HITL tier (T0-T3)")
+    p_cls.add_argument("module_name", nargs="?", default=None, help="Optional addon technical name")
+    p_cls.add_argument(
+        "--kind",
+        choices=["workflow", "data_only", "small_feature", "bugfix", "tinker"],
+        default=None,
+        help="Override work kind",
+    )
+    p_cls.add_argument("--base", default=None, help="Base git ref for diff classification")
+    p_cls.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_cls.set_defaults(func=_cmd_classify)
+
+    p_mem = sub.add_parser("check-memory", help="Verify approval ledger, immutability, and dedup")
+    p_mem.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_mem.set_defaults(func=_cmd_check_memory)
+
+    p_app = sub.add_parser(
+        "approve",
+        help="Human-only: sign & hash-lock spec/architecture/design/adr/feature/task/harness",
+    )
+    p_app.add_argument(
+        "artifact_type",
+        choices=["spec", "architecture", "design", "adr", "feature", "task", "harness"],
+    )
+    p_app.add_argument("target_id", nargs="?", default=None, help="Module, ADR ID, or Task ID")
+    p_app.add_argument("--by", default=None, help="GitHub username of approver")
+    p_app.add_argument(
+        "--kind",
+        choices=["workflow", "data_only", "small_feature", "bugfix", "tinker"],
+        default=None,
+        help="Optional work kind for spec approval",
+    )
+    p_app.add_argument("--note", default=None, help="Optional approval note")
+    p_app.add_argument("--force", action="store_true", help="Force recording re-approval")
+    p_app.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_app.set_defaults(func=_cmd_approve)
 
     p_frz = sub.add_parser("guard-freeze", help="Check frozen harness write-lock & HARNESS_LOCK.sha256")
     p_frz.add_argument("--strict-lock", action="store_true", help="Require HARNESS_LOCK.sha256 to exist")
@@ -890,7 +1245,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_status.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_status.set_defaults(func=_cmd_status)
 
-    p_render = sub.add_parser("render-status", help="Generate project/CURRENT_STATUS.md and ROADMAP.md")
+    p_render = sub.add_parser("render-status", help="Generate docs/06_project/CURRENT_STATUS.md and ROADMAP.md")
     p_render.set_defaults(func=_cmd_render_status)
 
     p_vc = sub.add_parser("verify-changed", help="Verify changed/staged modules under 02_modules/")
@@ -912,7 +1267,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_loc.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_loc.set_defaults(func=_cmd_check_loc)
 
-    p_feat = sub.add_parser("feature", help="Manage project/features.json")
+    p_feat = sub.add_parser("feature", help="Manage docs/06_project/features.json")
     feat_sub = p_feat.add_subparsers(dest="feature_action", required=True)
     p_f_add = feat_sub.add_parser("add", help="Register a planned module feature")
     p_f_add.add_argument("module", help="Snake_case addon technical name")
@@ -923,7 +1278,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_f_list = feat_sub.add_parser("list", help="List tracked features")
     p_f_list.set_defaults(func=_cmd_feature)
 
-    p_task = sub.add_parser("task", help="Manage project/tasks.json")
+    p_task = sub.add_parser("task", help="Manage docs/06_project/tasks.json")
     task_sub = p_task.add_subparsers(dest="task_action", required=True)
     p_t_add = task_sub.add_parser("add", help="Add a vertical-slice task")
     p_t_add.add_argument("title", help="Short imperative task title")
@@ -945,7 +1300,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_t_done.add_argument("--no-require-verified", action="store_true")
     p_t_done.set_defaults(func=_cmd_task)
 
-    p_adr = sub.add_parser("adr", help="Manage docs/adr/ decision records")
+    p_adr = sub.add_parser("adr", help="Manage docs/03_adr/ decision records")
     adr_sub = p_adr.add_subparsers(dest="adr_action", required=True)
     p_a_new = adr_sub.add_parser("new", help="Create a numbered ADR")
     p_a_new.add_argument("title", help="Decision title")
@@ -954,7 +1309,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_a_list = adr_sub.add_parser("list", help="List ADRs")
     p_a_list.set_defaults(func=_cmd_adr)
 
-    p_log = sub.add_parser("log", help="Append an event to project/timeline.jsonl")
+    p_log = sub.add_parser("log", help="Append an event to docs/06_project/timeline.jsonl")
     p_log.add_argument("summary", help="One-line event summary")
     p_log.add_argument(
         "--event",
@@ -966,11 +1321,295 @@ def build_parser() -> argparse.ArgumentParser:
     p_log.add_argument("--next", dest="next_step", default=None)
     p_log.set_defaults(func=_cmd_log)
 
+    p_pre = sub.add_parser("premerge", help="Run unified Stage 1 pre-merge gate")
+    p_pre.add_argument("--skip-tests", action="store_true", help="Skip pytest harness suite")
+    p_pre.add_argument("--skip-lint", action="store_true", help="Skip 02_modules/ static lint")
+    p_pre.add_argument("--pr-base", default=None, help="Run PR diff LOC check against base ref")
+    p_pre.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_pre.set_defaults(func=_cmd_premerge)
+
+    for cmd_name, help_msg, upd in (
+        ("install", "Install Harness Core into a consumer Odoo repository", False),
+        ("update", "Update managed Harness Core with 3-way conflict protection", True),
+    ):
+        p_inst = sub.add_parser(cmd_name, help=help_msg)
+        p_inst.add_argument("target_dir", help="Target consumer repository directory")
+        p_inst.add_argument("--mode", choices=["merge", "force"], default="merge")
+        p_inst.add_argument("--version", default="auto", help="Target Odoo version or 'auto'")
+        p_inst.add_argument("--dry-run", action="store_true", help="Preview without modifying target")
+        p_inst.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+        p_inst.set_defaults(func=lambda a, _u=upd: _cmd_install(a, is_update=_u))
+
+    _add_standards_and_project_parsers(sub)
     return parser
+
+
+def _add_standards_and_project_parsers(sub: argparse._SubParsersAction) -> None:
+    """Register `detect-version`, `sync-standards`, and `project` subcommands."""
+    p_det = sub.add_parser("detect-version", help="Auto-detect target project Odoo/OWL version")
+    p_det.add_argument("--target", default=None, help="Target repo path (defaults to workspace root)")
+    p_det.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_det.set_defaults(func=_cmd_detect_version)
+
+    p_sync = sub.add_parser(
+        "sync-standards",
+        help="Crawl Odoo/OCA reference docs & sync versioned deterministic standards profile",
+    )
+    p_sync.add_argument("--version", default="auto", help="Odoo version (e.g. 19.0, 20.0) or 'auto'")
+    p_sync.add_argument("--offline", action="store_true", help="Skip HTTP crawl and probe local 01_base only")
+    p_sync.add_argument("--no-crawl", action="store_true", help="Skip doc crawl")
+    p_sync.add_argument("--apply", action="store_true", help="Apply detected profile/config updates to disk")
+    p_sync.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_sync.set_defaults(func=_cmd_sync_standards)
+
+    p_proj = sub.add_parser("project", help="Manage multiple Odoo consumer repos from central harness")
+    proj_sub = p_proj.add_subparsers(dest="project_action", required=True)
+
+    p_reg = proj_sub.add_parser("register", help="Register an external Odoo project")
+    p_reg.add_argument("name", help="Short unique project alias")
+    p_reg.add_argument("path", help="Path to consumer Odoo project repository")
+    p_reg.add_argument("--version", default="auto", help="Odoo version override or 'auto'")
+    p_reg.add_argument("--edition", default="auto", choices=["auto", "community", "enterprise"])
+    p_reg.add_argument("--registry", default=None, help="Custom projects.yaml path")
+    p_reg.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_reg.set_defaults(func=_cmd_project_register)
+
+    p_rm = proj_sub.add_parser("remove", help="Remove a project from the central registry")
+    p_rm.add_argument("name", help="Project alias")
+    p_rm.add_argument("--registry", default=None, help="Custom projects.yaml path")
+    p_rm.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_rm.set_defaults(func=_cmd_project_remove)
+
+    p_ls = proj_sub.add_parser("list", help="List registered projects, versions, and sync state")
+    p_ls.add_argument("--registry", default=None, help="Custom projects.yaml path")
+    p_ls.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_ls.set_defaults(func=_cmd_project_list)
+
+    p_psync = proj_sub.add_parser("sync", help="Install/update harness payload across registered projects")
+    p_psync.add_argument("name", nargs="?", default=None, help="Single project alias to sync")
+    p_psync.add_argument("--all", action="store_true", help="Sync all registered projects")
+    p_psync.add_argument("--mode", choices=["merge", "force"], default="merge")
+    p_psync.add_argument("--dry-run", action="store_true")
+    p_psync.add_argument("--registry", default=None, help="Custom projects.yaml path")
+    p_psync.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_psync.set_defaults(func=_cmd_project_sync)
+
+
+def _cmd_premerge(args: argparse.Namespace) -> int:
+    """Run unified Stage 1 pre-merge gate matching .github/workflows/ci-stage1.yml."""
+    root = get_repo_root()
+    py_exe = find_venv_bin("python", root)
+    harness_exe = find_venv_bin("odoo-harness", root)
+    steps: list[tuple[str, list[str]]] = []
+    if not getattr(args, "skip_tests", False):
+        steps.append(("pytest", [py_exe, "-m", "pytest", "-v"]))
+    steps.extend(
+        [
+            ("doctor", [harness_exe, "doctor"]),
+            ("check-state", [harness_exe, "check-state"]),
+            ("check-memory", [harness_exe, "check-memory"]),
+            ("guard-freeze", [harness_exe, "guard-freeze"]),
+        ]
+    )
+    if not getattr(args, "skip_lint", False):
+        steps.append(("lint", [harness_exe, "lint"]))
+    pr_base = getattr(args, "pr_base", None)
+    if pr_base:
+        steps.append(("check-loc-pr", [harness_exe, "check-loc", "--mode", "pr", "--base", pr_base, "--json"]))
+
+    results: list[dict[str, object]] = []
+    all_ok = True
+    sub_env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+    for name, cmd in steps:
+        proc = subprocess.run(
+            cmd,
+            cwd=str(root),
+            env=sub_env,
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        passed = proc.returncode == 0
+        if not passed:
+            all_ok = False
+        results.append({"step": name, "passed": passed, "returncode": proc.returncode, "output": (proc.stdout + proc.stderr).strip()})
+        if not getattr(args, "json_output", False):
+            tag = "PASS" if passed else "FAIL"
+            print(f"[{tag}] premerge:{name}")
+            if not passed and results[-1]["output"]:
+                _safe_print(str(results[-1]["output"]))
+
+    if getattr(args, "json_output", False):
+        print(json.dumps({"passed": all_ok, "steps": results}, indent=2))
+    return 0 if all_ok else 1
+
+
+def _cmd_install(args: argparse.Namespace, *, is_update: bool = False) -> int:
+    """Install or update managed Harness core into a consumer Odoo repository."""
+    from harness.installer import InstallOptions, install_or_update
+
+    root = get_repo_root()
+    report = install_or_update(
+        root,
+        Path(args.target_dir),
+        opts=InstallOptions(
+            mode=args.mode,
+            dry_run=bool(args.dry_run),
+            is_update=is_update,
+            odoo_version=getattr(args, "version", "auto"),
+        ),
+    )
+    if getattr(args, "json_output", False):
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        tag = "DRY-RUN" if report.dry_run else ("OK" if report.ok else "CONFLICT")
+        print(
+            f"[{tag}] mode={report.mode} version={report.detected_version} "
+            f"target={report.target_root} added={len(report.added)} "
+            f"updated={len(report.updated)} unchanged={len(report.unchanged)} "
+            f"conflicts={len(report.conflicts)}"
+        )
+        for c in report.conflicts:
+            print(f"  [CONFLICT] {c} (incoming staged under .harness-core/incoming/{c})")
+    return 0 if report.ok else 1
+
+
+def _cmd_detect_version(args: argparse.Namespace) -> int:
+    """Detect Odoo/OWL/test runner version for the workspace or --target directory."""
+    from harness.standards import detect_project_odoo_version
+
+    target = Path(args.target).resolve() if getattr(args, "target", None) else get_repo_root()
+    det = detect_project_odoo_version(target)
+    if getattr(args, "json_output", False):
+        print(json.dumps(det.to_dict(), indent=2))
+    else:
+        print(
+            f"version={det.version} source={det.source} edition={det.edition} "
+            f"owl={det.owl_version or 'n/a'} js_test={det.unit_test_framework or 'n/a'}"
+        )
+    return 0
+
+
+def _cmd_sync_standards(args: argparse.Namespace) -> int:
+    """Crawl Odoo + OCA references and synchronize deterministic standards profile."""
+    from harness.standards import SyncOptions, sync_standards
+
+    root = get_repo_root()
+    rep = sync_standards(
+        root,
+        options=SyncOptions(
+            version=getattr(args, "version", "auto"),
+            offline=bool(getattr(args, "offline", False)),
+            crawl=not bool(getattr(args, "no_crawl", False)),
+            apply=bool(getattr(args, "apply", False)),
+        ),
+    )
+    if getattr(args, "json_output", False):
+        print(json.dumps(rep.to_dict(), indent=2))
+    else:
+        mode = "APPLIED" if rep.applied else "CHECK"
+        print(
+            f"[{mode}] version={rep.version} profile={rep.profile_path} "
+            f"crawled={rep.crawl.fetched} failed={len(rep.crawl.failed)} "
+            f"diffs={len(rep.profile_diff)} drift={len(rep.config_drift)}"
+        )
+    return 0
+
+
+def _registry_from_args(args: argparse.Namespace) -> tuple[Path, Path]:
+    from harness.projects import default_registry_path
+
+    root = get_repo_root()
+    custom = getattr(args, "registry", None)
+    reg_path = Path(custom).resolve() if custom else default_registry_path(root)
+    return root, reg_path
+
+
+def _cmd_project_register(args: argparse.Namespace) -> int:
+    from harness.projects import ProjectEntry, register_project
+
+    _, reg_path = _registry_from_args(args)
+    entry = register_project(
+        ProjectEntry(
+            name=args.name,
+            path=args.path,
+            version=args.version,
+            edition=args.edition,
+        ),
+        registry_path=reg_path,
+    )
+    if getattr(args, "json_output", False):
+        print(json.dumps(entry.to_dict(), indent=2))
+    else:
+        print(f"[REGISTERED] {entry.name} -> {entry.path} (version={entry.version})")
+    return 0
+
+
+def _cmd_project_remove(args: argparse.Namespace) -> int:
+    from harness.projects import unregister_project
+
+    _, reg_path = _registry_from_args(args)
+    removed = unregister_project(args.name, registry_path=reg_path)
+    if getattr(args, "json_output", False):
+        print(json.dumps({"name": args.name, "removed": removed}, indent=2))
+    else:
+        print(f"[{'REMOVED' if removed else 'MISSING'}] {args.name}")
+    return 0 if removed else 1
+
+
+def _cmd_project_list(args: argparse.Namespace) -> int:
+    from harness.projects import list_projects
+
+    root, reg_path = _registry_from_args(args)
+    items = list_projects(root, registry_path=reg_path)
+    if getattr(args, "json_output", False):
+        print(json.dumps([i.to_dict() for i in items], indent=2))
+        return 0
+    if not items:
+        print("No projects registered.")
+        return 0
+    for item in items:
+        sync_tag = "IN_SYNC" if item.in_sync else "OUT_OF_SYNC"
+        print(
+            f"- {item.name}: ver={item.detected_version or '?'} "
+            f"(cfg={item.configured_version}) [{sync_tag}] {item.path}"
+        )
+    return 0
+
+
+def _cmd_project_sync(args: argparse.Namespace) -> int:
+    from harness.installer import InstallOptions
+    from harness.projects import sync_projects
+
+    root, reg_path = _registry_from_args(args)
+    if not getattr(args, "name", None) and not getattr(args, "all", False):
+        print("Specify a project <name> or --all.", file=sys.stderr)
+        return 1
+    names = [args.name] if getattr(args, "name", None) else None
+    results = sync_projects(
+        root,
+        names=names,
+        opts=InstallOptions(
+            mode=args.mode,
+            dry_run=bool(args.dry_run),
+            is_update=True,
+        ),
+        registry_path=reg_path,
+    )
+    if getattr(args, "json_output", False):
+        print(json.dumps([r.to_dict() for r in results], indent=2))
+    else:
+        for res in results:
+            tag = "OK" if res.ok else "FAIL"
+            print(f"[{tag}] {res.name}: {res.error or res.path}")
+    return 0 if all(r.ok for r in results) else 1
 
 
 def main(argv: list[str] | None = None) -> int:
     """CLI main function."""
+    _ensure_utf8_stdio()
     parser = build_parser()
     args = parser.parse_args(argv)
     return int(args.func(args))

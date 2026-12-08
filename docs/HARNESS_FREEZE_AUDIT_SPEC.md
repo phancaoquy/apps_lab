@@ -27,7 +27,7 @@ This document defines the mandatory pre-automation audit required to freeze dete
 #### T1.1 — Configuration Surface Inventory
 
 - **Agent Action:**
-  - Enumerate all active configuration files across the repository (`.pylintrc`, `.pylintrc-mandatory`, `.ruff.toml`, `pyproject.toml`, `package.json`, `eslint.config.cjs`, `prettier.config.cjs`, `.pre-commit-config.yaml`, `AGENTS.md`, `CODING_STANDARDS.md`, `.agents/hooks.json`, `harness/**`, `specs/templates/**`, `.github/workflows/**`).
+  - Enumerate all active configuration files across the repository (`.pylintrc`, `.pylintrc-mandatory`, `.ruff.toml`, `pyproject.toml`, `package.json`, `eslint.config.cjs`, `prettier.config.cjs`, `.pre-commit-config.yaml`, `AGENTS.md`, `CODING_STANDARDS.md`, `.agents/hooks.json`, `harness/**`, `docs/02_specs/templates/**`, `.github/workflows/**`).
   - Output the complete file tree and identify any duplicate or conflicting config files per tool into `.audit/freeze_evidence/T1.1/inventory.txt`.
 - **Human Review Checkpoint:** Confirm each linting/testing tool has one authoritative source-of-truth config (note `.pylintrc-mandatory` = blocking CI/pre-commit vs `.pylintrc` = IDE advisory) and no shadow configs remain.
 - **Binary PASS Criteria:** Zero duplicate/conflicting configuration files; full inventory verified.
@@ -47,7 +47,7 @@ This document defines the mandatory pre-automation audit required to freeze dete
   - Trigger `uv run odoo-harness guard-freeze` (`harness/checks/freeze_lock.py`) and capture stdout/stderr and exit code into `.audit/freeze_evidence/T1.3/evidence.log`.
   - Destroy the worktree and branch.
 - **Human Review Checkpoint:** Verify the guard relies on deterministic `git diff --name-only` inspection and aborted before invoking any feature-loop step.
-- **Binary PASS Criteria:** Guard aborts immediately with non-zero exit code (`exit_code != 0`) upon detecting any diff inside `harness/`, linter configs, `.agents/hooks.json`, or `specs/templates/`.
+- **Binary PASS Criteria:** Guard aborts immediately with non-zero exit code (`exit_code != 0`) upon detecting any diff inside `harness/`, linter configs, `.agents/hooks.json`, or `docs/02_specs/templates/`.
 
 ---
 
@@ -58,15 +58,15 @@ This document defines the mandatory pre-automation audit required to freeze dete
 #### T2.1 — Mandatory 3-Diagram Schema Verification
 
 - **Agent Action:**
-  - Verify `harness/checks/ba_diagram_gate.py` checks `specs/<module_name>/` for three required artifacts: `flow.mmd` (process flow), `state.mmd` (state machine), and `erd.mmd` (entity-relationship diagram).
-  - Export the validation contract and template schemas (`specs/templates/`) to `.audit/freeze_evidence/T2.1/schema_check.log`.
+  - Verify `harness/checks/ba_diagram_gate.py` checks `docs/02_specs/<module_name>/` for three required artifacts: `flow.mmd` (process flow), `state.mmd` (state machine), and `erd.mmd` (entity-relationship diagram).
+  - Export the validation contract and template schemas (`docs/02_specs/templates/`) to `.audit/freeze_evidence/T2.1/schema_check.log`.
 - **Human Review Checkpoint:** Confirm templates enforce required domain elements (actors/transitions, initial/terminal states, entity relationships).
 - **Binary PASS Criteria:** All 3 required filenames and structural templates are explicitly enforced by the pre-architecture gate.
 
 #### T2.2 — Diagram Syntax Sabotage Test
 
 - **Agent Action:**
-  - In an isolated worktree (`audit/sabotage-T2.2`), inject a deterministic Mermaid syntax error into a draft `specs/audit_demo/state.mmd`.
+  - In an isolated worktree (`audit/sabotage-T2.2`), inject a deterministic Mermaid syntax error into a draft `docs/02_specs/audit_demo/state.mmd`.
   - Run `uv run odoo-harness check-ba audit_demo --no-lock` and capture raw output and exit code to `.audit/freeze_evidence/T2.2/evidence.log`.
 - **Human Review Checkpoint:** Confirm parser exited non-zero and reported the exact failing file and line number.
 - **Binary PASS Criteria:** `exit_code != 0` with actionable file path and line number in stderr/stdout.
@@ -212,7 +212,7 @@ Execution of `LOCK` is strictly forbidden until **every task from T1.1 through T
 1. **Human Action:** Generate the integrity lock file covering all frozen deterministic assets:
 
    ```bash
-   find harness specs/templates config/harden \
+   find harness docs/02_specs/templates config/harden \
      .pylintrc .pylintrc-mandatory .ruff.toml pyproject.toml package.json \
      eslint.config.cjs prettier.config.cjs .pre-commit-config.yaml .agents/hooks.json \
      -type f | sort | xargs sha256sum > HARNESS_LOCK.sha256

@@ -3,7 +3,7 @@ name: ba-ask
 description: Dùng khi cần hỏi và được giải thích một nghiệp vụ đang hoạt động thế nào (business logic, luồng, rule, edge case) dựa trên tài liệu BA đã có, trả lời ngay trong chat kèm sơ đồ ASCII khi phù hợp. Kỹ năng read-only, không sinh hay sửa file.
 ---
 
-> **apps_lab integration:** Read source inputs from `docs/00_raw_inputs/` (read-only), write BA requirements to `docs/01_requirements/<module>.md`, and produce Odoo module specs + 3 Mermaid diagrams under `specs/<module>/`. Resolve all `[OQ-XX]`/`TBD` items and pass `uv run odoo-harness check-ba <module>` before Coding Agent handoff.
+> **apps_lab integration:** Read source inputs from `docs/00_raw_inputs/` (read-only), write BA requirements to `docs/01_requirements/<module>.md`, and produce Odoo module specs + 3 Mermaid diagrams under `docs/02_specs/<module>/`. Resolve all `[OQ-XX]`/`TBD` items and pass `uv run odoo-harness check-ba <module>` before Coding Agent handoff.
 
 
 

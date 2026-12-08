@@ -28,7 +28,7 @@
 
 - **Behavioral coverage**: Tests in `tests/test_*.py` must cover happy paths, constraint rejections (`ValidationError` / database constraint), computed/inverse logic, and security access checks (`with_user(...)` expecting `AccessError` for unauthorized users).
 - **Deterministic isolation**: Tests must not depend on external network calls, wall-clock flakiness, or pre-existing demo data (`--without-demo=all`).
-- **Evidence-backed review**: Every change must include a fresh `.harness/evidence/latest-<module>.md` from local Stage 1 verification (`uv run odoo-harness verify <module>`); Stage 2 Docker install/test/upgrade evidence (`--with-runtime`) is generated automatically on PRs (`ci-stage2-runtime.yml`) and on the deploy server.
+- **Evidence-backed review**: Every change must include a fresh `.harness/evidence/latest-<module>.md` from local Stage 1 verification (`uv run odoo-harness verify <module>`). Stage 2 Docker install/test/upgrade (`--with-runtime`) and acceptance evidence run after Stage 1 passes, per `harness/config.yaml` (`stage2`) via `ci-stage2-runtime.yml` and the Stage 2 server.
 
 ## 5. Pure Core / Thin Orchestrator & LOC Budgets (Python + OWL)
 

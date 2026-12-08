@@ -6,6 +6,8 @@ import re
 from pathlib import Path
 from typing import Iterable
 
+from harness.standards import get_effective_odoo_version
+
 MODULE_NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 VALID_TIERS = {"apps", "custom"}
 
@@ -145,7 +147,8 @@ def scaffold_module(
     class_name = _to_class_name(name)
     model_name = name.replace("_", ".")
     model_xml_id = f"model_{name}"
-    summary_text = summary.strip() or f"{title} management for Odoo 19"
+    odoo_ver = get_effective_odoo_version(base)
+    summary_text = summary.strip() or f"{title} management for Odoo {odoo_ver}"
     depends_list = [dep.strip() for dep in depends if dep.strip()] or ["base"]
     if with_owl and "web" not in depends_list:
         depends_list.append("web")
@@ -179,7 +182,7 @@ def scaffold_module(
         "{\n"
         f'    "name": "{title}",\n'
         f'    "summary": "{summary_text}",\n'
-        '    "version": "19.0.1.0.0",\n'
+        f'    "version": "{odoo_ver}.1.0.0",\n'
         '    "category": "Tools",\n'
         f'    "author": "{author}",\n'
         '    "website": "https://example.com",\n'

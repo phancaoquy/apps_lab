@@ -1,0 +1,45 @@
+# Declarative managed payload for `odoo-harness install` / `update`.
+# Consumer-owned trees (01_base/, 02_modules/, docs/00_raw_inputs..06_project/)
+# are excluded intentionally (except harness-owned diagram/plan templates).
+AGENTS.md
+CODING_STANDARDS.md
+pyproject.toml
+package.json
+prettier.config.cjs
+eslint.config.cjs
+.ruff.toml
+.pylintrc
+.pylintrc-mandatory
+.pre-commit-config.yaml
+.github/workflows/ci-stage1.yml
+.github/workflows/ci-stage2-runtime.yml
+.github/workflows/cd-deploy.yml
+.agents/hooks.json
+.agents/skills/**/*
+harness/*.py
+harness/config.yaml
+harness/checks/*.py
+harness/hooks/*.py
+harness/standards/*.py
+harness/standards/primitives/*.py
+harness/standards/README.md
+harness/standards/versions/**/*
+harness/data/odoo19_core_index.json.gz
+docker/docker-compose.yml
+docker/docker-compose.enterprise.yml
+docker/docker-compose.prod.yml
+docker/odoo.conf
+docker/odoo.enterprise.conf
+docker/requirements.txt
+docs/README.md
+docs/WORKFLOW.md
+docs/02_specs/templates/*.mmd
+docs/patterns/encoding-invariants.md
+docs/04_plans/README.md
+docs/04_plans/active/README.md
+docs/04_plans/completed/README.md
+docs/templates/exec-plan.md
+docs/templates/harness-improvement.md
+scripts/harness-install-files.txt
+scripts/install-harness.ps1
+scripts/install-harness.sh

@@ -72,12 +72,14 @@ registry.category("actions").add("my_component", MyComponent);
 Called when component is created:
 
 ```javascript
+import { rpc } from "@web/core/network/rpc";
+
 setup() {
     // Initialize state
     this.state = useState({ count: 0 });
 
-    // Call services
-    this.rpc = useService("rpc");
+    // Call services (use rpc imported from @web/core/network/rpc)
+    this.rpc = rpc;
     this.orm = useService("orm");
     this.action = useService("action");
 }
@@ -124,21 +126,22 @@ onWillUnmount() {
 
 | Service        | Description         |
 | -------------- | ------------------- |
-| `orm`          | Database operations |
-| `rpc`          | RPC calls           |
-| `action`       | Execute actions     |
-| `dialog`       | Show dialogs        |
-| `notification` | Show notifications  |
-| `router`       | Navigation          |
-| `user`         | Current user        |
-| `company`      | Current company     |
+| `orm`          | Database operations (`useService("orm")`)        |
+| `rpc`          | Direct RPC calls (`import { rpc } from "@web/core/network/rpc"`) |
+| `action`       | Execute actions                                  |
+| `dialog`       | Show dialogs                                     |
+| `notification` | Show notifications                               |
+| `router`       | Navigation                                       |
+| `user`         | Current user                                     |
+| `company`      | Current company                                  |
 
 ### Use Service
 
 ```javascript
+import { rpc } from "@web/core/network/rpc";
+
 setup() {
     this.orm = useService("orm");
-    this.rpc = useService("rpc");
     this.action = useService("action");
     this.dialog = useService("dialog");
     this.notification = useService("notification");

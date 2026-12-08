@@ -8,7 +8,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from harness.checks.memory_lock import check_memory_integrity
 from harness.checks.odoo19_structural import Violation, discover_addon_dirs
+from harness.config import get_specs_dir
 from harness.state import (
     ADR_FILE_RE,
     ADR_STATUSES,
@@ -19,6 +21,8 @@ from harness.state import (
     TIMELINE_EVENTS,
     VALID_TIERS,
     adr_dir,
+    canonical_sha256,
+    compute_timeline_entry_hash,
     extract_spec_ac_ids,
     features_path,
     tasks_path,
@@ -34,7 +38,7 @@ def _rel_posix(path: Path, root: Path) -> str:
 
 
 def check_project_state(repo_root: Path | None = None) -> list[Violation]:
-    """Validate project/features.json, project/tasks.json, timeline.jsonl, and docs/adr/."""
+    """Validate docs/06_project state files and docs/03_adr/ ADRs."""
     root = (repo_root or Path.cwd()).resolve()
     violations: list[Violation] = []
 
@@ -43,6 +47,7 @@ def check_project_state(repo_root: Path | None = None) -> list[Violation]:
     violations.extend(_check_tasks(root, registered_modules))
     violations.extend(_check_timeline(root))
     violations.extend(_check_adrs(root))
+    violations.extend(check_memory_integrity(root))
     return violations
 
 
@@ -59,7 +64,7 @@ def _check_features(root: Path) -> tuple[list[Violation], set[str]]:
                 severity="ERROR",
                 path=f_rel,
                 line=1,
-                message="Missing project/features.json.",
+                message=f"Missing {f_rel}.",
             )
         )
         return violations, registered
@@ -73,7 +78,7 @@ def _check_features(root: Path) -> tuple[list[Violation], set[str]]:
                 severity="ERROR",
                 path=f_rel,
                 line=1,
-                message=f"Invalid JSON in project/features.json: {exc}",
+                message=f"Invalid JSON in {f_rel}: {exc}",
             )
         )
         return violations, registered
@@ -85,7 +90,7 @@ def _check_features(root: Path) -> tuple[list[Violation], set[str]]:
                 severity="ERROR",
                 path=f_rel,
                 line=1,
-                message="project/features.json must have schema_version=1 and a 'features' list.",
+                message=f"{f_rel} must have schema_version=1 and a 'features' list.",
             )
         )
         return violations, registered
@@ -181,7 +186,7 @@ def _check_features(root: Path) -> tuple[list[Violation], set[str]]:
                         f"Feature {mod!r} references missing spec file {spec_rel!r}.",
                     )
                 )
-        spec_candidate = root / "specs" / f"{mod}.md"
+        spec_candidate = get_specs_dir(root) / f"{mod}.md"
         if spec_candidate.is_file():
             expected_acs = extract_spec_ac_ids(spec_candidate)
             recorded_acs = feat.get("ac_ids") if isinstance(feat.get("ac_ids"), list) else []
@@ -208,7 +213,7 @@ def _check_features(root: Path) -> tuple[list[Violation], set[str]]:
                     "ERROR",
                     _rel_posix(addon_dir, root),
                     1,
-                    f"Addon {mod!r} exists under 02_modules/{actual_tier}/ but is missing from project/features.json.",
+                    f"Addon {mod!r} exists under 02_modules/{actual_tier}/ but is missing from {f_rel}.",
                 )
             )
         elif by_module[mod].get("tier") != actual_tier:
@@ -222,8 +227,9 @@ def _check_features(root: Path) -> tuple[list[Violation], set[str]]:
                 )
             )
 
-    # Every specs/<module>.md must be registered (STATE-FEAT-003)
-    specs_dir = root / "specs"
+    # Every <specs_dir>/<module>.md must be registered (STATE-FEAT-003)
+    specs_dir = get_specs_dir(root)
+    specs_rel = _rel_posix(specs_dir, root)
     if specs_dir.is_dir():
         for spec_file in sorted(specs_dir.glob("*.md")):
             if spec_file.name == "README.md":
@@ -236,7 +242,7 @@ def _check_features(root: Path) -> tuple[list[Violation], set[str]]:
                         "ERROR",
                         _rel_posix(spec_file, root),
                         1,
-                        f"Spec {spec_file.name!r} exists in specs/ but {mod!r} is missing from project/features.json.",
+                        f"Spec {spec_file.name!r} exists in {specs_rel}/ but {mod!r} is missing from {f_rel}.",
                     )
                 )
 
@@ -250,7 +256,7 @@ def _check_tasks(root: Path, registered_modules: set[str]) -> list[Violation]:
 
     if not t_path.is_file():
         violations.append(
-            Violation("STATE-TASK-001", "ERROR", t_rel, 1, "Missing project/tasks.json.")
+            Violation("STATE-TASK-001", "ERROR", t_rel, 1, f"Missing {t_rel}.")
         )
         return violations
 
@@ -258,7 +264,7 @@ def _check_tasks(root: Path, registered_modules: set[str]) -> list[Violation]:
         data = json.loads(t_path.read_text(encoding="utf-8"))
     except Exception as exc:
         violations.append(
-            Violation("STATE-TASK-001", "ERROR", t_rel, 1, f"Invalid JSON in project/tasks.json: {exc}")
+            Violation("STATE-TASK-001", "ERROR", t_rel, 1, f"Invalid JSON in {t_rel}: {exc}")
         )
         return violations
 
@@ -269,7 +275,7 @@ def _check_tasks(root: Path, registered_modules: set[str]) -> list[Violation]:
                 "ERROR",
                 t_rel,
                 1,
-                "project/tasks.json must have schema_version=1 and a 'tasks' list.",
+                f"{t_rel} must have schema_version=1 and a 'tasks' list.",
             )
         )
         return violations
@@ -389,11 +395,13 @@ def _check_timeline(root: Path) -> list[Violation]:
 
     if not tl_path.is_file():
         violations.append(
-            Violation("STATE-TIME-001", "ERROR", tl_rel, 1, "Missing project/timeline.jsonl.")
+            Violation("STATE-TIME-001", "ERROR", tl_rel, 1, f"Missing {tl_rel}.")
         )
         return violations
 
     prev_ts: datetime | None = None
+    seen_hashed = False
+    prev_entry: dict[str, Any] | None = None
     for lineno, raw in enumerate(tl_path.read_text(encoding="utf-8").splitlines(), start=1):
         line = raw.strip()
         if not line:
@@ -454,6 +462,48 @@ def _check_timeline(root: Path) -> list[Violation]:
             violations.append(
                 Violation("STATE-TIME-001", "ERROR", tl_rel, lineno, "Timeline 'summary' must be non-empty.")
             )
+
+        has_hash = "entry_hash" in entry or "prev_hash" in entry
+        if has_hash:
+            seen_hashed = True
+            if prev_entry is None:
+                expected_prev = "GENESIS"
+            elif isinstance(prev_entry.get("entry_hash"), str):
+                expected_prev = prev_entry["entry_hash"]
+            else:
+                expected_prev = canonical_sha256(prev_entry)
+            if entry.get("prev_hash") != expected_prev:
+                violations.append(
+                    Violation(
+                        "MEM-CHAIN-001",
+                        "ERROR",
+                        tl_rel,
+                        lineno,
+                        "Timeline prev_hash mismatch (history tamper or broken chain).",
+                    )
+                )
+            expected_hash = compute_timeline_entry_hash(entry, str(entry.get("prev_hash", "")))
+            if entry.get("entry_hash") != expected_hash:
+                violations.append(
+                    Violation(
+                        "MEM-CHAIN-001",
+                        "ERROR",
+                        tl_rel,
+                        lineno,
+                        "Timeline entry_hash mismatch (history tamper detected).",
+                    )
+                )
+        elif seen_hashed:
+            violations.append(
+                Violation(
+                    "MEM-CHAIN-001",
+                    "ERROR",
+                    tl_rel,
+                    lineno,
+                    "Unhashed timeline entry appended after hash chain started.",
+                )
+            )
+        prev_entry = entry
 
     return violations
 

@@ -16,6 +16,8 @@ from typing import Iterable
 
 from harness.checks.odoo19_structural import check_addons, discover_addon_dirs
 from harness.checks.spec_check import check_spec_for_addon
+from harness.config import get_specs_dir
+from harness.standards import get_effective_odoo_version
 
 PRETTIER_EXTENSIONS = {
     ".css",
@@ -115,11 +117,14 @@ def _run_cmd(
     *,
     cwd: Path,
     timeout: int = 120,
+    extra_env: dict[str, str] | None = None,
 ) -> tuple[int, float, str, str]:
     """Run subprocess with UTF-8 output and capture stdout/stderr."""
     env = os.environ.copy()
     env["PYTHONUTF8"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
+    if extra_env:
+        env.update(extra_env)
     start = time.monotonic()
     proc = subprocess.run(
         cmd,
@@ -145,14 +150,87 @@ def resolve_module_dir(module_name: str, repo_root: Path | None = None) -> Path 
     return None
 
 
+def _is_vendored_asset(rel_posix: str) -> bool:
+    return (
+        rel_posix.startswith(("static/lib/", "static/src/lib/"))
+        or "/static/lib/" in rel_posix
+        or "/static/src/lib/" in rel_posix
+        or rel_posix.endswith(".min.js")
+    )
+
+
 def _collect_files(addon_dirs: list[Path], extensions: set[str]) -> list[Path]:
-    """Collect files matching given extensions across addon directories."""
+    """Collect non-vendored files matching given extensions across addon dirs."""
     files: list[Path] = []
     for addon_dir in addon_dirs:
         for file_path in sorted(addon_dir.rglob("*")):
-            if file_path.is_file() and file_path.suffix.lower() in extensions:
-                files.append(file_path)
+            if not file_path.is_file() or file_path.suffix.lower() not in extensions:
+                continue
+            rel = file_path.relative_to(addon_dir).as_posix()
+            if _is_vendored_asset(rel):
+                continue
+            files.append(file_path)
     return files
+
+
+def _compact_arg(path: Path, cwd: Path) -> str:
+    try:
+        return path.resolve().relative_to(cwd.resolve()).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def _chunk_file_args(
+    base_cmd: list[str],
+    files: list[Path],
+    cwd: Path,
+    max_chars: int = 6000,
+) -> list[list[str]]:
+    """Split file arguments into command chunks under Windows CLI length limits."""
+    if not files:
+        return []
+    base_len = sum(len(part) + 1 for part in base_cmd)
+    chunks: list[list[str]] = []
+    current: list[str] = []
+    current_len = base_len
+    for path in files:
+        arg = _compact_arg(path, cwd)
+        arg_len = len(arg) + 1
+        if current and (current_len + arg_len) > max_chars:
+            chunks.append([*base_cmd, *current])
+            current = [arg]
+            current_len = base_len + arg_len
+        else:
+            current.append(arg)
+            current_len += arg_len
+    if current:
+        chunks.append([*base_cmd, *current])
+    return chunks
+
+
+def _run_chunked_cmd(
+    base_cmd: list[str],
+    files: list[Path],
+    *,
+    cwd: Path,
+    max_chars: int = 6000,
+    extra_env: dict[str, str] | None = None,
+) -> tuple[int, float, str, str]:
+    """Execute command across batched file chunks and aggregate outputs."""
+    worst_rc = 0
+    total_dur = 0.0
+    outs: list[str] = []
+    errs: list[str] = []
+    for cmd in _chunk_file_args(base_cmd, files, cwd, max_chars=max_chars):
+        rc, dur, out, err = _run_cmd(cmd, cwd=cwd, extra_env=extra_env)
+        total_dur += dur
+        if rc != 0 and worst_rc == 0:
+            worst_rc = rc
+        if out.strip():
+            outs.append(out.strip())
+        if err.strip():
+            errs.append(err.strip())
+    return worst_rc, round(total_dur, 3), "\n".join(outs), "\n".join(errs)
 
 
 def run_static_gates(
@@ -272,21 +350,20 @@ def run_static_gates(
 
     prettier_files = _collect_files(addon_dirs, PRETTIER_EXTENSIONS)
     if prettier_files:
-        prettier_cmd = [
+        prettier_base = [
             prettier_exe,
             "--config",
             str(root / "prettier.config.cjs"),
             "--write" if fix else "--check",
             "--ignore-unknown",
-            *[str(p) for p in prettier_files],
         ]
-        rc, dur, out, err = _run_cmd(prettier_cmd, cwd=root)
+        rc, dur, out, err = _run_chunked_cmd(prettier_base, prettier_files, cwd=root)
         results.append(
             GateResult(
                 name="prettier",
                 passed=(rc == 0),
                 duration_s=dur,
-                command=prettier_cmd,
+                command=[*prettier_base, f"<{len(prettier_files)} files>"],
                 stdout=out,
                 stderr=err,
             )
@@ -305,20 +382,25 @@ def run_static_gates(
 
     js_files = _collect_files(addon_dirs, {".js"})
     if js_files:
-        eslint_cmd = [
+        odoo_version = get_effective_odoo_version(root)
+        eslint_base = [
             eslint_exe,
             "--config",
             str(root / "eslint.config.cjs"),
             *(["--fix"] if fix else []),
-            *[str(p) for p in js_files],
         ]
-        rc, dur, out, err = _run_cmd(eslint_cmd, cwd=root)
+        rc, dur, out, err = _run_chunked_cmd(
+            eslint_base,
+            js_files,
+            cwd=root,
+            extra_env={"ODOO_VERSION": odoo_version},
+        )
         results.append(
             GateResult(
                 name="eslint",
                 passed=(rc == 0),
                 duration_s=dur,
-                command=eslint_cmd,
+                command=[*eslint_base, f"<{len(js_files)} files>"],
                 stdout=out,
                 stderr=err,
             )
@@ -337,18 +419,14 @@ def run_static_gates(
 
     po_files = _collect_files(addon_dirs, {".po", ".pot"})
     if po_files:
-        po_cmd = [
-            oca_checks_po_exe,
-            *(["--fix"] if fix else []),
-            *[str(p) for p in po_files],
-        ]
-        rc, dur, out, err = _run_cmd(po_cmd, cwd=root)
+        po_base = [oca_checks_po_exe, *(["--fix"] if fix else [])]
+        rc, dur, out, err = _run_chunked_cmd(po_base, po_files, cwd=root)
         results.append(
             GateResult(
                 name="oca-checks-po",
                 passed=(rc == 0),
                 duration_s=dur,
-                command=po_cmd,
+                command=[*po_base, f"<{len(po_files)} files>"],
                 stdout=out,
                 stderr=err,
             )
@@ -365,7 +443,8 @@ def run_static_gates(
             )
         )
 
-    spec_addons = [d for d in addon_dirs if (root / "specs" / f"{d.name}.md").is_file()]
+    specs_root = get_specs_dir(root)
+    spec_addons = [d for d in addon_dirs if (specs_root / f"{d.name}.md").is_file()]
     if spec_addons:
         start = time.monotonic()
         spec_violations = []
@@ -390,7 +469,7 @@ def run_static_gates(
                 skipped=True,
                 duration_s=0.0,
                 command=[],
-                stdout="No matching specs/<module>.md found.",
+                stdout="No matching module specs found.",
             )
         )
 

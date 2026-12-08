@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from harness.checks.code_org import count_js_sloc, count_python_sloc
+from harness.checks.freeze_lock import normalize_rel_posix
 from harness.config import load_harness_config
 
 LOCK_FILENAMES = {
@@ -60,7 +61,7 @@ class LocBudgetResult:
 
 
 def _classify_diff_path(rel_path: str, source_exts: set[str]) -> str:
-    norm = rel_path.replace("\\", "/").lstrip("./")
+    norm = normalize_rel_posix(rel_path)
     name_lower = Path(norm).name.lower()
     if TEST_PATH_RE.search(norm) or TEST_FILE_RE.search(norm):
         return "test_or_formal"

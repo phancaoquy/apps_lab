@@ -8,11 +8,18 @@ import re
 import sys
 from pathlib import Path
 
+from harness.checks.freeze_lock import normalize_rel_posix
 from harness.checks.odoo19_structural import Violation
+from harness.config import get_requirements_dir, get_specs_dir, load_harness_config
 
 REQUIRED_DIAGRAMS = ("flow.mmd", "state.mmd", "erd.mmd")
+VALID_WORK_KINDS = ("workflow", "data_only", "small_feature", "bugfix", "tinker")
 LOCK_FILENAME = "APPROVED.lock"
 SHA256_LINE_RE = re.compile(r"^([0-9a-fA-F]{64})\s+(.+)$")
+KIND_LINE_RE = re.compile(
+    r"^\s*(?:[-*]\s*)?(?:\*\*)?Kind(?:\*\*)?\s*:\s*`?([a-z_]+)`?\s*$",
+    re.IGNORECASE,
+)
 
 FLOW_HEADER_RE = re.compile(r"^(?:flowchart|graph)\s+(?:TD|TB|BT|RL|LR)\b")
 STATE_HEADER_RE = re.compile(r"^stateDiagram(?:-v2)?\b")
@@ -92,7 +99,7 @@ def validate_mermaid_file(
                 line=1,
                 message=(
                     f"Diagram {path.name!r} is empty; populate it from "
-                    f"specs/templates/{path.name}."
+                    f"docs/02_specs/templates/{path.name}."
                 ),
             )
         ]
@@ -345,13 +352,13 @@ def validate_mermaid_file(
 
 
 def check_open_questions(module_name: str, repo_root: Path) -> list[Violation]:
-    """Fail if specs/<module>.md or docs/01_requirements/<module>*.md has unresolved [OQ]/TBD."""
+    """Fail if spec or requirements doc has unresolved [OQ]/TBD."""
     root = repo_root.resolve()
     candidates: list[Path] = []
-    spec_md = root / "specs" / f"{module_name}.md"
+    spec_md = get_specs_dir(root) / f"{module_name}.md"
     if spec_md.is_file():
         candidates.append(spec_md)
-    req_dir = root / "docs" / "01_requirements"
+    req_dir = get_requirements_dir(root)
     if req_dir.is_dir():
         candidates.extend(sorted(req_dir.glob(f"{module_name}*.md")))
 
@@ -390,13 +397,124 @@ def check_open_questions(module_name: str, repo_root: Path) -> list[Violation]:
     return violations
 
 
-def compute_approved_lock_entries(spec_dir: Path) -> list[tuple[str, str]]:
-    """Compute sorted (sha256, filename) pairs for the 3 required Mermaid diagrams."""
+def detect_spec_kind(
+    module_name: str,
+    repo_root: Path,
+    explicit_kind: str | None = None,
+) -> str:
+    """Resolve work kind from explicit flag, spec metadata, or config default."""
+    if explicit_kind is not None:
+        clean = explicit_kind.strip().lower()
+        if clean not in VALID_WORK_KINDS:
+            raise ValueError(
+                f"Invalid work kind {explicit_kind!r}; expected one of {VALID_WORK_KINDS}."
+            )
+        return clean
+
+    root = repo_root.resolve()
+    spec_md = get_specs_dir(root) / f"{module_name}.md"
+    if spec_md.is_file():
+        for line in spec_md.read_text(encoding="utf-8", errors="replace").splitlines():
+            m = KIND_LINE_RE.match(line)
+            if m:
+                candidate = m.group(1).strip().lower()
+                if candidate in VALID_WORK_KINDS:
+                    return candidate
+
+    cfg = load_harness_config(root)
+    default_kind = str(cfg.get("ba_gate", {}).get("default_kind", "workflow")).strip().lower()
+    return default_kind if default_kind in VALID_WORK_KINDS else "workflow"
+
+
+def required_diagrams_for_kind(
+    kind: str,
+    repo_root: Path,
+) -> tuple[str, ...]:
+    """Return required Mermaid diagram filenames for a work kind."""
+    cfg = load_harness_config(repo_root.resolve())
+    mapping = cfg.get("ba_gate", {}).get("required_diagrams_by_kind", {})
+    raw = mapping.get(kind) if isinstance(mapping, dict) else None
+    if isinstance(raw, list):
+        return tuple(str(x) for x in raw if str(x).strip())
+    if kind in {"bugfix", "tinker", "small_feature"}:
+        return ()
+    if kind == "data_only":
+        return ("erd.mmd",)
+    return REQUIRED_DIAGRAMS
+
+
+def collect_lock_targets(
+    module_name: str,
+    repo_root: Path,
+    *,
+    kind: str | None = None,
+) -> list[tuple[str, Path]]:
+    """Collect ordered (repo_relative_posix, Path) artifacts covered by APPROVED.lock."""
+    root = repo_root.resolve()
+    cfg = load_harness_config(root)
+    ba_cfg = cfg.get("ba_gate", {})
+    _ = detect_spec_kind(module_name, root, explicit_kind=kind)
+
+    specs_root = get_specs_dir(root, cfg)
+    targets: dict[str, Path] = {}
+    spec_md = specs_root / f"{module_name}.md"
+    if ba_cfg.get("hash_spec_md", True) and spec_md.is_file():
+        targets[_rel_posix(spec_md, root)] = spec_md
+
+    spec_dir = specs_root / module_name
+    if spec_dir.is_dir():
+        for mmd in sorted(spec_dir.glob("*.mmd")):
+            if mmd.is_file():
+                targets[_rel_posix(mmd, root)] = mmd
+        for doc_name in ba_cfg.get("optional_design_docs", ["architecture.md", "design.md"]):
+            doc_path = spec_dir / str(doc_name)
+            if doc_path.is_file():
+                targets[_rel_posix(doc_path, root)] = doc_path
+
+    if ba_cfg.get("hash_requirements_md", True):
+        req_dir = get_requirements_dir(root, cfg)
+        if req_dir.is_dir():
+            for req_file in sorted(req_dir.glob(f"{module_name}*.md")):
+                if req_file.is_file():
+                    targets[_rel_posix(req_file, root)] = req_file
+
+    return sorted(targets.items(), key=lambda item: item[0])
+
+
+def compute_approved_lock_entries(
+    spec_dir: Path,
+    *,
+    repo_root: Path | None = None,
+    module_name: str | None = None,
+    kind: str | None = None,
+) -> list[tuple[str, str]]:
+    """Compute sorted (sha256, lock_key) pairs for APPROVED.lock."""
+    resolved_root = repo_root.resolve() if repo_root is not None else None
+    resolved_mod = module_name
+
+    if resolved_root is None and resolved_mod is None:
+        if spec_dir.parent.name in {"02_specs", "specs"} and (spec_dir.parent / f"{spec_dir.name}.md").is_file():
+            resolved_root = (
+                spec_dir.parent.parent.parent.resolve()
+                if spec_dir.parent.name == "02_specs" and spec_dir.parent.parent.name == "docs"
+                else spec_dir.parent.parent.resolve()
+            )
+            resolved_mod = spec_dir.name
+
+    if resolved_root is not None and resolved_mod is not None:
+        targets = collect_lock_targets(resolved_mod, resolved_root, kind=kind)
+        if targets:
+            return [
+                (hashlib.sha256(fpath.read_bytes()).hexdigest().lower(), rel_key)
+                for rel_key, fpath in targets
+            ]
+
     entries: list[tuple[str, str]] = []
     for fname in sorted(REQUIRED_DIAGRAMS):
         fpath = spec_dir / fname
-        digest = hashlib.sha256(fpath.read_bytes()).hexdigest().lower()
-        entries.append((digest, fname))
+        if fpath.is_file():
+            digest = hashlib.sha256(fpath.read_bytes()).hexdigest().lower()
+            entries.append((digest, fname))
     return entries
 
 
@@ -405,15 +523,30 @@ def check_ba_gate(
     repo_root: Path,
     *,
     require_lock: bool = True,
+    kind: str | None = None,
 ) -> list[Violation]:
-    """Enforce mandatory 3-diagram schema, Mermaid syntax, and APPROVED.lock."""
+    """Enforce work-kind BA schema, Mermaid syntax, open-questions, and APPROVED.lock."""
     root = repo_root.resolve()
-    spec_dir = root / "specs" / module_name
-    spec_rel = f"specs/{module_name}"
+    specs_root = get_specs_dir(root)
+    spec_dir = specs_root / module_name
+    spec_md = specs_root / f"{module_name}.md"
+    spec_rel = _rel_posix(spec_dir, root)
+    spec_md_rel = _rel_posix(spec_md, root)
+    tpl_rel = _rel_posix(specs_root / "templates", root)
     violations: list[Violation] = []
     violations.extend(check_open_questions(module_name, root))
 
-    if not spec_dir.is_dir():
+    try:
+        effective_kind = detect_spec_kind(module_name, root, explicit_kind=kind)
+    except ValueError as exc:
+        return [
+            *violations,
+            Violation("BA-DIAG-001", "ERROR", spec_rel, 1, str(exc)),
+        ]
+
+    req_diagrams = required_diagrams_for_kind(effective_kind, root)
+
+    if req_diagrams and not spec_dir.is_dir():
         violations.append(
             Violation(
                 rule_id="BA-DIAG-001",
@@ -422,14 +555,30 @@ def check_ba_gate(
                 line=1,
                 message=(
                     f"Missing BA specification directory {spec_rel!r}; "
-                    f"create {', '.join(REQUIRED_DIAGRAMS)} before scaffolding or coding."
+                    f"create {', '.join(req_diagrams)} (kind={effective_kind}) before scaffolding or coding."
+                ),
+            )
+        )
+        return violations
+
+    if not req_diagrams and not spec_dir.is_dir() and not spec_md.is_file():
+        violations.append(
+            Violation(
+                rule_id="BA-DIAG-001",
+                severity="ERROR",
+                path=spec_md_rel,
+                line=1,
+                message=(
+                    f"Missing specification for {module_name!r} (kind={effective_kind}); "
+                    f"create {spec_md_rel} before scaffolding or coding."
                 ),
             )
         )
         return violations
 
     missing: list[str] = []
-    for fname in REQUIRED_DIAGRAMS:
+    validated_mmds: set[str] = set()
+    for fname in req_diagrams:
         fpath = spec_dir / fname
         if not fpath.is_file():
             missing.append(fname)
@@ -441,12 +590,19 @@ def check_ba_gate(
                     line=1,
                     message=(
                         f"Missing mandatory BA diagram {fname!r} under {spec_rel}/ "
-                        f"(template available at specs/templates/{fname})."
+                        f"for kind={effective_kind} (template available at {tpl_rel}/{fname})."
                     ),
                 )
             )
         else:
+            validated_mmds.add(fname)
             violations.extend(validate_mermaid_file(fpath, fname, root))
+
+    # Validate any optional .mmd diagrams present in spec_dir even for lighter kinds.
+    if spec_dir.is_dir():
+        for mmd in sorted(spec_dir.glob("*.mmd")):
+            if mmd.name in REQUIRED_DIAGRAMS and mmd.name not in validated_mmds:
+                violations.extend(validate_mermaid_file(mmd, mmd.name, root))
 
     if not require_lock or missing:
         return violations
@@ -462,7 +618,8 @@ def check_ba_gate(
                 line=1,
                 message=(
                     f"Missing {lock_rel}; human/BA approval lock is required before "
-                    "scaffolding or coding."
+                    "scaffolding or coding (run `uv run odoo-harness approve spec "
+                    f"{module_name}`)."
                 ),
             )
         )
@@ -484,33 +641,54 @@ def check_ba_gate(
                     severity="ERROR",
                     path=lock_rel,
                     line=lineno,
-                    message="Invalid APPROVED.lock line; expected '<64-hex>  <filename.mmd>'.",
+                    message="Invalid APPROVED.lock line; expected '<64-hex>  <path>'.",
                 )
             )
             continue
-        recorded[match.group(2).strip()] = match.group(1).lower()
+        raw_key = normalize_rel_posix(match.group(2))
+        digest_val = match.group(1).lower()
+        recorded[raw_key] = digest_val
+        if "/" not in raw_key:
+            recorded[f"{spec_rel}/{raw_key}"] = digest_val
 
-    for expected_hash, fname in compute_approved_lock_entries(spec_dir):
-        if fname not in recorded:
+    targets = collect_lock_targets(module_name, root, kind=effective_kind)
+    expected_entries: list[tuple[str, str]] = [
+        (hashlib.sha256(fpath.read_bytes()).hexdigest().lower(), rel_key)
+        for rel_key, fpath in targets
+    ]
+    if not expected_entries:
+        violations.append(
+            Violation(
+                rule_id="BA-LOCK-001",
+                severity="ERROR",
+                path=lock_rel,
+                line=1,
+                message=f"No lockable spec or diagram files found for {module_name!r}.",
+            )
+        )
+        return violations
+
+    for expected_hash, rel_key in expected_entries:
+        if rel_key not in recorded:
             violations.append(
                 Violation(
                     rule_id="BA-LOCK-001",
                     severity="ERROR",
                     path=lock_rel,
                     line=1,
-                    message=f"APPROVED.lock is missing checksum entry for {fname!r}.",
+                    message=f"APPROVED.lock is missing checksum entry for {rel_key!r}.",
                 )
             )
-        elif recorded[fname] != expected_hash:
+        elif recorded[rel_key] != expected_hash:
             violations.append(
                 Violation(
                     rule_id="BA-LOCK-001",
                     severity="ERROR",
-                    path=f"{spec_rel}/{fname}",
+                    path=rel_key,
                     line=1,
                     message=(
-                        f"Diagram {fname!r} checksum mismatch against APPROVED.lock "
-                        f"(expected {recorded[fname][:12]}..., got {expected_hash[:12]}...); "
+                        f"Approved artifact {rel_key!r} checksum mismatch against APPROVED.lock "
+                        f"(expected {recorded[rel_key][:12]}..., got {expected_hash[:12]}...); "
                         "re-approve APPROVED.lock before coding."
                     ),
                 )
@@ -524,6 +702,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="ba-diagram-gate")
     parser.add_argument("module_name")
     parser.add_argument("--no-lock", action="store_true")
+    parser.add_argument("--kind", choices=list(VALID_WORK_KINDS), default=None)
     parser.add_argument("--repo-root", default=None)
     args = parser.parse_args(argv if argv is not None else sys.argv[1:])
 
@@ -532,6 +711,7 @@ def main(argv: list[str] | None = None) -> int:
         args.module_name,
         root,
         require_lock=not args.no_lock,
+        kind=args.kind,
     )
     for item in violations:
         print(item.format_line())

@@ -11,7 +11,12 @@ from harness.checks.loc_budget import (
     check_feature_loc,
 )
 from harness.checks.odoo19_structural import check_addons
-from harness.runner import find_node_bin, find_venv_bin, run_static_gates
+from harness.runner import (
+    _chunk_file_args,
+    find_node_bin,
+    find_venv_bin,
+    run_static_gates,
+)
 from harness.scaffold import scaffold_module
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -375,3 +380,37 @@ def test_scaffold_with_owl_passes_all_stage1_gates(tmp_path: Path) -> None:
         src = (addon / rel).read_text(encoding="utf-8")
         proc = _run_eslint_stdin(f"02_modules/custom/owl_sample/{rel}", src)
         assert proc.returncode == 0, f"{rel}: {proc.stdout}\n{proc.stderr}"
+
+
+def test_runner_chunks_long_file_lists_and_eslint_accepts_odoo_module_tag(
+    tmp_path: Path,
+) -> None:
+    """Chunking avoids Windows cmd limits and @odoo-module passes JSDoc tag checks."""
+    files = [
+        tmp_path / f"very_long_directory_name_{i}" / f"module_view_file_{i}.xml"
+        for i in range(20)
+    ]
+    chunks = _chunk_file_args(
+        ["prettier", "--check"],
+        files,
+        REPO_ROOT,
+        max_chars=300,
+    )
+    assert len(chunks) > 1
+    assert all(len(" ".join(chunk)) <= 320 for chunk in chunks)
+    flattened = [item for chunk in chunks for item in chunk[2:]]
+    assert len(flattened) == len(files)
+
+    odoo_js = (
+        "/** @odoo-module */\n"
+        'import {Component} from "@odoo/owl";\n\n'
+        "export class DemoTagged extends Component {\n"
+        '  static template = "demo.DemoTagged";\n'
+        "}\n"
+    )
+    proc = _run_eslint_stdin(
+        "02_modules/custom/demo/static/src/components/demo_tagged.js",
+        odoo_js,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "jsdoc/check-tag-names" not in (proc.stdout + proc.stderr)

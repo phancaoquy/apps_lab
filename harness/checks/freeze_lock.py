@@ -11,7 +11,7 @@ from pathlib import Path
 
 from harness.checks.odoo19_structural import Violation
 
-FROZEN_PREFIXES = ("harness/", "specs/templates/")
+FROZEN_PREFIXES = ("harness/", "docs/02_specs/templates/", "specs/templates/")
 FROZEN_FILES = (
     ".pylintrc",
     ".pylintrc-mandatory",
@@ -27,9 +27,17 @@ FROZEN_FILES = (
 SHA256_LINE_RE = re.compile(r"^([0-9a-fA-F]{64})\s+(.+)$")
 
 
+def normalize_rel_posix(raw_path: str) -> str:
+    """Normalize a relative POSIX path without stripping leading dots from dotfiles."""
+    norm = raw_path.strip().replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return norm.lstrip("/")
+
+
 def is_frozen_harness_path(rel_posix: str) -> bool:
     """Return True if a repo-relative POSIX path belongs to frozen harness assets."""
-    normalized = rel_posix.lstrip("./")
+    normalized = normalize_rel_posix(rel_posix)
     if normalized in FROZEN_FILES:
         return True
     return any(normalized.startswith(prefix) for prefix in FROZEN_PREFIXES)
@@ -131,7 +139,7 @@ def verify_harness_lock_file(
             continue
         entries += 1
         expected_hash = match.group(1).lower()
-        target_rel = match.group(2).strip().lstrip("./").replace("\\", "/")
+        target_rel = normalize_rel_posix(match.group(2))
         target_file = root / target_rel
         if not target_file.is_file():
             violations.append(

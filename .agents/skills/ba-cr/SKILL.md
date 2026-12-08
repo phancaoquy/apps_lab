@@ -3,7 +3,7 @@ name: ba-cr
 description: Dùng khi cần thực hiện thay đổi vào tài liệu đã có sẵn — phân tích tác động (impact analysis), lập báo cáo Change Request, và chỉ áp dụng sửa đổi khi có xác nhận.
 ---
 
-> **apps_lab integration:** Read source inputs from `docs/00_raw_inputs/` (read-only), write BA requirements to `docs/01_requirements/<module>.md`, and produce Odoo module specs + 3 Mermaid diagrams under `specs/<module>/`. Resolve all `[OQ-XX]`/`TBD` items and pass `uv run odoo-harness check-ba <module>` before Coding Agent handoff.
+> **apps_lab integration:** Read source inputs from `docs/00_raw_inputs/` (read-only), write BA requirements to `docs/01_requirements/<module>.md`, and produce Odoo module specs + 3 Mermaid diagrams under `docs/02_specs/<module>/`. Resolve all `[OQ-XX]`/`TBD` items and pass `uv run odoo-harness check-ba <module>` before Coding Agent handoff.
 
 
 

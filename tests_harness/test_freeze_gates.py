@@ -17,7 +17,7 @@ from harness.scaffold import scaffold_module
 
 
 def _copy_templates(spec_dir: Path) -> None:
-    src_dir = get_repo_root() / "specs" / "templates"
+    src_dir = get_repo_root() / "docs" / "02_specs" / "templates"
     spec_dir.mkdir(parents=True, exist_ok=True)
     for fname in ("flow.mmd", "state.mmd", "erd.mmd"):
         (spec_dir / fname).write_bytes((src_dir / fname).read_bytes())

@@ -12,30 +12,27 @@ the shape of an existing test in the target Odoo source first.
 - Business rules and access rights: ORM/security test, not a frontend mock.
 - Public or portal behavior: combine browser/HTTP testing with the access matrix.
 
-## Component Test Shape
+## Component Test Shape (Odoo 18/19+ Hoot)
+
+For Odoo 18/19+ (`web.assets_unit_tests`), write JS unit tests using `@odoo/hoot` (never `QUnit`). For Odoo 16/17 (`web.assets_qunit`), follow existing `QUnit` helpers in the target addon.
 
 ```javascript
-QUnit.module("my_module.MyComponent", (hooks) => {
-    let target;
+import { describe, expect, test } from "@odoo/hoot";
+import { queryText } from "@odoo/hoot-dom";
+import { mountWithCleanup } from "@web/../tests/web_test_helpers";
+import { MyComponent } from "@my_module/components/my_component";
 
-    hooks.beforeEach(() => {
-        target = getFixture();
-    });
-
-    QUnit.test("renders an empty state", async (assert) => {
-        await mount(MyComponent, target, {
+describe("my_module.MyComponent", () => {
+    test("renders an empty state", async () => {
+        await mountWithCleanup(MyComponent, {
             props: { records: [] },
         });
-
-        assert.strictEqual(
-            target.querySelector(".o_my_empty_state").textContent.trim(),
-            "No records",
-        );
+        expect(queryText(".o_my_empty_state")).toBe("No records");
     });
 });
 ```
 
-Resolve `getFixture`, `mount`, and assertion helpers from the target version's
+Resolve `mountWithCleanup` and assertion helpers from the target version's
 existing tests. Do not assume a helper path from another major version.
 
 ## Service And ORM Mocks

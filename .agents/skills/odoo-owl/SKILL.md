@@ -9,14 +9,12 @@ Use this skill for OWL frontend work in Odoo addons or standalone Owl applicatio
 
 ## First Move
 
-Do not assume OWL 3. First detect the actual OWL/Odoo frontend version from local source and project code:
+Do not assume OWL 3. Run `uv run odoo-harness detect-version` or inspect `01_base/community/addons/web/static/lib/owl/owl.js` first:
 
-- Odoo version from branch, manifests, docs, or config.
-- Local OWL source under `$ODOO_SOURCE` when set, especially `addons/web/static/lib/owl` or equivalent.
-- Existing imports from `@odoo/owl`, `owl`, `@web/*`, and local frontend conventions.
-- Asset declarations in `__manifest__.py` and existing `static/src/js`, `static/src/xml`, and `static/src/scss` patterns.
+- **Odoo 19.0 ships OWL 2.8.x** (`useState`, `useRef`, `useService`, `env`, `static template`, `static props`, `t-key` on `t-foreach`). Prefer `odoo-19.0/references/odoo-19-owl-guide.md` and `01_base/community/` patterns for OWL 2 projects; **do NOT apply `OWL3-*` (`signal()`, `plugin`) syntax** unless `detect-version` reports OWL `3.x`.
+- Check asset declarations in `__manifest__.py` and local `static/src/domain`, `static/src/components`, `static/src/services`, and `static/tests` conventions.
 
-Use the OWL 3 references only when the target project actually uses OWL 3. For older Odoo versions, local source and existing project conventions supersede this skill's OWL 3 notes.
+Use the OWL 3 references only when the target project actually uses OWL 3. For older Odoo versions (including Odoo 16-19 running OWL 2.x), local source and existing project conventions supersede this skill's OWL 3 notes.
 
 ## Route The Task
 

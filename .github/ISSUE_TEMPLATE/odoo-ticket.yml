@@ -7,7 +7,7 @@ body:
     id: parent_spec
     attributes:
       label: Parent Spec / Module
-      placeholder: "#1 / specs/my_module.md"
+      placeholder: "#1 / docs/02_specs/my_module.md"
     validations:
       required: true
   - type: textarea

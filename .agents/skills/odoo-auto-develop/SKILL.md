@@ -9,13 +9,13 @@ Follow this closed-loop workflow for every greenfield module under `02_modules/a
 
 ## Phase 1: Ground in Truth & BA Handoff (Never Guess Odoo 19 APIs)
 
-1. Inspect current state & next unblocked work via `uv run odoo-harness status`, `uv run odoo-harness task next`, and `harness/config.yaml` (edition: `community` or `enterprise`).
+1. Pull compact deterministic context & next unblocked work via `uv run odoo-harness context <module_name>`, `uv run odoo-harness status`, `uv run odoo-harness task next`, and `harness/config.yaml` (edition: `community` or `enterprise`).
 2. Read human inputs in `docs/00_raw_inputs/` (read-only) or the user request. If requirements or domain boundaries are ambiguous, clarify upfront (`ba-brd`, `ba-gap`, `ba-ask`, `ba-activity-swimlane`, or `grilling`) and record non-trivial architectural choices via `uv run odoo-harness adr new "<title>"`.
-3. Confirm the module spec at `specs/<module_name>.md` (following `specs/README.md` with numbered `AC-XX` acceptance criteria) has **0 unresolved `[OQ]` / `TBD` items** (`BA-OQ-001`), verified by `uv run odoo-harness check-ba <module_name>` when BA artifacts exist, and track vertical slices in `project/tasks.json` (`uv run odoo-harness task add ...` + `task start <id>`).
-4. Before writing any model, field, view inheritance, security group, or controller, inspect the actual Odoo 19.0 implementation in `01_base/` (and `01_enterprise/` when edition is `enterprise`, cross-checked by `harness/data/odoo19_*_index.json.gz`):
-   - Models & fields: `01_base/addons/<module>/models/` and `01_base/odoo/addons/base/models/`
-   - Views & XML IDs: `01_base/addons/<module>/views/`
-   - Security groups: `01_base/addons/<module>/security/`
+3. Confirm the module spec at `docs/02_specs/<module_name>.md` (following `docs/02_specs/README.md` with numbered `AC-XX` acceptance criteria) has **0 unresolved `[OQ]` / `TBD` items** (`BA-OQ-001`), verified by `uv run odoo-harness check-ba <module_name>` when BA artifacts exist, and track vertical slices in `docs/06_project/tasks.json` (`uv run odoo-harness task add ...` + `task start <id>`).
+4. Before writing any model, field, view inheritance, security group, or controller, query `uv run odoo-harness search "<model_or_xml_id>" --scope base --json` (SQLite FTS5 BM25 + exact symbol lookup) and inspect only the top relevant file ranges in `01_base/community/` (and `01_base/enterprise/` when edition is `enterprise`):
+   - Models & fields: `01_base/community/addons/<module>/models/` and `01_base/community/odoo/addons/base/models/`
+   - Views & XML IDs: `01_base/community/addons/<module>/views/`
+   - Security groups: `01_base/community/addons/<module>/security/`
 5. Load relevant `odoo-19.0` reference guides (and `odoo-owl` / `odoo-report-design` / `odoo-web-security` when applicable).
 
 ## Phase 2: OCA 19.0 Scaffold
@@ -45,7 +45,7 @@ uv run odoo-harness scaffold <module_name> --tier <apps|custom> --summary "<one-
    - Add record rules (`ir.rule`) whenever ownership or multi-company isolation applies.
 4. **Automated Tests** (load `odoo-test-writer`):
    - Write `TransactionCase` (and `HttpCase` for routes/controllers) tests in `tests/test_<feature>.py` imported in `tests/__init__.py` (plus fast pure-Python `domain/` unit tests and Hoot `static/tests/*.test.js` for OWL logic, keeping `Test SLOC / Source SLOC >= 0.8`).
-   - Reference every `AC-XX` from `specs/<module_name>.md` in the corresponding test docstring or comment (`SPEC-TRACE-001`).
+   - Reference every `AC-XX` from `docs/02_specs/<module_name>.md` in the corresponding test docstring or comment (`SPEC-TRACE-001`).
    - Test happy paths, constraints, access rights / record rules with `with_user(...)`, and edge cases.
 
 5. Run `blast-radius` before changing shared/base interfaces (`02_modules/apps/`, core hooks, or widely inherited models).
@@ -63,7 +63,7 @@ uv run odoo-harness check-state
 uv run odoo-harness guard-freeze
 ```
 
-- Locally this runs **Stage 1** (Ruff, Pylint-Odoo mandatory OCA 19.0, `oca-checks-odoo-module`, `oca-checks-po`, `odoo19_structural` including edition/arch/slop checks, Prettier, ESLint, `spec-traceability`), deterministically updates `project/features.json` + `project/timeline.jsonl`, and writes `.harness/evidence/latest-<module_name>.md`. Once passing, mark active tasks done with `uv run odoo-harness task done <T-NNN>`.
+- Locally this runs **Stage 1** (Ruff, Pylint-Odoo mandatory OCA 19.0, `oca-checks-odoo-module`, `oca-checks-po`, `odoo19_structural` including edition/arch/slop checks, Prettier, ESLint, `spec-traceability`), deterministically updates `docs/06_project/features.json` + `docs/06_project/timeline.jsonl`, and writes `.harness/evidence/latest-<module_name>.md`. Once passing, mark active tasks done with `uv run odoo-harness task done <T-NNN>`.
 - Use `uv run odoo-harness verify-changed` (auto-run by pre-commit) to quickly re-verify all modified modules in git before committing.
 - If a gate fails, fix the root cause (run `uv run odoo-harness lint 02_modules/... --fix` for formatting), and re-run `verify` up to 5 iterations.
 - On **GitHub Actions** (`ci-stage2-runtime.yml`, `workflow_dispatch`) and on the **deploy server**, Stage 2 (`odoo:19.0` clean DB install + `--test-enable` + `-u` upgrade) runs via:

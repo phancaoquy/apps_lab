@@ -35,18 +35,5 @@ jobs:
       - name: Install Node linters
         run: npm ci
 
-      - name: Run harness self-tests
-        run: uv run pytest -v
-
-      - name: Run harness doctor
-        run: uv run odoo-harness doctor
-
-      - name: Validate deterministic project state
-        run: uv run odoo-harness check-state
-
-      - name: Run Stage 1 static OCA 19.0 gates across 02_modules/
-        run: uv run odoo-harness lint
-
-      - name: Check PR diff LOC budget
-        if: github.event_name == 'pull_request'
-        run: uv run odoo-harness check-loc --mode pr --base "origin/${{ github.base_ref }}" --json
+      - name: Run unified Stage 1 premerge gate
+        run: uv run odoo-harness premerge ${{ github.event_name == 'pull_request' && format('--pr-base origin/{0}', github.base_ref) || '' }}

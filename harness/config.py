@@ -10,12 +10,12 @@ from typing import Any
 import yaml
 
 DEFAULT_HARNESS_CONFIG: dict[str, Any] = {
-    "version": "1.0-foundation",
+    "version": "2.0-pipeline",
     "odoo": {
         "version": "19.0",
         "edition": "community",
-        "base_dir": "01_base",
-        "enterprise_dir": "01_enterprise",
+        "base_dir": "01_base/community",
+        "enterprise_dir": "01_base/enterprise",
         "allowed_licenses": {
             "community": ["LGPL-3", "AGPL-3"],
             "enterprise": ["LGPL-3", "AGPL-3", "OEEL-1"],
@@ -52,10 +52,11 @@ DEFAULT_HARNESS_CONFIG: dict[str, Any] = {
     "paths": {
         "raw_inputs_dir": "docs/00_raw_inputs",
         "requirements_dir": "docs/01_requirements",
-        "specs_dir": "specs",
-        "adr_dir": "docs/adr",
-        "workflows_dir": "docs/04_workflows",
-        "project_state_dir": "project",
+        "specs_dir": "docs/02_specs",
+        "adr_dir": "docs/03_adr",
+        "plans_dir": "docs/04_plans",
+        "workflows_dir": "docs/05_workflows",
+        "project_state_dir": "docs/06_project",
     },
     "architecture": {
         "enforce_tier_isolation": True,
@@ -103,6 +104,142 @@ DEFAULT_HARNESS_CONFIG: dict[str, Any] = {
         "enforce_pure_domain": True,
         "enforce_owl_boundaries": True,
     },
+    "pipeline": {
+        "stages": [
+            "ba",
+            "spec_freeze",
+            "arch_design",
+            "dev",
+            "static",
+            "runtime",
+            "evidence",
+            "acceptance",
+            "staging",
+            "release",
+        ],
+    },
+    "hitl": {
+        "identity_source": "github",
+        "nodes": [
+            "HITL-1:spec",
+            "HITL-2:arch_design",
+            "HITL-3:code_core",
+            "HITL-4:acceptance",
+            "HITL-5:release",
+        ],
+        "agent_forbidden_writes": [
+            "**/APPROVED.lock",
+            "HARNESS_LOCK.sha256",
+            "docs/06_project/approvals.jsonl",
+            "project/approvals.jsonl",
+            ".github/CODEOWNERS",
+        ],
+        "agent_forbidden_commands": ["approve"],
+    },
+    "ba_gate": {
+        "default_kind": "workflow",
+        "required_diagrams_by_kind": {
+            "bugfix": [],
+            "tinker": [],
+            "small_feature": [],
+            "data_only": ["erd.mmd"],
+            "workflow": ["flow.mmd", "state.mmd", "erd.mmd"],
+        },
+        "optional_design_docs": ["architecture.md", "design.md"],
+        "hash_spec_md": True,
+        "hash_requirements_md": True,
+    },
+    "ac_quality": {
+        "require_structured_format": True,
+        "require_actor": True,
+        "banned_terms": [
+            "TBD",
+            "TODO",
+            "etc",
+            "etc.",
+            "v.v.",
+            "appropriate",
+            "properly",
+            "fast",
+            "user-friendly",
+            "nhanh",
+            "dễ dùng",
+            "phù hợp",
+            "tối ưu",
+            "hợp lý",
+        ],
+        "require_state_transition_coverage": True,
+        "require_negative_security_ac": True,
+    },
+    "risk": {
+        "core_codebase_index": True,
+        "high_paths": [
+            "security/",
+            "migrations/",
+            "controllers/",
+            "hooks.py",
+            "harness/",
+            "docker/",
+            ".github/workflows/",
+        ],
+        "high_patterns": [
+            ".sudo(",
+            'auth="public"',
+            "auth='public'",
+            'auth="none"',
+            "auth='none'",
+            "csrf=False",
+            "cr.execute(",
+            "SQL(",
+            "pre_init_hook",
+            "post_init_hook",
+            'noupdate="1"',
+        ],
+        "reverse_dep_threshold": 2,
+    },
+    "memory_integrity": {
+        "approvals_ledger": "docs/06_project/approvals.jsonl",
+        "enforce_timeline_hash_chain": True,
+        "enforce_done_task_immutability": True,
+        "enforce_accepted_adr_immutability": True,
+        "enforce_content_dedup": True,
+        "locked_artifact_types": [
+            "spec",
+            "architecture",
+            "design",
+            "adr",
+            "feature",
+            "task",
+            "harness",
+        ],
+    },
+    "stage2": {
+        "enabled": False,
+        "trigger": "after_stage1",
+        "runner": "hybrid",
+        "ci_runner_labels": ["self-hosted", "odoo-stage2"],
+        "test_matrix": ["no_demo", "with_demo", "all_addons", "upgrade_from_last_tag"],
+        "coverage_min": {"module": 80, "domain": 90},
+    },
+    "evidence": {
+        "strategy": "hybrid",
+        "technical_tests": "odoo_httpcase_tour",
+        "acceptance_runner": "pytest-playwright",
+        "video_required_if": {"flow_nodes_gte": 3, "state_transitions_gte": 2},
+        "screenshot_otherwise": True,
+    },
+    "staging": {
+        "strategy": "hybrid",
+        "e2e_data": "synthetic_seed",
+        "preprod_data": "anonymized_prod_neutralize",
+        "require_neutralize_sql_for_pii": True,
+    },
+    "deploy": {
+        "environments": ["staging", "production"],
+        "promote_image_digest": True,
+        "module_detection": "click-odoo-update",
+        "auto_rollback": {"db": True, "filestore": True, "image": True},
+    },
 }
 
 
@@ -139,3 +276,123 @@ def get_effective_edition(
     loaded = cfg if cfg is not None else load_harness_config(repo_root)
     edition = str(loaded.get("odoo", {}).get("edition", "community")).strip().lower()
     return edition if edition in {"community", "enterprise"} else "community"
+
+
+def get_base_dir(
+    repo_root: Path | None = None,
+    cfg: dict[str, Any] | None = None,
+) -> Path:
+    """Resolve upstream Odoo Community directory (default: 01_base/community)."""
+    root = (repo_root or Path.cwd()).resolve()
+    loaded = cfg if cfg is not None else load_harness_config(root)
+    rel_base = str(loaded.get("odoo", {}).get("base_dir", "01_base/community")).strip()
+    primary = root / (rel_base or "01_base/community")
+    if primary.is_dir():
+        return primary
+    legacy = root / "01_base"
+    if (legacy / "odoo" / "release.py").is_file() or (legacy / "addons").is_dir():
+        return legacy
+    return primary
+
+
+def get_enterprise_dir(
+    repo_root: Path | None = None,
+    cfg: dict[str, Any] | None = None,
+) -> Path:
+    """Resolve optional Odoo Enterprise directory (default: 01_base/enterprise)."""
+    root = (repo_root or Path.cwd()).resolve()
+    loaded = cfg if cfg is not None else load_harness_config(root)
+    rel_ent = str(
+        loaded.get("odoo", {}).get("enterprise_dir", "01_base/enterprise")
+    ).strip()
+    primary = root / (rel_ent or "01_base/enterprise")
+    if primary.is_dir():
+        return primary
+    legacy = root / "01_enterprise"
+    if legacy.is_dir():
+        return legacy
+    return primary
+
+
+def _resolve_path_dir(
+    repo_root: Path | None,
+    cfg: dict[str, Any] | None,
+    path_spec: tuple[str, str, str | None],
+) -> Path:
+    """Resolve configured docs/workflow path with optional legacy directory fallback."""
+    key, default_rel, legacy_rel = path_spec
+    root = (repo_root or Path.cwd()).resolve()
+    loaded = cfg if cfg is not None else load_harness_config(root)
+    rel = str(loaded.get("paths", {}).get(key, default_rel)).strip() or default_rel
+    primary = root / rel
+    if primary.exists():
+        return primary
+    if legacy_rel and rel == default_rel and (root / legacy_rel).exists():
+        return root / legacy_rel
+    return primary
+
+
+def get_raw_inputs_dir(
+    repo_root: Path | None = None,
+    cfg: dict[str, Any] | None = None,
+) -> Path:
+    """Resolve Stage 0 raw inputs directory (`docs/00_raw_inputs`)."""
+    return _resolve_path_dir(
+        repo_root, cfg, ("raw_inputs_dir", "docs/00_raw_inputs", None)
+    )
+
+
+def get_requirements_dir(
+    repo_root: Path | None = None,
+    cfg: dict[str, Any] | None = None,
+) -> Path:
+    """Resolve Stage 1 requirements directory (`docs/01_requirements`)."""
+    return _resolve_path_dir(
+        repo_root, cfg, ("requirements_dir", "docs/01_requirements", None)
+    )
+
+
+def get_specs_dir(
+    repo_root: Path | None = None,
+    cfg: dict[str, Any] | None = None,
+) -> Path:
+    """Resolve Stage 2 module specs directory (`docs/02_specs`, fallback `specs`)."""
+    return _resolve_path_dir(repo_root, cfg, ("specs_dir", "docs/02_specs", "specs"))
+
+
+def get_adr_dir(
+    repo_root: Path | None = None,
+    cfg: dict[str, Any] | None = None,
+) -> Path:
+    """Resolve Stage 3 ADR directory (`docs/03_adr`, fallback `docs/adr`)."""
+    return _resolve_path_dir(repo_root, cfg, ("adr_dir", "docs/03_adr", "docs/adr"))
+
+
+def get_plans_dir(
+    repo_root: Path | None = None,
+    cfg: dict[str, Any] | None = None,
+) -> Path:
+    """Resolve Stage 4 plans directory (`docs/04_plans`, fallback `docs/plans`)."""
+    return _resolve_path_dir(
+        repo_root, cfg, ("plans_dir", "docs/04_plans", "docs/plans")
+    )
+
+
+def get_workflows_dir(
+    repo_root: Path | None = None,
+    cfg: dict[str, Any] | None = None,
+) -> Path:
+    """Resolve Stage 5 workflows directory (`docs/05_workflows`)."""
+    return _resolve_path_dir(
+        repo_root, cfg, ("workflows_dir", "docs/05_workflows", "docs/04_workflows")
+    )
+
+
+def get_project_state_dir(
+    repo_root: Path | None = None,
+    cfg: dict[str, Any] | None = None,
+) -> Path:
+    """Resolve Stage 6 project state directory (`docs/06_project`)."""
+    return _resolve_path_dir(
+        repo_root, cfg, ("project_state_dir", "docs/06_project", "project")
+    )
