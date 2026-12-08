@@ -25,6 +25,9 @@ DANGLING_ARROW_RE = re.compile(r"(?:^-->|-->$|^-.->|-.->$|^==>|==>$)")
 ERD_REL_RE = re.compile(
     r"^[A-Za-z0-9_-]+\s+[|o}{]{2}[-.]{2}[|o}{]{2}\s+[A-Za-z0-9_-]+(?:\s*:\s*.+)?$"
 )
+OQ_UNCHECKED_RE = re.compile(r"^\s*-\s*\[\s\]\s*\[OQ\b", re.IGNORECASE)
+OQ_STATUS_RE = re.compile(r"\[OQ-\d+\].*\b(?:OPEN|TBD)\b", re.IGNORECASE)
+TBD_WORD_RE = re.compile(r"\bTBD\b", re.IGNORECASE)
 
 
 def _rel_posix(path: Path, root: Path) -> str:
@@ -341,6 +344,52 @@ def validate_mermaid_file(
     return violations
 
 
+def check_open_questions(module_name: str, repo_root: Path) -> list[Violation]:
+    """Fail if specs/<module>.md or docs/01_requirements/<module>*.md has unresolved [OQ]/TBD."""
+    root = repo_root.resolve()
+    candidates: list[Path] = []
+    spec_md = root / "specs" / f"{module_name}.md"
+    if spec_md.is_file():
+        candidates.append(spec_md)
+    req_dir = root / "docs" / "01_requirements"
+    if req_dir.is_dir():
+        candidates.extend(sorted(req_dir.glob(f"{module_name}*.md")))
+
+    violations: list[Violation] = []
+    for path in candidates:
+        rel = _rel_posix(path, root)
+        in_strict_section = False
+        for lineno, raw_line in enumerate(
+            path.read_text(encoding="utf-8", errors="replace").splitlines(),
+            start=1,
+        ):
+            stripped = raw_line.strip()
+            if stripped.startswith("## "):
+                in_strict_section = stripped in {
+                    "## Acceptance Criteria",
+                    "## Open Questions",
+                }
+                continue
+            if (
+                OQ_UNCHECKED_RE.search(raw_line)
+                or OQ_STATUS_RE.search(raw_line)
+                or (in_strict_section and TBD_WORD_RE.search(raw_line))
+            ):
+                violations.append(
+                    Violation(
+                        rule_id="BA-OQ-001",
+                        severity="ERROR",
+                        path=rel,
+                        line=lineno,
+                        message=(
+                            f"Unresolved open question or TBD in {rel}:{lineno}; "
+                            "resolve all [OQ]/TBD items with stakeholders before locking APPROVED.lock."
+                        ),
+                    )
+                )
+    return violations
+
+
 def compute_approved_lock_entries(spec_dir: Path) -> list[tuple[str, str]]:
     """Compute sorted (sha256, filename) pairs for the 3 required Mermaid diagrams."""
     entries: list[tuple[str, str]] = []
@@ -362,9 +411,10 @@ def check_ba_gate(
     spec_dir = root / "specs" / module_name
     spec_rel = f"specs/{module_name}"
     violations: list[Violation] = []
+    violations.extend(check_open_questions(module_name, root))
 
     if not spec_dir.is_dir():
-        return [
+        violations.append(
             Violation(
                 rule_id="BA-DIAG-001",
                 severity="ERROR",
@@ -375,7 +425,8 @@ def check_ba_gate(
                     f"create {', '.join(REQUIRED_DIAGRAMS)} before scaffolding or coding."
                 ),
             )
-        ]
+        )
+        return violations
 
     missing: list[str] = []
     for fname in REQUIRED_DIAGRAMS:
