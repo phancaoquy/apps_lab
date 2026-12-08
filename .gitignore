@@ -1,5 +1,6 @@
-# Upstream Odoo 19.0 Community reference (managed separately)
+# Upstream Odoo 19.0 reference trees (managed separately)
 01_base/
+01_enterprise/
 
 # Python / uv
 .venv/

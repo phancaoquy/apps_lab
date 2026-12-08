@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import ast
 import csv
+import io
 import re
 import sys
+import tokenize
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Iterable
@@ -13,6 +15,7 @@ from typing import Iterable
 from lxml import etree
 
 from harness.checks.odoo19_index import load_combined_index, transitive_depends
+from harness.config import get_effective_edition, load_harness_config
 
 ALLOWED_LICENSES = {"LGPL-3", "AGPL-3"}
 DEPRECATED_MANIFEST_KEYS = {"description", "active"}
@@ -23,6 +26,7 @@ QUALIFIED_XML_ID_RE = re.compile(r"^([a-z][a-z0-9_]*)\.([a-zA-Z0-9_]+)$")
 EVAL_REF_RE = re.compile(r"""\bref\(\s*["']([a-z][a-z0-9_]*\.[a-zA-Z0-9_]+)["']\s*\)""")
 MIGRATION_FILE_RE = re.compile(r"^(pre|post|end)-.*\.py$")
 MODEL_DOT_NAME_RE = re.compile(r"^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$")
+SLOP_COMMENT_RE = re.compile(r"#\s*(?:TODO|FIXME|HACK|XXX|WORKAROUND)\b", re.IGNORECASE)
 RELATIONAL_FIELDS = {"Many2one", "One2many", "Many2many"}
 SHARED_COMODELS = {
     "res.company",
@@ -113,16 +117,67 @@ def check_addons(targets: Iterable[Path], repo_root: Path | None = None) -> list
 def check_single_addon(addon_dir: Path, repo_root: Path | None = None) -> list[Violation]:
     """Run all deterministic checks on a single Odoo 19 addon directory."""
     base = (repo_root or addon_dir.parent).resolve()
+    cfg = load_harness_config(base)
+    edition = get_effective_edition(base, cfg)
+    enterprise_only = set(cfg.get("odoo", {}).get("enterprise_only_modules", ()))
+    allowed_licenses = set(
+        cfg.get("odoo", {}).get("allowed_licenses", {}).get(edition, ALLOWED_LICENSES)
+    )
+    arch_cfg = cfg.get("architecture", {})
+    enforce_tier_isolation = bool(arch_cfg.get("enforce_tier_isolation", True))
+    primitive_modules = set(arch_cfg.get("primitive_modules", ()))
+    slop_cfg = cfg.get("anti_slop", {})
+    block_unsolicited_md = bool(slop_cfg.get("block_unsolicited_markdown", True))
+    ban_slop_comments = bool(slop_cfg.get("ban_slop_comments", True))
+
     violations: list[Violation] = []
 
-    manifest, manifest_violations = _check_manifest_and_layout(addon_dir, base)
+    manifest, manifest_violations = _check_manifest_and_layout(
+        addon_dir,
+        base,
+        allowed_licenses=allowed_licenses,
+        block_unsolicited_md=block_unsolicited_md,
+    )
     violations.extend(manifest_violations)
 
     combined_index = load_combined_index(base, extra_addons=(addon_dir,))
     trans_deps: set[str] | None = None
     if combined_index is not None:
         trans_deps = transitive_depends(addon_dir.name, combined_index)
-        violations.extend(_check_manifest_dependencies(addon_dir, base, manifest, combined_index))
+        violations.extend(
+            _check_manifest_dependencies(
+                addon_dir,
+                base,
+                manifest,
+                combined_index,
+                edition=edition,
+                enterprise_only=enterprise_only,
+            )
+        )
+
+    custom_modules: set[str] = set()
+    custom_root = base / "02_modules" / "custom"
+    if custom_root.is_dir():
+        custom_modules = {
+            p.parent.name for p in custom_root.glob("*/__manifest__.py")
+        }
+    if enforce_tier_isolation and addon_dir.parent.name == "apps" and manifest is not None:
+        manifest_rel = _rel_posix(addon_dir / "__manifest__.py", base)
+        for dep in manifest.get("depends") or []:
+            if isinstance(dep, str) and dep in custom_modules:
+                violations.append(
+                    Violation(
+                        rule_id="ODOO19-ARCH-001",
+                        severity="ERROR",
+                        path=manifest_rel,
+                        line=1,
+                        message=(
+                            f"Reusable module in 02_modules/apps/ must not depend on "
+                            f"project customization {dep!r} in 02_modules/custom/; "
+                            "move shared contracts to 02_modules/apps/."
+                        ),
+                    )
+                )
 
     acl_models: list[tuple[str, str, int]] = []
     all_local_new_models: set[str] = set()
@@ -157,6 +212,7 @@ def check_single_addon(addon_dir: Path, repo_root: Path | None = None) -> list[V
                 if new_model and (bases & ALL_MODEL_BASES):
                     all_local_new_models.add(new_model)
 
+    is_primitive_module = addon_dir.name in primitive_modules
     for py_file, rel_in_addon, lines, tree in parsed_py:
         py_violations, found_acl_models, found_inherits, found_mc = _check_python_ast(
             py_file,
@@ -165,6 +221,10 @@ def check_single_addon(addon_dir: Path, repo_root: Path | None = None) -> list[V
             rel_in_addon=rel_in_addon,
             lines=lines,
             tree=tree,
+            is_primitive_module=is_primitive_module,
+            enforce_tier_isolation=enforce_tier_isolation,
+            custom_modules=custom_modules,
+            ban_slop_comments=ban_slop_comments,
         )
         violations.extend(py_violations)
         acl_models.extend(found_acl_models)
@@ -202,6 +262,8 @@ def check_single_addon(addon_dir: Path, repo_root: Path | None = None) -> list[V
             base=base,
             combined_index=combined_index,
             trans_deps=trans_deps,
+            edition=edition,
+            enterprise_only=enterprise_only,
         )
         violations.extend(xml_viols)
         rel_in_addon = xml_file.relative_to(addon_dir).as_posix()
@@ -231,11 +293,31 @@ def check_single_addon(addon_dir: Path, repo_root: Path | None = None) -> list[V
 def _check_manifest_and_layout(
     addon_dir: Path,
     base: Path,
+    *,
+    allowed_licenses: set[str] | None = None,
+    block_unsolicited_md: bool = True,
 ) -> tuple[dict[str, object] | None, list[Violation]]:
     """Validate OCA module layout, README.rst, tests/, icon, load order, and __manifest__.py."""
     violations: list[Violation] = []
     manifest_path = addon_dir / "__manifest__.py"
     manifest_rel = _rel_posix(manifest_path, base)
+
+    if block_unsolicited_md:
+        for md_file in sorted(addon_dir.rglob("*.md")):
+            rel_in_addon = md_file.relative_to(addon_dir).as_posix()
+            if not rel_in_addon.startswith("readme/"):
+                violations.append(
+                    Violation(
+                        rule_id="ODOO19-SLOP-001",
+                        severity="ERROR",
+                        path=_rel_posix(md_file, base),
+                        line=1,
+                        message=(
+                            f"Unsolicited Markdown file {rel_in_addon!r} inside addon is forbidden "
+                            "(use README.rst or readme/*.md OCA fragments)."
+                        ),
+                    )
+                )
 
     readme_path = addon_dir / "README.rst"
     if not readme_path.is_file() or not readme_path.read_text(encoding="utf-8").strip():
@@ -300,8 +382,9 @@ def _check_manifest_and_layout(
             )
         )
 
+    effective_licenses = allowed_licenses or ALLOWED_LICENSES
     license_name = str(manifest_data.get("license", ""))
-    if license_name not in ALLOWED_LICENSES:
+    if license_name not in effective_licenses:
         violations.append(
             Violation(
                 rule_id="OCA-MANIFEST-001",
@@ -309,7 +392,7 @@ def _check_manifest_and_layout(
                 path=manifest_rel,
                 line=1,
                 message=(
-                    f"Manifest 'license' must be one of {sorted(ALLOWED_LICENSES)} "
+                    f"Manifest 'license' must be one of {sorted(effective_licenses)} "
                     f"(got {license_name!r})."
                 ),
             )
@@ -495,17 +578,37 @@ def _check_manifest_dependencies(
     base: Path,
     manifest: dict[str, object] | None,
     combined_index: dict[str, dict[str, list[str]]],
+    *,
+    edition: str = "community",
+    enterprise_only: set[str] | None = None,
 ) -> list[Violation]:
-    """Ensure every manifest dependency exists in 01_base or 02_modules."""
+    """Ensure every manifest dependency exists in index and respects CE/EE edition."""
     if manifest is None:
         return []
     deps = manifest.get("depends") or []
     if not isinstance(deps, (list, tuple)):
         return []
     manifest_rel = _rel_posix(addon_dir / "__manifest__.py", base)
+    ee_set = enterprise_only or set()
     violations: list[Violation] = []
     for dep in deps:
-        if isinstance(dep, str) and dep.strip() and dep not in combined_index:
+        if not isinstance(dep, str) or not dep.strip():
+            continue
+        if edition == "community" and dep in ee_set:
+            violations.append(
+                Violation(
+                    rule_id="ODOO19-ED-001",
+                    severity="ERROR",
+                    path=manifest_rel,
+                    line=1,
+                    message=(
+                        f"Module {dep!r} is Odoo Enterprise-only and forbidden in Community edition "
+                        "(set odoo.edition='enterprise' in harness/config.yaml if targeting Enterprise)."
+                    ),
+                )
+            )
+            continue
+        if dep not in combined_index:
             violations.append(
                 Violation(
                     rule_id="ODOO19-DEP-001",
@@ -877,6 +980,10 @@ def _check_python_ast(
     rel_in_addon: str,
     lines: list[str],
     tree: ast.Module,
+    is_primitive_module: bool = False,
+    enforce_tier_isolation: bool = True,
+    custom_modules: set[str] | None = None,
+    ban_slop_comments: bool = True,
 ) -> tuple[
     list[Violation],
     list[tuple[str, str, int]],
@@ -892,6 +999,28 @@ def _check_python_ast(
     rel_path = _rel_posix(py_file, base)
     is_test_file = rel_in_addon.startswith("tests/")
     is_runtime_code = rel_in_addon.startswith(("models/", "wizard/", "wizards/", "controllers/"))
+    is_apps_tier = addon_dir.parent.name == "apps"
+    blocked_custom_imports = custom_modules if (enforce_tier_isolation and is_apps_tier and custom_modules) else set()
+
+    if ban_slop_comments and is_runtime_code and not is_test_file:
+        try:
+            tokens = tokenize.generate_tokens(io.StringIO("\n".join(lines)).readline)
+            for tok_type, tok_str, start, _, _ in tokens:
+                if tok_type == tokenize.COMMENT and SLOP_COMMENT_RE.search(tok_str):
+                    violations.append(
+                        Violation(
+                            rule_id="ODOO19-SLOP-002",
+                            severity="ERROR",
+                            path=rel_path,
+                            line=start[0],
+                            message=(
+                                "Unresolved slop/workaround comment found; implement root-cause fix "
+                                "or track as a task in project/tasks.json."
+                            ),
+                        )
+                    )
+        except tokenize.TokenError:
+            pass
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -906,6 +1035,21 @@ def _check_python_ast(
                             message="'odoo.osv' is deprecated in Odoo 19; use 'odoo.fields.Domain'.",
                         )
                     )
+                if blocked_custom_imports and alias.name.startswith("odoo.addons."):
+                    imported_mod = alias.name.split(".")[2] if len(alias.name.split(".")) >= 3 else ""
+                    if imported_mod in blocked_custom_imports:
+                        violations.append(
+                            Violation(
+                                rule_id="ODOO19-ARCH-001",
+                                severity="ERROR",
+                                path=rel_path,
+                                line=node.lineno,
+                                message=(
+                                    f"Reusable module in 02_modules/apps/ must not import from "
+                                    f"02_modules/custom/{imported_mod}."
+                                ),
+                            )
+                        )
 
         elif isinstance(node, ast.ImportFrom):
             if node.module and (
@@ -920,6 +1064,21 @@ def _check_python_ast(
                         message="'odoo.osv' is deprecated in Odoo 19; use 'odoo.fields.Domain'.",
                     )
                 )
+            if blocked_custom_imports and node.module and node.module.startswith("odoo.addons."):
+                imported_mod = node.module.split(".")[2] if len(node.module.split(".")) >= 3 else ""
+                if imported_mod in blocked_custom_imports:
+                    violations.append(
+                        Violation(
+                            rule_id="ODOO19-ARCH-001",
+                            severity="ERROR",
+                            path=rel_path,
+                            line=node.lineno,
+                            message=(
+                                f"Reusable module in 02_modules/apps/ must not import from "
+                                f"02_modules/custom/{imported_mod}."
+                            ),
+                        )
+                    )
 
         elif isinstance(node, ast.ClassDef):
             new_model, bases = _extract_model_meta(node)
@@ -987,6 +1146,7 @@ def _check_python_ast(
                     rel_path=rel_path,
                     is_test_file=is_test_file,
                     is_runtime_code=is_runtime_code,
+                    is_primitive_module=is_primitive_module,
                 )
             )
 
@@ -1098,6 +1258,7 @@ def _check_call_node(
     rel_path: str,
     is_test_file: bool,
     is_runtime_code: bool,
+    is_primitive_module: bool = False,
 ) -> list[Violation]:
     """Check dangerous or deprecated calls (sudo, execute SQL, commit, read_group, access API)."""
     violations: list[Violation] = []
@@ -1176,6 +1337,24 @@ def _check_call_node(
                         ),
                     )
                 )
+            elif (
+                is_runtime_code
+                and not is_test_file
+                and not is_primitive_module
+                and not _has_comment_tag(lines, node.lineno, r"#\s*sql-review\s*:")
+            ):
+                violations.append(
+                    Violation(
+                        rule_id="ODOO19-ARCH-002",
+                        severity="ERROR",
+                        path=rel_path,
+                        line=node.lineno,
+                        message=(
+                            "Direct SQL execution outside primitive_modules requires '# sql-review: <reason>' "
+                            "on the same or preceding line (prefer ORM methods)."
+                        ),
+                    )
+                )
 
     return violations
 
@@ -1217,10 +1396,10 @@ def _validate_cross_module_ref(
     lineno: int,
     combined_index: dict[str, dict[str, list[str]]] | None,
     trans_deps: set[str] | None,
+    edition: str = "community",
+    enterprise_only: set[str] | None = None,
 ) -> list[Violation]:
     """Validate mod.xml_id against transitive depends and target module XML IDs."""
-    if combined_index is None or trans_deps is None:
-        return []
     match = QUALIFIED_XML_ID_RE.match(qualified_id)
     if not match:
         return []
@@ -1229,6 +1408,21 @@ def _validate_cross_module_ref(
         return []
 
     violations: list[Violation] = []
+    if edition == "community" and enterprise_only and target_mod in enterprise_only:
+        violations.append(
+            Violation(
+                rule_id="ODOO19-ED-001",
+                severity="ERROR",
+                path=rel_path,
+                line=lineno,
+                message=(
+                    f"XML ID {qualified_id!r} targets Enterprise-only module {target_mod!r} "
+                    "in Community edition."
+                ),
+            )
+        )
+    if combined_index is None or trans_deps is None:
+        return violations
     if target_mod not in trans_deps:
         violations.append(
             Violation(
@@ -1391,6 +1585,8 @@ def _check_xml_file(
     base: Path,
     combined_index: dict[str, dict[str, list[str]]] | None = None,
     trans_deps: set[str] | None = None,
+    edition: str = "community",
+    enterprise_only: set[str] | None = None,
 ) -> tuple[list[Violation], set[str]]:
     """Validate XML well-formedness, Odoo 19 XML rules, cross-module refs, and ir.rule MC."""
     violations: list[Violation] = []
@@ -1477,6 +1673,8 @@ def _check_xml_file(
                             lineno=lineno,
                             combined_index=combined_index,
                             trans_deps=trans_deps,
+                            edition=edition,
+                            enterprise_only=enterprise_only,
                         )
                     )
             if elem.tag == "record":
@@ -1490,6 +1688,8 @@ def _check_xml_file(
                             lineno=lineno,
                             combined_index=combined_index,
                             trans_deps=trans_deps,
+                            edition=edition,
+                            enterprise_only=enterprise_only,
                         )
                     )
                 if elem.attrib.get("model") == "ir.rule":
@@ -1509,6 +1709,8 @@ def _check_xml_file(
                                 lineno=lineno,
                                 combined_index=combined_index,
                                 trans_deps=trans_deps,
+                                edition=edition,
+                                enterprise_only=enterprise_only,
                             )
                         )
             eval_attr = elem.attrib.get("eval") or ""
@@ -1522,6 +1724,8 @@ def _check_xml_file(
                             lineno=lineno,
                             combined_index=combined_index,
                             trans_deps=trans_deps,
+                            edition=edition,
+                            enterprise_only=enterprise_only,
                         )
                     )
 

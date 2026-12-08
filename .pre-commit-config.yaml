@@ -61,3 +61,8 @@ repos:
         entry: npx eslint
         language: system
         types: [javascript]
+      - id: odoo-verify-changed
+        name: Odoo 19 verify-changed (spec + BA + static + state)
+        entry: uv run --no-sync odoo-harness verify-changed
+        language: system
+        pass_filenames: false

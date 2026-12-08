@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -10,6 +11,7 @@ import sys
 from pathlib import Path
 
 from harness.checks.odoo19_structural import discover_addon_dirs
+from harness.config import get_effective_edition, load_harness_config
 from harness.runner import (
     GateResult,
     check_docker_daemon,
@@ -42,12 +44,15 @@ def _tool_exists(resolved: str) -> bool:
     return Path(resolved).is_file() or shutil.which(resolved) is not None
 
 
-def _cmd_doctor(_args: argparse.Namespace) -> int:
+def _cmd_doctor(args: argparse.Namespace) -> int:
     """Inspect and report workspace toolchain, skills, and Docker readiness."""
     root = get_repo_root()
+    cfg = load_harness_config(root)
+    edition = get_effective_edition(root, cfg)
     checks: list[tuple[str, str, str]] = []
 
     checks.append(("python", "OK", sys.version.split()[0]))
+    checks.append(("odoo edition", "OK", edition))
 
     for tool_name in ("ruff", "pylint", "oca-checks-odoo-module", "oca-checks-po", "pre-commit"):
         resolved = find_venv_bin(tool_name, root)
@@ -146,6 +151,33 @@ def _cmd_doctor(_args: argparse.Namespace) -> int:
                 compose_detail = "valid (dev/test + prod)"
     checks.append(("docker compose cfg", "OK" if compose_ok else "FAIL", compose_detail))
 
+    ent_compose = root / "docker" / "docker-compose.enterprise.yml"
+    if ent_compose.is_file() and compose_file.is_file():
+        ent_proc = subprocess.run(
+            [
+                "docker",
+                "compose",
+                "-f",
+                str(compose_file),
+                "-f",
+                str(ent_compose),
+                "--profile",
+                "test",
+                "config",
+                "--quiet",
+            ],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+        )
+        checks.append(
+            (
+                "enterprise compose",
+                "OK" if ent_proc.returncode == 0 else "FAIL",
+                "valid overlay" if ent_proc.returncode == 0 else (ent_proc.stderr or "invalid").strip(),
+            )
+        )
+
     docker_ok, docker_msg = check_docker_daemon(root)
     checks.append(
         (
@@ -157,12 +189,23 @@ def _cmd_doctor(_args: argparse.Namespace) -> int:
         )
     )
 
+    hard_fail = any(status == "FAIL" for _, status, _ in checks)
+    if getattr(args, "json_output", False):
+        print(
+            json.dumps(
+                {
+                    "ok": not hard_fail,
+                    "edition": edition,
+                    "checks": [{"name": k, "status": s, "detail": d} for k, s, d in checks],
+                },
+                indent=2,
+            )
+        )
+        return 1 if hard_fail else 0
+
     print("Odoo 19.0 Deterministic Harness Doctor")
     print("=" * 60)
-    hard_fail = False
     for label, status, detail in checks:
-        if status == "FAIL":
-            hard_fail = True
         print(f"  [{status:4s}] {label:<24s} {detail}")
     return 1 if hard_fail else 0
 
@@ -177,6 +220,11 @@ def _cmd_scaffold(args: argparse.Namespace) -> int:
         for item in ba_violations:
             print(item.format_line(), file=sys.stderr)
         return 1
+
+    if getattr(args, "dry_run", False):
+        target_dir = root / "02_modules" / args.tier / args.name
+        print(f"[DRY-RUN] BA gate passed; would scaffold OCA 19.0 module at: {target_dir}")
+        return 0
 
     depends = tuple(d.strip() for d in args.depends.split(",") if d.strip())
     module_dir = scaffold_module(
@@ -208,9 +256,13 @@ def _print_gate_results(results: list[GateResult]) -> None:
 def _cmd_lint(args: argparse.Namespace) -> int:
     """Run Stage 1 static gates across specified paths or all custom addons."""
     targets = [Path(p) for p in args.paths]
-    results = run_static_gates(targets, fix=args.fix)
+    results = run_static_gates(targets, fix=args.fix, repo_root=get_repo_root())
+    passed = all(g.passed for g in results)
+    if getattr(args, "json_output", False):
+        print(json.dumps({"passed": passed, "gates": [g.to_dict() for g in results]}, indent=2))
+        return 0 if passed else 1
     _print_gate_results(results)
-    return 0 if all(g.passed for g in results) else 1
+    return 0 if passed else 1
 
 
 def _cmd_test(args: argparse.Namespace) -> int:
@@ -354,9 +406,13 @@ def _cmd_check_ba(args: argparse.Namespace) -> int:
 
     root = get_repo_root()
     violations = check_ba_gate(args.module_name, root, require_lock=not args.no_lock)
+    ok = not any(v.severity == "ERROR" for v in violations)
+    if getattr(args, "json_output", False):
+        print(json.dumps({"passed": ok, "module": args.module_name, "violations": [v.to_dict() for v in violations]}, indent=2))
+        return 0 if ok else 1
     for item in violations:
         print(item.format_line())
-    if any(v.severity == "ERROR" for v in violations):
+    if not ok:
         return 1
     print(f"[PASS] ba-diagram-gate for {args.module_name!r}")
     return 0
@@ -370,9 +426,13 @@ def _cmd_guard_freeze(args: argparse.Namespace) -> int:
     violations = check_harness_write_lock(root)
     if args.strict_lock or (root / "HARNESS_LOCK.sha256").is_file():
         violations.extend(verify_harness_lock_file(root))
+    ok = not any(v.severity == "ERROR" for v in violations)
+    if getattr(args, "json_output", False):
+        print(json.dumps({"passed": ok, "violations": [v.to_dict() for v in violations]}, indent=2))
+        return 0 if ok else 1
     for item in violations:
         print(item.format_line())
-    if any(v.severity == "ERROR" for v in violations):
+    if not ok:
         return 1
     print("[PASS] harness-freeze-guard (write-lock clean)")
     return 0
@@ -393,26 +453,157 @@ def _cmd_check_spec(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_check_state(_args: argparse.Namespace) -> int:
+def _cmd_check_state(args: argparse.Namespace) -> int:
     """Validate project/features.json, project/tasks.json, timeline.jsonl, and ADRs."""
     from harness.checks.state_check import check_project_state
 
     root = get_repo_root()
     violations = check_project_state(root)
+    ok = not any(v.severity == "ERROR" for v in violations)
+    if getattr(args, "json_output", False):
+        print(json.dumps({"passed": ok, "violations": [v.to_dict() for v in violations]}, indent=2))
+        return 0 if ok else 1
     for item in violations:
         print(item.format_line())
-    if any(v.severity == "ERROR" for v in violations):
+    if not ok:
         return 1
     print("[PASS] project-state (features, tasks, timeline, ADRs)")
     return 0
 
 
-def _cmd_status(_args: argparse.Namespace) -> int:
+def _cmd_status(args: argparse.Namespace) -> int:
     """Print compact deterministic project state summary."""
-    from harness.state import build_status_summary
+    from harness.state import build_status_summary, list_adrs, load_features, load_tasks, next_unblocked_tasks
 
-    print(build_status_summary(get_repo_root()))
+    root = get_repo_root()
+    if getattr(args, "json_output", False):
+        in_prog, ready = next_unblocked_tasks(root)
+        print(
+            json.dumps(
+                {
+                    "features": load_features(root).get("features", []),
+                    "tasks_total": len(load_tasks(root).get("tasks", [])),
+                    "in_progress_tasks": in_prog,
+                    "ready_tasks": ready,
+                    "adrs": [p.name for p in list_adrs(root)],
+                },
+                indent=2,
+            )
+        )
+        return 0
+    print(build_status_summary(root))
     return 0
+
+
+def _cmd_render_status(_args: argparse.Namespace) -> int:
+    """Generate deterministic project/CURRENT_STATUS.md and project/ROADMAP.md."""
+    from harness.state import render_status_markdown
+
+    cs_path, rm_path = render_status_markdown(get_repo_root())
+    print(f"Rendered: {cs_path} and {rm_path}")
+    return 0
+
+
+def _discover_changed_addons(root: Path) -> list[Path]:
+    """Find staged, unstaged, or untracked addon dirs under 02_modules/."""
+    changed_paths: set[str] = set()
+    for git_args in (
+        ["diff", "--cached", "--name-only"],
+        ["diff", "--name-only"],
+        ["ls-files", "--others", "--exclude-standard"],
+    ):
+        proc = subprocess.run(
+            ["git", *git_args],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        if proc.returncode == 0:
+            for line in proc.stdout.splitlines():
+                val = line.strip().replace("\\", "/")
+                if val.startswith("02_modules/"):
+                    changed_paths.add(val)
+
+    target_paths = [root / p for p in sorted(changed_paths) if (root / p).exists()]
+    if not target_paths:
+        return []
+    return discover_addon_dirs(target_paths, repo_root=root)
+
+
+def _cmd_verify_changed(args: argparse.Namespace) -> int:
+    """Run deterministic pre-commit / CI verification on changed modules."""
+    from harness.checks.ba_diagram_gate import check_ba_gate
+    from harness.checks.freeze_lock import check_harness_write_lock, verify_harness_lock_file
+    from harness.checks.spec_check import check_spec_for_addon
+    from harness.checks.state_check import check_project_state
+
+    root = get_repo_root()
+    cfg = load_harness_config(root)
+    rt_env_var = str(cfg.get("pre_commit", {}).get("run_stage2_env", "PRECOMMIT_WITH_RUNTIME"))
+    with_runtime = bool(getattr(args, "with_runtime", False)) or os.environ.get(rt_env_var) == "1"
+    changed_addons = _discover_changed_addons(root)
+
+    if getattr(args, "dry_run", False):
+        payload = {
+            "dry_run": True,
+            "changed_modules": [p.name for p in changed_addons],
+            "with_runtime": with_runtime,
+        }
+        if getattr(args, "json_output", False):
+            print(json.dumps(payload, indent=2))
+        else:
+            mods = ", ".join(p.name for p in changed_addons) or "<none>"
+            print(f"[DRY-RUN] verify-changed modules={mods} with_runtime={with_runtime}")
+        return 0
+
+    failures: list[str] = []
+    if (root / "HARNESS_LOCK.sha256").is_file():
+        freeze_viols = check_harness_write_lock(root) + verify_harness_lock_file(root)
+        for v in freeze_viols:
+            if v.severity == "ERROR":
+                failures.append(v.format_line())
+
+    state_viols = [v for v in check_project_state(root) if v.severity == "ERROR"]
+    failures.extend(v.format_line() for v in state_viols)
+
+    verified_mods: list[str] = []
+    for addon_dir in changed_addons:
+        mod = addon_dir.name
+        verified_mods.append(mod)
+        if (root / "specs" / f"{mod}.md").is_file():
+            for v in check_spec_for_addon(mod, addon_dir, repo_root=root):
+                if v.severity == "ERROR":
+                    failures.append(v.format_line())
+        if (root / "specs" / mod).is_dir():
+            for v in check_ba_gate(mod, root, require_lock=True):
+                if v.severity == "ERROR":
+                    failures.append(v.format_line())
+        rc = _verify_single_module(mod, addon_dir, with_runtime=with_runtime, root=root)
+        if rc != 0:
+            failures.append(f"{mod}: verify failed with exit code {rc}")
+
+    passed = len(failures) == 0
+    if getattr(args, "json_output", False):
+        print(
+            json.dumps(
+                {
+                    "passed": passed,
+                    "verified_modules": verified_mods,
+                    "with_runtime": with_runtime,
+                    "failures": failures,
+                },
+                indent=2,
+            )
+        )
+    elif failures:
+        for line in failures:
+            print(line, file=sys.stderr)
+    else:
+        mods_label = ", ".join(verified_mods) or "none (state-only)"
+        print(f"[PASS] verify-changed ({mods_label})")
+    return 0 if passed else 1
 
 
 def _cmd_feature(args: argparse.Namespace) -> int:
@@ -558,6 +749,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_doc = sub.add_parser("doctor", help="Check toolchain, skills, and Docker readiness")
+    p_doc.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_doc.set_defaults(func=_cmd_doctor)
 
     p_scaf = sub.add_parser("scaffold", help="Scaffold an OCA 19.0 module")
@@ -565,13 +757,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_scaf.add_argument("--tier", choices=["apps", "custom"], default="custom")
     p_scaf.add_argument("--summary", default="")
     p_scaf.add_argument("--author", default="Apps Lab")
-    p_scaf.add_argument("--license", default="LGPL-3", choices=["LGPL-3", "AGPL-3"])
+    p_scaf.add_argument("--license", default="LGPL-3", choices=["LGPL-3", "AGPL-3", "OEEL-1"])
     p_scaf.add_argument("--depends", default="base")
+    p_scaf.add_argument("--dry-run", action="store_true", help="Check BA gate without writing files")
     p_scaf.set_defaults(func=_cmd_scaffold)
 
     p_lint = sub.add_parser("lint", help="Run Stage 1 static OCA 19.0 gates")
     p_lint.add_argument("paths", nargs="*", help="Module or file paths to check")
     p_lint.add_argument("--fix", action="store_true", help="Auto-fix formatting/lint issues")
+    p_lint.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_lint.set_defaults(func=_cmd_lint)
 
     p_test = sub.add_parser("test", help="Run Stage 2 Docker Odoo 19 runtime tests")
@@ -603,17 +797,30 @@ def build_parser() -> argparse.ArgumentParser:
     p_ba = sub.add_parser("check-ba", help="Validate specs/<module>/ 3 Mermaid diagrams & APPROVED.lock")
     p_ba.add_argument("module_name", help="Addon technical name")
     p_ba.add_argument("--no-lock", action="store_true", help="Skip APPROVED.lock checksum check")
+    p_ba.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_ba.set_defaults(func=_cmd_check_ba)
 
     p_frz = sub.add_parser("guard-freeze", help="Check frozen harness write-lock & HARNESS_LOCK.sha256")
     p_frz.add_argument("--strict-lock", action="store_true", help="Require HARNESS_LOCK.sha256 to exist")
+    p_frz.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_frz.set_defaults(func=_cmd_guard_freeze)
 
     p_state = sub.add_parser("check-state", help="Validate project features, tasks, timeline, and ADRs")
+    p_state.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_state.set_defaults(func=_cmd_check_state)
 
     p_status = sub.add_parser("status", help="Show compact deterministic project state summary")
+    p_status.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_status.set_defaults(func=_cmd_status)
+
+    p_render = sub.add_parser("render-status", help="Generate project/CURRENT_STATUS.md and ROADMAP.md")
+    p_render.set_defaults(func=_cmd_render_status)
+
+    p_vc = sub.add_parser("verify-changed", help="Verify changed/staged modules under 02_modules/")
+    p_vc.add_argument("--with-runtime", action="store_true", help="Also run Stage 2 Docker tests")
+    p_vc.add_argument("--dry-run", action="store_true", help="Show changed modules without executing")
+    p_vc.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_vc.set_defaults(func=_cmd_verify_changed)
 
     p_feat = sub.add_parser("feature", help="Manage project/features.json")
     feat_sub = p_feat.add_subparsers(dest="feature_action", required=True)

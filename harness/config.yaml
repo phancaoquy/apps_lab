@@ -1,0 +1,74 @@
+version: "1.0-foundation"
+
+odoo:
+  version: "19.0"
+  edition: "community" # community | enterprise (overridable via ODOO_EDITION env)
+  base_dir: "01_base"
+  enterprise_dir: "01_enterprise"
+  allowed_licenses:
+    community:
+      - "LGPL-3"
+      - "AGPL-3"
+    enterprise:
+      - "LGPL-3"
+      - "AGPL-3"
+      - "OEEL-1"
+  enterprise_only_modules:
+    - "account_accountant"
+    - "account_reports"
+    - "account_consolidation"
+    - "approvals"
+    - "appointment"
+    - "documents"
+    - "helpdesk"
+    - "hr_appraisal"
+    - "hr_referral"
+    - "industry_fsm"
+    - "iot"
+    - "knowledge"
+    - "marketing_automation"
+    - "mrp_plm"
+    - "mrp_workorder"
+    - "planning"
+    - "quality_control"
+    - "sale_subscription"
+    - "sign"
+    - "social"
+    - "stock_barcode"
+    - "studio"
+    - "timesheet_grid"
+    - "voip"
+    - "web_enterprise"
+    - "web_studio"
+
+paths:
+  raw_inputs_dir: "docs/00_raw_inputs"
+  requirements_dir: "docs/01_requirements"
+  specs_dir: "specs"
+  adr_dir: "docs/adr"
+  workflows_dir: "docs/04_workflows"
+  project_state_dir: "project"
+
+architecture:
+  enforce_tier_isolation: true
+  allow_custom_to_apps: true
+  allow_apps_to_custom: false
+  primitive_modules: []
+
+anti_slop:
+  block_unsolicited_markdown: true
+  ban_slop_comments: true
+
+inner_loop:
+  max_iterations: 8
+  token_budget_ratio:
+    generation: 0.30
+    verification: 0.70
+
+outer_loop:
+  enabled: false
+  isolation_mode: "git-worktree"
+  max_parallel_agents: 10
+
+pre_commit:
+  run_stage2_env: "PRECOMMIT_WITH_RUNTIME"

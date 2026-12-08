@@ -23,12 +23,12 @@ DANGEROUS_COMMAND_PATTERNS = (
     ),
     (
         re.compile(
-            r"(?:\b(?:rm|del|Remove-Item|mv|Move-Item|Set-Content|Out-File)\b[^\n]*01_base"
-            r"|\bsed\s+-i[^\n]*01_base"
-            r"|>\s*[\"']?[^\"'\s]*01_base)",
+            r"(?:\b(?:rm|del|Remove-Item|mv|Move-Item|Set-Content|Out-File)\b[^\n]*(?:01_base|01_enterprise|docs[/\\]00_raw_inputs)"
+            r"|\bsed\s+-i[^\n]*(?:01_base|01_enterprise|docs[/\\]00_raw_inputs)"
+            r"|>\s*[\"']?[^\"'\s]*(?:01_base|01_enterprise|docs[/\\]00_raw_inputs))",
             re.IGNORECASE,
         ),
-        "01_base/ is read-only upstream Odoo 19.0 reference; shell mutations are blocked.",
+        "01_base/, 01_enterprise/, and docs/00_raw_inputs/ are read-only; shell mutations are blocked.",
     ),
 )
 
@@ -63,12 +63,20 @@ def evaluate_pre_tool(payload: dict[str, object], repo_root: Path | None = None)
             target_path = Path(raw_path)
             if not target_path.is_absolute():
                 target_path = root / target_path
-            if _is_inside(target_path, root / "01_base"):
+            if _is_inside(target_path, root / "01_base") or _is_inside(target_path, root / "01_enterprise"):
                 return {
                     "decision": "deny",
                     "reason": (
-                        "01_base/ is read-only upstream Odoo 19.0 reference. "
+                        "01_base/ and 01_enterprise/ are read-only upstream Odoo 19.0 references. "
                         "Write greenfield code under 02_modules/apps/ or 02_modules/custom/."
+                    ),
+                }
+            if _is_inside(target_path, root / "docs" / "00_raw_inputs"):
+                return {
+                    "decision": "deny",
+                    "reason": (
+                        "docs/00_raw_inputs/ is read-only source input. "
+                        "Write distilled requirements under docs/01_requirements/ or specs/."
                     ),
                 }
             if (root / "HARNESS_LOCK.sha256").is_file():
