@@ -232,16 +232,16 @@ Execution of `LOCK` is strictly forbidden until **every task from T1.1 through T
 
 | Task ID | Stream | Agent Status (`PENDING`/`READY_FOR_REVIEW`/`FAILED`) | Evidence Path | Human Sign-Off (`PASS`/`FAIL`) | Reviewer Notes |
 | --- | --- | --- | --- | --- | --- |
-| **T1.1** | T1: Permissions | `PENDING` | `.audit/freeze_evidence/T1.1/` | | |
-| **T1.2** | T1: Permissions | `PENDING` | `.audit/freeze_evidence/T1.2/` | | |
-| **T1.3** | T1: Permissions | `PENDING` | `.audit/freeze_evidence/T1.3/` | | |
-| **T2.1** | T2: BA Gate | `PENDING` | `.audit/freeze_evidence/T2.1/` | | |
-| **T2.2** | T2: BA Gate | `PENDING` | `.audit/freeze_evidence/T2.2/` | | |
-| **T2.3** | T2: BA Gate | `PENDING` | `.audit/freeze_evidence/T2.3/` | | |
-| **T3.1** | T3: OCA Static | `PENDING` | `.audit/freeze_evidence/T3.1/` | | |
-| **T3.2** | T3: OCA Static | `PENDING` | `.audit/freeze_evidence/T3.2/` | | |
-| **T3.3** | T3: OCA Static | `PENDING` | `.audit/freeze_evidence/T3.3/` | | |
-| **T3.4** | T3: OCA Static | `PENDING` | `.audit/freeze_evidence/T3.4/` | | |
+| **T1.1** | T1: Permissions | `READY_FOR_REVIEW` | `.audit/freeze_evidence/T1.1/` | | 37 tracked config/harness files inventoried (`inventory.txt`); `.pylintrc-mandatory` vs IDE `.pylintrc` documented. |
+| **T1.2** | T1: Permissions | `READY_FOR_REVIEW` | `.audit/freeze_evidence/T1.2/` | | 6 matches in `suppressions.log` (CI/deploy `\|\| true`, test `type: ignore`/`ignore_errors`, 0 in `02_modules/` or `harness/`). |
+| **T1.3** | T1: Permissions | `READY_FOR_REVIEW` | `.audit/freeze_evidence/T1.3/` | | Worktree `audit/sabotage-T1.3` caught newline edit in `harness/cli.py` (`FREEZE-LOCK-001`, exit=1). |
+| **T2.1** | T2: BA Gate | `READY_FOR_REVIEW` | `.audit/freeze_evidence/T2.1/` | | 3 templates (`flow.mmd`, `state.mmd`, `erd.mmd`) + `ba_diagram_gate.py` contract verified (exit=0). |
+| **T2.2** | T2: BA Gate | `READY_FOR_REVIEW` | `.audit/freeze_evidence/T2.2/` | | Worktree `audit/sabotage-T2.2` caught invalid `->` and `[` on `specs/audit_demo/state.mmd:4` (`BA-DIAG-002`, exit=1). |
+| **T2.3** | T2: BA Gate | `READY_FOR_REVIEW` | `.audit/freeze_evidence/T2.3/` | | Both missing `.mmd` (`BA-DIAG-001`) and 1-byte mutation (`BA-LOCK-001`) blocked `scaffold` (exit=1, 0 files created). |
+| **T3.1** | T3: OCA Static | `READY_FOR_REVIEW` | `.audit/freeze_evidence/T3.1/` | | `pylint_odoo` active; `.pylintrc-mandatory`, `.pylintrc`, `.ruff.toml`, `pyproject.toml` dumped to `rules_dump.txt`. |
+| **T3.2** | T3: OCA Static | `READY_FOR_REVIEW` | `.audit/freeze_evidence/T3.2/` | | 3/3 violations caught (`OCA-MODEL-001`, `OCA-MODEL-002`, `ODOO19-SEC-001`, exit=1). |
+| **T3.3** | T3: OCA Static | `READY_FOR_REVIEW` | `.audit/freeze_evidence/T3.3/` | | 3/3 violations caught (`ODOO19-XML-003`, `ODOO19-SEC-002`, `ODOO19-SEC-003` + `pylint-odoo E8103`, exit=1). |
+| **T3.4** | T3: OCA Static | `READY_FOR_REVIEW` | `.audit/freeze_evidence/T3.4/` | | All sampled errors contain `(a) path`, `(b) line`, `(c) rule ID`, and `(d) remediation`. |
 | **T4.1** | T4: Runtime | `PENDING` | `.audit/freeze_evidence/T4.1/` | | |
 | **T4.2** | T4: Runtime | `PENDING` | `.audit/freeze_evidence/T4.2/` | | |
 | **T4.3** | T4: Runtime | `PENDING` | `.audit/freeze_evidence/T4.3/` | | |
