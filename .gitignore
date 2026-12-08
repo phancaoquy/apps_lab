@@ -16,8 +16,9 @@ build/
 # Node
 node_modules/
 
-# Harness artifacts & evidence
+# Harness artifacts, audit evidence & runtime caches
 .harness/
+.audit/
 
 # Docker & local env
 .env

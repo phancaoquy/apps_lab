@@ -58,30 +58,42 @@ class GateResult:
 
 
 def get_repo_root() -> Path:
-    """Return workspace root directory containing pyproject.toml."""
+    """Return active workspace root (supporting isolated git worktrees)."""
+    cwd = Path.cwd().resolve()
+    if (cwd / "pyproject.toml").is_file() and (cwd / "harness").is_dir():
+        return cwd
+    return Path(__file__).resolve().parent.parent
+
+
+def _tool_root(repo_root: Path) -> Path:
+    """Return directory containing .venv / node_modules (main workspace fallback)."""
+    if (repo_root / ".venv").is_dir():
+        return repo_root
     return Path(__file__).resolve().parent.parent
 
 
 def find_venv_bin(name: str, repo_root: Path) -> str:
     """Resolve an executable inside .venv/Scripts or .venv/bin, falling back to PATH."""
-    for candidate in (
-        repo_root / ".venv" / "Scripts" / f"{name}.exe",
-        repo_root / ".venv" / "Scripts" / name,
-        repo_root / ".venv" / "bin" / name,
-    ):
-        if candidate.is_file():
-            return str(candidate)
+    for base in (repo_root, _tool_root(repo_root)):
+        for candidate in (
+            base / ".venv" / "Scripts" / f"{name}.exe",
+            base / ".venv" / "Scripts" / name,
+            base / ".venv" / "bin" / name,
+        ):
+            if candidate.is_file():
+                return str(candidate)
     return shutil.which(name) or name
 
 
 def find_node_bin(name: str, repo_root: Path) -> str:
     """Resolve an executable inside node_modules/.bin, falling back to PATH."""
-    for candidate in (
-        repo_root / "node_modules" / ".bin" / f"{name}.cmd",
-        repo_root / "node_modules" / ".bin" / name,
-    ):
-        if candidate.is_file():
-            return str(candidate)
+    for base in (repo_root, _tool_root(repo_root)):
+        for candidate in (
+            base / "node_modules" / ".bin" / f"{name}.cmd",
+            base / "node_modules" / ".bin" / name,
+        ):
+            if candidate.is_file():
+                return str(candidate)
     return shutil.which(name) or name
 
 

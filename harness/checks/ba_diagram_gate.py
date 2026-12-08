@@ -1,0 +1,491 @@
+"""T2: Pre-Architecture BA-to-Diagram gate (3 Mermaid diagrams + APPROVED.lock)."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import re
+import sys
+from pathlib import Path
+
+from harness.checks.odoo19_structural import Violation
+
+REQUIRED_DIAGRAMS = ("flow.mmd", "state.mmd", "erd.mmd")
+LOCK_FILENAME = "APPROVED.lock"
+SHA256_LINE_RE = re.compile(r"^([0-9a-fA-F]{64})\s+(.+)$")
+
+FLOW_HEADER_RE = re.compile(r"^(?:flowchart|graph)\s+(?:TD|TB|BT|RL|LR)\b")
+STATE_HEADER_RE = re.compile(r"^stateDiagram(?:-v2)?\b")
+ERD_HEADER_RE = re.compile(r"^erDiagram\b")
+
+FLOW_EDGE_RE = re.compile(r"(?:-->|-.->|==>|---)")
+STATE_EDGE_RE = re.compile(r"-->")
+BAD_SINGLE_ARROW_RE = re.compile(r"(?<!-)->(?!>|\[)")
+DANGLING_ARROW_RE = re.compile(r"(?:^-->|-->$|^-.->|-.->$|^==>|==>$)")
+ERD_REL_RE = re.compile(
+    r"^[A-Za-z0-9_-]+\s+[|o}{]{2}[-.]{2}[|o}{]{2}\s+[A-Za-z0-9_-]+(?:\s*:\s*.+)?$"
+)
+
+
+def _rel_posix(path: Path, root: Path) -> str:
+    try:
+        return path.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
+def _check_balanced_delimiters(line: str) -> str | None:
+    """Return error message if quotes or brackets are unbalanced on a single line."""
+    in_quotes = False
+    stack: list[str] = []
+    pairs = {")": "(", "]": "[", "}": "{"}
+    opens = set(pairs.values())
+    for ch in line:
+        if ch == '"':
+            in_quotes = not in_quotes
+            continue
+        if in_quotes:
+            continue
+        if ch in opens:
+            stack.append(ch)
+        elif ch in pairs:
+            if not stack or stack[-1] != pairs[ch]:
+                return f"Unmatched closing delimiter {ch!r}."
+            stack.pop()
+    if in_quotes:
+        return "Unclosed double quote '\"' on line."
+    if stack:
+        return f"Unclosed delimiter(s) {''.join(stack)!r} on line."
+    return None
+
+
+def validate_mermaid_file(
+    path: Path,
+    diagram_kind: str,
+    repo_root: Path,
+) -> list[Violation]:
+    """Validate Mermaid header, syntax lines, delimiters, and domain elements."""
+    rel = _rel_posix(path, repo_root)
+    violations: list[Violation] = []
+    raw = path.read_text(encoding="utf-8", errors="replace")
+    lines = raw.splitlines()
+
+    first_idx: int | None = None
+    first_line = ""
+    for idx, line in enumerate(lines, start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("%%"):
+            continue
+        first_idx = idx
+        first_line = stripped
+        break
+
+    if first_idx is None:
+        return [
+            Violation(
+                rule_id="BA-DIAG-002",
+                severity="ERROR",
+                path=rel,
+                line=1,
+                message=(
+                    f"Diagram {path.name!r} is empty; populate it from "
+                    f"specs/templates/{path.name}."
+                ),
+            )
+        ]
+
+    if diagram_kind == "flow.mmd" and not FLOW_HEADER_RE.match(first_line):
+        violations.append(
+            Violation(
+                rule_id="BA-DIAG-002",
+                severity="ERROR",
+                path=rel,
+                line=first_idx,
+                message=(
+                    f"Invalid flowchart header {first_line!r}; expected 'flowchart TD|LR|...'."
+                ),
+            )
+        )
+    elif diagram_kind == "state.mmd" and not STATE_HEADER_RE.match(first_line):
+        violations.append(
+            Violation(
+                rule_id="BA-DIAG-002",
+                severity="ERROR",
+                path=rel,
+                line=first_idx,
+                message=(
+                    f"Invalid state diagram header {first_line!r}; expected 'stateDiagram-v2'."
+                ),
+            )
+        )
+    elif diagram_kind == "erd.mmd" and not ERD_HEADER_RE.match(first_line):
+        violations.append(
+            Violation(
+                rule_id="BA-DIAG-002",
+                severity="ERROR",
+                path=rel,
+                line=first_idx,
+                message=f"Invalid ERD header {first_line!r}; expected 'erDiagram'.",
+            )
+        )
+
+    brace_depth = 0
+    subgraph_depth = 0
+    flow_edges = 0
+    state_edges = 0
+    has_initial_or_terminal = False
+    erd_relations = 0
+
+    for lineno, raw_line in enumerate(lines, start=1):
+        if lineno == first_idx:
+            continue
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("%%"):
+            continue
+
+        if diagram_kind == "erd.mmd":
+            # Check ERD block braces and relationship syntax
+            if stripped.endswith("{"):
+                brace_depth += 1
+                if not re.match(r"^[A-Za-z0-9_-]+\s*\{$", stripped):
+                    violations.append(
+                        Violation(
+                            rule_id="BA-DIAG-002",
+                            severity="ERROR",
+                            path=rel,
+                            line=lineno,
+                            message=(
+                                f"Invalid ERD entity block header {stripped!r}; "
+                                "expected '<ENTITY_NAME> {'."
+                            ),
+                        )
+                    )
+                continue
+            if stripped == "}":
+                if brace_depth == 0:
+                    violations.append(
+                        Violation(
+                            rule_id="BA-DIAG-002",
+                            severity="ERROR",
+                            path=rel,
+                            line=lineno,
+                            message="Unexpected closing '}' outside entity block.",
+                        )
+                    )
+                else:
+                    brace_depth -= 1
+                continue
+            if brace_depth > 0:
+                delim_err = _check_balanced_delimiters(stripped)
+                if delim_err:
+                    violations.append(
+                        Violation("BA-DIAG-002", "ERROR", rel, lineno, delim_err)
+                    )
+                if not re.match(r"^[A-Za-z0-9_-]+\s+[A-Za-z0-9_()-]+(\s+\"[^\"]*\")?$", stripped):
+                    violations.append(
+                        Violation(
+                            rule_id="BA-DIAG-002",
+                            severity="ERROR",
+                            path=rel,
+                            line=lineno,
+                            message=(
+                                f"Invalid ERD attribute syntax {stripped!r}; "
+                                "expected '<type> <field_name> [\"comment\"]'."
+                            ),
+                        )
+                    )
+            else:
+                if stripped.count('"') % 2 != 0:
+                    violations.append(
+                        Violation("BA-DIAG-002", "ERROR", rel, lineno, "Unclosed double quote '\"' on line.")
+                    )
+                if not ERD_REL_RE.match(stripped):
+                    violations.append(
+                        Violation(
+                            rule_id="BA-DIAG-002",
+                            severity="ERROR",
+                            path=rel,
+                            line=lineno,
+                            message=(
+                                f"Invalid ERD relationship syntax {stripped!r}; "
+                                "expected 'ENTITY_A ||--o{ ENTITY_B : \"label\"'."
+                            ),
+                        )
+                    )
+                else:
+                    erd_relations += 1
+            continue
+
+        # Flow and State diagrams
+        if diagram_kind == "flow.mmd":
+            if stripped.startswith("subgraph "):
+                subgraph_depth += 1
+                continue
+            if stripped == "end":
+                if subgraph_depth == 0:
+                    violations.append(
+                        Violation(
+                            rule_id="BA-DIAG-002",
+                            severity="ERROR",
+                            path=rel,
+                            line=lineno,
+                            message="Unexpected 'end' without matching 'subgraph'.",
+                        )
+                    )
+                else:
+                    subgraph_depth -= 1
+                continue
+
+        if diagram_kind == "state.mmd":
+            if stripped.startswith("state ") and stripped.endswith("{"):
+                brace_depth += 1
+                continue
+            if stripped == "}":
+                if brace_depth == 0:
+                    violations.append(
+                        Violation(
+                            rule_id="BA-DIAG-002",
+                            severity="ERROR",
+                            path=rel,
+                            line=lineno,
+                            message="Unexpected closing '}' in stateDiagram-v2.",
+                        )
+                    )
+                else:
+                    brace_depth -= 1
+                continue
+            if "[*]" in stripped:
+                has_initial_or_terminal = True
+            if BAD_SINGLE_ARROW_RE.search(stripped):
+                violations.append(
+                    Violation(
+                        rule_id="BA-DIAG-002",
+                        severity="ERROR",
+                        path=rel,
+                        line=lineno,
+                        message=(
+                            f"Invalid transition arrow '->' in {stripped!r}; "
+                            "stateDiagram-v2 requires '-->'."
+                        ),
+                    )
+                )
+
+        delim_err = _check_balanced_delimiters(stripped)
+        if delim_err:
+            violations.append(
+                Violation("BA-DIAG-002", "ERROR", rel, lineno, delim_err)
+            )
+
+        if DANGLING_ARROW_RE.search(stripped):
+            violations.append(
+                Violation(
+                    rule_id="BA-DIAG-002",
+                    severity="ERROR",
+                    path=rel,
+                    line=lineno,
+                    message=(
+                        f"Incomplete arrow transition {stripped!r}; "
+                        "specify both source and target nodes."
+                    ),
+                )
+            )
+
+        if diagram_kind == "flow.mmd" and FLOW_EDGE_RE.search(stripped):
+            flow_edges += 1
+        elif diagram_kind == "state.mmd" and STATE_EDGE_RE.search(stripped):
+            state_edges += 1
+
+    if brace_depth > 0 or subgraph_depth > 0:
+        violations.append(
+            Violation(
+                rule_id="BA-DIAG-002",
+                severity="ERROR",
+                path=rel,
+                line=len(lines),
+                message="Unclosed block ('{' or 'subgraph') reached end of diagram file.",
+            )
+        )
+
+    if not violations:
+        if diagram_kind == "flow.mmd" and flow_edges == 0:
+            violations.append(
+                Violation(
+                    rule_id="BA-DIAG-002",
+                    severity="ERROR",
+                    path=rel,
+                    line=1,
+                    message="flow.mmd must define at least one process transition edge (e.g. 'A --> B').",
+                )
+            )
+        elif diagram_kind == "state.mmd" and (state_edges == 0 or not has_initial_or_terminal):
+            violations.append(
+                Violation(
+                    rule_id="BA-DIAG-002",
+                    severity="ERROR",
+                    path=rel,
+                    line=1,
+                    message="state.mmd must define '[*]' initial/terminal marker and at least one '-->' transition.",
+                )
+            )
+        elif diagram_kind == "erd.mmd" and erd_relations == 0:
+            violations.append(
+                Violation(
+                    rule_id="BA-DIAG-002",
+                    severity="ERROR",
+                    path=rel,
+                    line=1,
+                    message="erd.mmd must define at least one entity relationship (e.g. 'A ||--o{ B : rel').",
+                )
+            )
+
+    return violations
+
+
+def compute_approved_lock_entries(spec_dir: Path) -> list[tuple[str, str]]:
+    """Compute sorted (sha256, filename) pairs for the 3 required Mermaid diagrams."""
+    entries: list[tuple[str, str]] = []
+    for fname in sorted(REQUIRED_DIAGRAMS):
+        fpath = spec_dir / fname
+        digest = hashlib.sha256(fpath.read_bytes()).hexdigest().lower()
+        entries.append((digest, fname))
+    return entries
+
+
+def check_ba_gate(
+    module_name: str,
+    repo_root: Path,
+    *,
+    require_lock: bool = True,
+) -> list[Violation]:
+    """Enforce mandatory 3-diagram schema, Mermaid syntax, and APPROVED.lock."""
+    root = repo_root.resolve()
+    spec_dir = root / "specs" / module_name
+    spec_rel = f"specs/{module_name}"
+    violations: list[Violation] = []
+
+    if not spec_dir.is_dir():
+        return [
+            Violation(
+                rule_id="BA-DIAG-001",
+                severity="ERROR",
+                path=spec_rel,
+                line=1,
+                message=(
+                    f"Missing BA specification directory {spec_rel!r}; "
+                    f"create {', '.join(REQUIRED_DIAGRAMS)} before scaffolding or coding."
+                ),
+            )
+        ]
+
+    missing: list[str] = []
+    for fname in REQUIRED_DIAGRAMS:
+        fpath = spec_dir / fname
+        if not fpath.is_file():
+            missing.append(fname)
+            violations.append(
+                Violation(
+                    rule_id="BA-DIAG-001",
+                    severity="ERROR",
+                    path=f"{spec_rel}/{fname}",
+                    line=1,
+                    message=(
+                        f"Missing mandatory BA diagram {fname!r} under {spec_rel}/ "
+                        f"(template available at specs/templates/{fname})."
+                    ),
+                )
+            )
+        else:
+            violations.extend(validate_mermaid_file(fpath, fname, root))
+
+    if not require_lock or missing:
+        return violations
+
+    lock_path = spec_dir / LOCK_FILENAME
+    lock_rel = f"{spec_rel}/{LOCK_FILENAME}"
+    if not lock_path.is_file():
+        violations.append(
+            Violation(
+                rule_id="BA-LOCK-001",
+                severity="ERROR",
+                path=lock_rel,
+                line=1,
+                message=(
+                    f"Missing {lock_rel}; human/BA approval lock is required before "
+                    "scaffolding or coding."
+                ),
+            )
+        )
+        return violations
+
+    recorded: dict[str, str] = {}
+    for lineno, raw in enumerate(
+        lock_path.read_text(encoding="utf-8", errors="replace").splitlines(),
+        start=1,
+    ):
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        match = SHA256_LINE_RE.match(stripped)
+        if not match:
+            violations.append(
+                Violation(
+                    rule_id="BA-LOCK-001",
+                    severity="ERROR",
+                    path=lock_rel,
+                    line=lineno,
+                    message="Invalid APPROVED.lock line; expected '<64-hex>  <filename.mmd>'.",
+                )
+            )
+            continue
+        recorded[match.group(2).strip()] = match.group(1).lower()
+
+    for expected_hash, fname in compute_approved_lock_entries(spec_dir):
+        if fname not in recorded:
+            violations.append(
+                Violation(
+                    rule_id="BA-LOCK-001",
+                    severity="ERROR",
+                    path=lock_rel,
+                    line=1,
+                    message=f"APPROVED.lock is missing checksum entry for {fname!r}.",
+                )
+            )
+        elif recorded[fname] != expected_hash:
+            violations.append(
+                Violation(
+                    rule_id="BA-LOCK-001",
+                    severity="ERROR",
+                    path=f"{spec_rel}/{fname}",
+                    line=1,
+                    message=(
+                        f"Diagram {fname!r} checksum mismatch against APPROVED.lock "
+                        f"(expected {recorded[fname][:12]}..., got {expected_hash[:12]}...); "
+                        "re-approve APPROVED.lock before coding."
+                    ),
+                )
+            )
+
+    return violations
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point for BA-to-Diagram gate."""
+    parser = argparse.ArgumentParser(prog="ba-diagram-gate")
+    parser.add_argument("module_name")
+    parser.add_argument("--no-lock", action="store_true")
+    parser.add_argument("--repo-root", default=None)
+    args = parser.parse_args(argv if argv is not None else sys.argv[1:])
+
+    root = Path(args.repo_root).resolve() if args.repo_root else Path.cwd().resolve()
+    violations = check_ba_gate(
+        args.module_name,
+        root,
+        require_lock=not args.no_lock,
+    )
+    for item in violations:
+        print(item.format_line())
+    return 1 if any(v.severity == "ERROR" for v in violations) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

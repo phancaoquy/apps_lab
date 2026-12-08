@@ -7,6 +7,8 @@ import re
 import sys
 from pathlib import Path
 
+from harness.checks.freeze_lock import is_frozen_harness_path
+
 DANGEROUS_COMMAND_PATTERNS = (
     (re.compile(r"--no-verify\b"), "do not bypass pre-commit hooks (--no-verify)."),
     (re.compile(r"\bgit\s+push\b[^\n]*(--force\b|-f\b)"), "force push is blocked."),
@@ -69,6 +71,19 @@ def evaluate_pre_tool(payload: dict[str, object], repo_root: Path | None = None)
                         "Write greenfield code under 02_modules/apps/ or 02_modules/custom/."
                     ),
                 }
+            if (root / "HARNESS_LOCK.sha256").is_file():
+                try:
+                    rel_posix = target_path.resolve().relative_to(root).as_posix()
+                except ValueError:
+                    rel_posix = ""
+                if rel_posix and is_frozen_harness_path(rel_posix):
+                    return {
+                        "decision": "deny",
+                        "reason": (
+                            f"HARNESS_LOCK.sha256 is active: {rel_posix!r} is frozen. "
+                            "Open a dedicated Harness-Update PR instead of mutating harness assets."
+                        ),
+                    }
 
     if tool_name == "run_command":
         cmd = str(args.get("CommandLine") or args.get("command") or "")

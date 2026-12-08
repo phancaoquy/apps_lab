@@ -1,0 +1,6 @@
+flowchart TD
+    %% Actor: Business User / Reviewer
+    Start(["Start: Request Initiated"]) --> Validate{"Valid Input?"}
+    Validate -->|Yes| Process["Execute Core Workflow"]
+    Validate -->|No| Reject(["Raise UserError"])
+    Process --> Done(["End: Completed"])

@@ -168,7 +168,16 @@ def _cmd_doctor(_args: argparse.Namespace) -> int:
 
 
 def _cmd_scaffold(args: argparse.Namespace) -> int:
-    """Scaffold a new OCA 19.0 module under 02_modules/<tier>/<name>."""
+    """Scaffold a new OCA 19.0 module under 02_modules/<tier>/<name> (requires BA gate)."""
+    from harness.checks.ba_diagram_gate import check_ba_gate
+
+    root = get_repo_root()
+    ba_violations = check_ba_gate(args.name, root, require_lock=True)
+    if any(v.severity == "ERROR" for v in ba_violations):
+        for item in ba_violations:
+            print(item.format_line(), file=sys.stderr)
+        return 1
+
     depends = tuple(d.strip() for d in args.depends.split(",") if d.strip())
     module_dir = scaffold_module(
         args.name,
@@ -177,7 +186,7 @@ def _cmd_scaffold(args: argparse.Namespace) -> int:
         author=args.author,
         license_name=args.license,
         depends=depends,
-        repo_root=get_repo_root(),
+        repo_root=root,
         register_state=True,
     )
     print(f"Scaffolded OCA 19.0 module at: {module_dir}")
@@ -336,6 +345,36 @@ def _cmd_build_index(_args: argparse.Namespace) -> int:
     out_path, count = build_core_index(root)
     size_kb = out_path.stat().st_size / 1024
     print(f"Built Odoo 19 core index ({count} modules, {size_kb:.1f} KiB): {out_path}")
+    return 0
+
+
+def _cmd_check_ba(args: argparse.Namespace) -> int:
+    """Validate specs/<module_name>/ 3 Mermaid diagrams and APPROVED.lock."""
+    from harness.checks.ba_diagram_gate import check_ba_gate
+
+    root = get_repo_root()
+    violations = check_ba_gate(args.module_name, root, require_lock=not args.no_lock)
+    for item in violations:
+        print(item.format_line())
+    if any(v.severity == "ERROR" for v in violations):
+        return 1
+    print(f"[PASS] ba-diagram-gate for {args.module_name!r}")
+    return 0
+
+
+def _cmd_guard_freeze(args: argparse.Namespace) -> int:
+    """Verify frozen harness write-lock and HARNESS_LOCK.sha256 integrity."""
+    from harness.checks.freeze_lock import check_harness_write_lock, verify_harness_lock_file
+
+    root = get_repo_root()
+    violations = check_harness_write_lock(root)
+    if args.strict_lock or (root / "HARNESS_LOCK.sha256").is_file():
+        violations.extend(verify_harness_lock_file(root))
+    for item in violations:
+        print(item.format_line())
+    if any(v.severity == "ERROR" for v in violations):
+        return 1
+    print("[PASS] harness-freeze-guard (write-lock clean)")
     return 0
 
 
@@ -560,6 +599,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_spec = sub.add_parser("check-spec", help="Validate specs/<module>.md and test AC traceability")
     p_spec.add_argument("module_name", help="Addon technical name")
     p_spec.set_defaults(func=_cmd_check_spec)
+
+    p_ba = sub.add_parser("check-ba", help="Validate specs/<module>/ 3 Mermaid diagrams & APPROVED.lock")
+    p_ba.add_argument("module_name", help="Addon technical name")
+    p_ba.add_argument("--no-lock", action="store_true", help="Skip APPROVED.lock checksum check")
+    p_ba.set_defaults(func=_cmd_check_ba)
+
+    p_frz = sub.add_parser("guard-freeze", help="Check frozen harness write-lock & HARNESS_LOCK.sha256")
+    p_frz.add_argument("--strict-lock", action="store_true", help="Require HARNESS_LOCK.sha256 to exist")
+    p_frz.set_defaults(func=_cmd_guard_freeze)
 
     p_state = sub.add_parser("check-state", help="Validate project features, tasks, timeline, and ADRs")
     p_state.set_defaults(func=_cmd_check_state)

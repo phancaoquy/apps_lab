@@ -1,0 +1,7 @@
+stateDiagram-v2
+    [*] --> draft
+    draft --> confirmed : action_confirm()
+    confirmed --> done : action_done()
+    confirmed --> cancelled : action_cancel()
+    done --> [*]
+    cancelled --> [*]

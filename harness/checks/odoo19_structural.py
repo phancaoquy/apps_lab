@@ -22,6 +22,7 @@ TEST_FILE_RE = re.compile(r"^(test_[a-z0-9_]+)\.py$")
 QUALIFIED_XML_ID_RE = re.compile(r"^([a-z][a-z0-9_]*)\.([a-zA-Z0-9_]+)$")
 EVAL_REF_RE = re.compile(r"""\bref\(\s*["']([a-z][a-z0-9_]*\.[a-zA-Z0-9_]+)["']\s*\)""")
 MIGRATION_FILE_RE = re.compile(r"^(pre|post|end)-.*\.py$")
+MODEL_DOT_NAME_RE = re.compile(r"^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$")
 RELATIONAL_FIELDS = {"Many2one", "One2many", "Many2many"}
 SHARED_COMODELS = {
     "res.company",
@@ -924,6 +925,8 @@ def _check_python_ast(
             new_model, bases = _extract_model_meta(node)
             if new_model and (bases & ACL_MODEL_BASES):
                 acl_models.append((new_model, rel_path, node.lineno))
+            if new_model and (bases & ACL_MODEL_BASES) and is_runtime_code and not is_test_file:
+                violations.extend(_check_new_model_oca_conventions(node, new_model, rel_path))
             if bases & ALL_MODEL_BASES:
                 name_val, inherit_vals = _extract_name_and_inherits(node)
                 for inh in inherit_vals:
@@ -993,6 +996,64 @@ def _check_python_ast(
 def _is_extension_class(class_node: ast.ClassDef) -> bool:
     name_val, inherit_vals = _extract_name_and_inherits(class_node)
     return bool(inherit_vals) and (name_val is None or name_val in inherit_vals)
+
+
+def _check_new_model_oca_conventions(
+    class_node: ast.ClassDef,
+    model_name: str,
+    rel_path: str,
+) -> list[Violation]:
+    """Enforce OCA _description and dot-notation _name on new Odoo models."""
+    violations: list[Violation] = []
+    name_lineno = class_node.lineno
+    has_description = False
+
+    for stmt in class_node.body:
+        if not isinstance(stmt, ast.Assign):
+            continue
+        for target in stmt.targets:
+            if not isinstance(target, ast.Name):
+                continue
+            if target.id == "_name":
+                name_lineno = stmt.lineno
+            elif (
+                target.id == "_description"
+                and isinstance(stmt.value, ast.Constant)
+                and isinstance(stmt.value.value, str)
+                and stmt.value.value.strip()
+            ):
+                has_description = True
+
+    if not has_description:
+        violations.append(
+            Violation(
+                rule_id="OCA-MODEL-001",
+                severity="ERROR",
+                path=rel_path,
+                line=class_node.lineno,
+                message=(
+                    f"Model {model_name!r} is missing a non-empty '_description' attribute; "
+                    "add `_description = \"<Human Title>\"` per OCA guidelines."
+                ),
+            )
+        )
+
+    if not MODEL_DOT_NAME_RE.match(model_name):
+        suggested = model_name.replace("_", ".")
+        violations.append(
+            Violation(
+                rule_id="OCA-MODEL-002",
+                severity="ERROR",
+                path=rel_path,
+                line=name_lineno,
+                message=(
+                    f"Model _name {model_name!r} must use lowercase dot notation without "
+                    f"underscores (rename to {suggested!r})."
+                ),
+            )
+        )
+
+    return violations
 
 
 def _check_class_body(class_node: ast.ClassDef, rel_path: str) -> list[Violation]:

@@ -1,0 +1,11 @@
+erDiagram
+    PARENT_RECORD ||--o{ CHILD_LINE : "contains"
+    PARENT_RECORD {
+        string name "Required"
+        string state "draft, confirmed, done"
+        int company_id "res.company FK"
+    }
+    CHILD_LINE {
+        int parent_id "FK"
+        float quantity "Positive"
+    }
