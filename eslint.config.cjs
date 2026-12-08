@@ -5,10 +5,13 @@ const config = [
     {
         ignores: [
             "01_base/**",
+            "01_enterprise/**",
             ".venv/**",
             "node_modules/**",
             ".agents/**",
             ".harness/**",
+            "**/static/lib/**",
+            "**/static/src/lib/**",
         ],
     },
     {
@@ -211,11 +214,265 @@ const config = [
         },
     },
     {
-        files: ["**/*.esm.js", "**/*test.js", "**/static/src/**/*.js"],
+        files: ["**/*.esm.js", "**/static/src/**/*.js"],
 
         languageOptions: {
             ecmaVersion: 2024,
             sourceType: "module",
+        },
+
+        rules: {
+            strict: "off",
+            complexity: ["error", 10],
+            "max-depth": ["error", 3],
+            "max-nested-callbacks": ["error", 3],
+            "max-params": ["error", 3],
+            "max-statements": ["error", 35],
+            "max-lines": [
+                "error",
+                {max: 1000, skipBlankLines: true, skipComments: true},
+            ],
+            "max-lines-per-function": [
+                "error",
+                {max: 60, skipBlankLines: true, skipComments: true, IIFEs: true},
+            ],
+            "max-classes-per-file": ["error", 1],
+            "no-restricted-syntax": [
+                "error",
+                {
+                    selector:
+                        "CallExpression[callee.name='useService'][arguments.0.value='rpc']",
+                    message:
+                        "[AGENT-FIX] useService('rpc') was removed in Odoo 19; use import {rpc} from '@web/core/network/rpc' inside static/src/services/ or static/src/primitives/.",
+                },
+                {
+                    selector:
+                        "AssignmentExpression[left.property.name='innerHTML']",
+                    message:
+                        "[AGENT-FIX] Unsafe DOM innerHTML mutation; render via OWL QWeb t-out or markup().",
+                },
+                {
+                    selector:
+                        "AssignmentExpression[left.property.name='outerHTML']",
+                    message:
+                        "[AGENT-FIX] Unsafe DOM outerHTML mutation; render via OWL QWeb t-out or markup().",
+                },
+                {
+                    selector:
+                        "CallExpression[callee.object.name='document'][callee.property.name='write']",
+                    message:
+                        "[AGENT-FIX] document.write() is forbidden in OWL/Odoo 19.",
+                },
+            ],
+        },
+    },
+    {
+        files: ["**/static/src/domain/**/*.js"],
+
+        rules: {
+            "no-restricted-imports": [
+                "error",
+                {
+                    paths: [
+                        {
+                            name: "@odoo/owl",
+                            message:
+                                "[AGENT-FIX] static/src/domain/ must remain pure JS without @odoo/owl; keep reactive UI in components/.",
+                        },
+                    ],
+                    patterns: [
+                        {
+                            group: [
+                                "@web/*",
+                                "@mail/*",
+                                "../services/*",
+                                "../components/*",
+                                "../views/*",
+                            ],
+                            message:
+                                "[AGENT-FIX] static/src/domain/ must not import Odoo framework, services, components, or views.",
+                        },
+                    ],
+                },
+            ],
+            "no-restricted-globals": [
+                "error",
+                {
+                    name: "window",
+                    message:
+                        "[AGENT-FIX] Do not access window in pure domain/; pass data from components/ or services/.",
+                },
+                {
+                    name: "document",
+                    message:
+                        "[AGENT-FIX] Do not access document in pure domain/; keep DOM in OWL templates.",
+                },
+                {
+                    name: "fetch",
+                    message:
+                        "[AGENT-FIX] Do not call fetch() in pure domain/; move network I/O to services/ or primitives/.",
+                },
+                {
+                    name: "XMLHttpRequest",
+                    message:
+                        "[AGENT-FIX] Do not use XMLHttpRequest in pure domain/; move network I/O to services/ or primitives/.",
+                },
+                {
+                    name: "localStorage",
+                    message:
+                        "[AGENT-FIX] Do not access localStorage in pure domain/; inject stored values as parameters.",
+                },
+                {
+                    name: "sessionStorage",
+                    message:
+                        "[AGENT-FIX] Do not access sessionStorage in pure domain/; inject stored values as parameters.",
+                },
+                {
+                    name: "setTimeout",
+                    message:
+                        "[AGENT-FIX] Do not schedule timers in pure domain/; keep timing in components/ or services/.",
+                },
+                {
+                    name: "setInterval",
+                    message:
+                        "[AGENT-FIX] Do not schedule timers in pure domain/; keep timing in components/ or services/.",
+                },
+                {
+                    name: "alert",
+                    message:
+                        "[AGENT-FIX] Do not call alert() in pure domain/.",
+                },
+                {
+                    name: "confirm",
+                    message:
+                        "[AGENT-FIX] Do not call confirm() in pure domain/.",
+                },
+            ],
+            "no-restricted-syntax": [
+                "error",
+                {
+                    selector:
+                        "CallExpression[callee.object.name='Date'][callee.property.name='now']",
+                    message:
+                        "[AGENT-FIX] Pass timestamp as a parameter into pure domain/ instead of calling Date.now().",
+                },
+                {
+                    selector: "NewExpression[callee.name='Date'][arguments.length=0]",
+                    message:
+                        "[AGENT-FIX] Pass reference Date as a parameter into pure domain/ instead of calling new Date().",
+                },
+                {
+                    selector:
+                        "CallExpression[callee.object.name='Math'][callee.property.name='random']",
+                    message:
+                        "[AGENT-FIX] Pure domain/ logic must be deterministic; pass randomness or seed as an argument.",
+                },
+                {
+                    selector: "CallExpression[callee.name='rpc']",
+                    message:
+                        "[AGENT-FIX] Do not call rpc() inside pure domain/; move RPC calls to services/ or primitives/.",
+                },
+            ],
+        },
+    },
+    {
+        files: [
+            "**/static/src/components/**/*.js",
+            "**/static/src/views/**/*.js",
+        ],
+
+        rules: {
+            "no-restricted-globals": [
+                "error",
+                {
+                    name: "fetch",
+                    message:
+                        "[AGENT-FIX] Keep OWL components/views thin; move fetch() into static/src/services/ or static/src/primitives/.",
+                },
+                {
+                    name: "XMLHttpRequest",
+                    message:
+                        "[AGENT-FIX] Keep OWL components/views thin; move XMLHttpRequest into static/src/services/ or static/src/primitives/.",
+                },
+                {
+                    name: "localStorage",
+                    message:
+                        "[AGENT-FIX] Move storage I/O out of OWL components/views into static/src/services/.",
+                },
+                {
+                    name: "sessionStorage",
+                    message:
+                        "[AGENT-FIX] Move storage I/O out of OWL components/views into static/src/services/.",
+                },
+            ],
+            "no-restricted-syntax": [
+                "error",
+                {
+                    selector:
+                        "CallExpression[callee.name='useService'][arguments.0.value='rpc']",
+                    message:
+                        "[AGENT-FIX] useService('rpc') was removed in Odoo 19; use import {rpc} from '@web/core/network/rpc' inside static/src/services/ or static/src/primitives/.",
+                },
+                {
+                    selector:
+                        "AssignmentExpression[left.property.name='innerHTML']",
+                    message:
+                        "[AGENT-FIX] Unsafe DOM innerHTML mutation; render via OWL QWeb t-out or markup().",
+                },
+                {
+                    selector:
+                        "AssignmentExpression[left.property.name='outerHTML']",
+                    message:
+                        "[AGENT-FIX] Unsafe DOM outerHTML mutation; render via OWL QWeb t-out or markup().",
+                },
+                {
+                    selector:
+                        "CallExpression[callee.object.name='document'][callee.property.name='write']",
+                    message:
+                        "[AGENT-FIX] document.write() is forbidden in OWL/Odoo 19.",
+                },
+                {
+                    selector:
+                        "AssignmentExpression[left.object.object.type='ThisExpression'][left.object.property.name='props']",
+                    message:
+                        "[AGENT-FIX] Mutating this.props directly breaks OWL reactivity; copy to useState() or emit a callback prop.",
+                },
+            ],
+        },
+    },
+    {
+        files: [
+            "**/static/tests/**/*.js",
+            "**/*.test.js",
+            "**/*.spec.js",
+        ],
+
+        languageOptions: {
+            ecmaVersion: 2024,
+            sourceType: "module",
+            globals: {
+                describe: "readonly",
+                test: "readonly",
+                expect: "readonly",
+                before: "readonly",
+                beforeEach: "readonly",
+                after: "readonly",
+                afterEach: "readonly",
+                QUnit: "readonly",
+            },
+        },
+
+        rules: {
+            strict: "off",
+            "max-lines": "off",
+            "max-lines-per-function": "off",
+            "max-statements": "off",
+            "max-nested-callbacks": "off",
+            "max-params": "off",
+            "max-classes-per-file": "off",
+            "no-restricted-globals": "off",
+            "no-restricted-syntax": "off",
+            "no-restricted-imports": "off",
         },
     },
 ];

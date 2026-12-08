@@ -72,3 +72,29 @@ outer_loop:
 
 pre_commit:
   run_stage2_env: "PRECOMMIT_WITH_RUNTIME"
+
+loc_limits:
+  file_soft_sloc: 500
+  file_hard_sloc: 1000
+  commit_soft_loc: 250
+  commit_hard_loc: 500
+  pr_soft_loc: 400
+  pr_hard_loc: 1000
+  feature_soft_sloc: 2500
+  feature_hard_sloc: 4000
+  min_test_to_source_ratio: 0.8
+  min_source_sloc_for_ratio: 50
+  source_extensions:
+    - ".py"
+    - ".js"
+
+code_organization:
+  max_function_sloc: 60
+  max_ui_function_sloc: 120
+  max_class_sloc: 300
+  max_class_bases: 1
+  max_cyclomatic_complexity: 10
+  max_nesting_depth: 3
+  max_params: 3
+  enforce_pure_domain: true
+  enforce_owl_boundaries: true

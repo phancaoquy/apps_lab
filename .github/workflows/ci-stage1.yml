@@ -15,6 +15,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v6
@@ -44,3 +46,7 @@ jobs:
 
       - name: Run Stage 1 static OCA 19.0 gates across 02_modules/
         run: uv run odoo-harness lint
+
+      - name: Check PR diff LOC budget
+        if: github.event_name == 'pull_request'
+        run: uv run odoo-harness check-loc --mode pr --base "origin/${{ github.base_ref }}" --json

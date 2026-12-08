@@ -1,6 +1,6 @@
 # Coding Standards — Odoo 19.0 Community (OCA Standard)
 
-> **Scope**: Mechanical rules (PEP 8/Ruff formatting, isort section ordering, manifest keys/versions/load order, `pylint-odoo` mandatory checks, `<list>` instead of `<tree>`, no `attrs`/`states`/`t-raw`/`_sql_constraints`/`groups_id`/`_cr`/`odoo.osv`/`read_group()`/`type="json"`/`check_access_rights()`, ACL presence for concrete & transient models, cross-module XML ID & `_inherit` validation, multi-company `_check_company_auto`/`check_company`/`ir.rule` wiring, `# sudo:`/`# auth-review:`/`# csrf-review:` annotations, `.po`/`.pot` checks, and `AC-XX` spec traceability) are enforced deterministically by `uv run odoo-harness lint` / `verify`. Reviewers should skip those and focus on the architectural, security, and behavioral standards below.
+> **Scope**: Mechanical rules (PEP 8/Ruff formatting, isort section ordering, manifest keys/versions/load order, `pylint-odoo` mandatory checks, `<list>` instead of `<tree>`, no `attrs`/`states`/`t-raw`/`_sql_constraints`/`groups_id`/`_cr`/`odoo.osv`/`read_group()`/`type="json"`/`check_access_rights()`, ACL presence for concrete & transient models, cross-module XML ID & `_inherit` validation, multi-company `_check_company_auto`/`check_company`/`ir.rule` wiring, `# sudo:`/`# auth-review:`/`# csrf-review:` annotations, `.po`/`.pot` checks, `AC-XX` spec traceability, and deterministic LOC + low-level Python/OWL limits) are enforced deterministically by `uv run odoo-harness lint` / `verify` / `check-loc`. Reviewers should skip those and focus on the architectural, security, and behavioral standards below.
 
 ## 1. OCA Module Architecture & Boundaries
 
@@ -29,3 +29,10 @@
 - **Behavioral coverage**: Tests in `tests/test_*.py` must cover happy paths, constraint rejections (`ValidationError` / database constraint), computed/inverse logic, and security access checks (`with_user(...)` expecting `AccessError` for unauthorized users).
 - **Deterministic isolation**: Tests must not depend on external network calls, wall-clock flakiness, or pre-existing demo data (`--without-demo=all`).
 - **Evidence-backed review**: Every change must include a fresh `.harness/evidence/latest-<module>.md` from local Stage 1 verification (`uv run odoo-harness verify <module>`); Stage 2 Docker install/test/upgrade evidence (`--with-runtime`) is generated automatically on PRs (`ci-stage2-runtime.yml`) and on the deploy server.
+
+## 5. Pure Core / Thin Orchestrator & LOC Budgets (Python + OWL)
+
+- **Layered addon layout**: Put deterministic pure business logic under `domain/` (Python without `odoo`/I/O/wall-clock) and `static/src/domain/` (JS without `@odoo/owl`, DOM, `fetch`, `Date.now()`). Keep `models/`, `controllers/`, `static/src/components/`, and `static/src/views/` as thin orchestrators, and isolate high-risk wrappers (`.sudo()`, parameterized `cr.execute()`, raw `rpc`/`fetch`) inside `primitives/` or `static/src/services/`.
+- **Low-level thresholds** (enforced by `.ruff.toml`, `eslint.config.cjs`, `code_org.py`, and `loc_budget.py`):
+  - Functions <= 60 SLOC, Cyclomatic Complexity <= 10, nesting depth <= 3, business params <= 3, Class <= 300 SLOC, max 1 Python base / max 1 OWL Component per file.
+  - LOC limits (excluding tests, formal specs, lockfiles, migrations, and deletions): 1 File soft 500 / hard 1,000 SLOC; 1 Commit soft 250 / hard 500 LOC; 1 PR soft 400 / hard 1,000 LOC; 1 Feature addon soft 2,500 / hard 4,000 SLOC; reverse rule `Test SLOC / Source SLOC >= 0.8` when Source SLOC >= 50.

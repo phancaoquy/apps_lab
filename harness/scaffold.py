@@ -20,6 +20,100 @@ def _to_title(module_name: str) -> str:
     return " ".join(part.capitalize() for part in module_name.split("_") if part)
 
 
+def _scaffold_owl_layers(module_dir: Path, *, name: str, class_name: str) -> None:
+    """Create Pure Core domain/ + thin OWL component/ + JS test skeleton."""
+    (module_dir / "domain").mkdir(parents=True, exist_ok=True)
+    (module_dir / "static" / "src" / "domain").mkdir(parents=True, exist_ok=True)
+    (module_dir / "static" / "src" / "components").mkdir(parents=True, exist_ok=True)
+    (module_dir / "static" / "tests").mkdir(parents=True, exist_ok=True)
+
+    (module_dir / "domain" / "__init__.py").write_text(
+        "from . import rules\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    (module_dir / "domain" / "rules.py").write_text(
+        '"""Pure Python domain helpers (no Odoo ORM imports)."""\n\n\n'
+        "def normalize_record_title(raw_name: str) -> str:\n"
+        '    """Normalize whitespace in a display title deterministically."""\n'
+        '    return " ".join(raw_name.split())\n',
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    js_domain = (
+        "/**\n"
+        " * Pure domain helpers for OWL components (no framework/DOM I/O).\n"
+        " *\n"
+        " * @param {String} label\n"
+        " * @returns {String}\n"
+        " */\n"
+        "export function formatPanelTitle(label) {\n"
+        '  const trimmed = String(label || "").trim();\n'
+        '  return trimmed || "Untitled";\n'
+        "}\n"
+    )
+    (module_dir / "static" / "src" / "domain" / f"{name}_logic.js").write_text(
+        js_domain,
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    js_component = (
+        'import {Component, useState} from "@odoo/owl";\n'
+        f'import {{formatPanelTitle}} from "../domain/{name}_logic";\n\n'
+        f"export class {class_name}Panel extends Component {{\n"
+        f'  static template = "{name}.{class_name}Panel";\n'
+        "  static props = {\n"
+        "    title: {type: String, optional: true},\n"
+        "  };\n\n"
+        "  setup() {\n"
+        "    this.state = useState({expanded: true});\n"
+        "  }\n\n"
+        "  get formattedTitle() {\n"
+        "    return formatPanelTitle(this.props.title);\n"
+        "  }\n"
+        "}\n"
+    )
+    (module_dir / "static" / "src" / "components" / f"{name}_panel.js").write_text(
+        js_component,
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    xml_component = (
+        '<?xml version="1.0" encoding="utf-8" ?>\n'
+        '<templates xml:space="preserve">\n'
+        f'  <t t-name="{name}.{class_name}Panel">\n'
+        f'    <div class="o_{name}_panel">\n'
+        '      <span t-out="formattedTitle" />\n'
+        "    </div>\n"
+        "  </t>\n"
+        "</templates>\n"
+    )
+    (module_dir / "static" / "src" / "components" / f"{name}_panel.xml").write_text(
+        xml_component,
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    js_test = (
+        'import {describe, expect, test} from "@odoo/hoot";\n'
+        f'import {{formatPanelTitle}} from "../src/domain/{name}_logic";\n\n'
+        f'describe("{name} pure domain", () => {{\n'
+        '  test("formats panel titles deterministically", () => {\n'
+        '    expect(formatPanelTitle("  Demo  ")).toBe("Demo");\n'
+        '    expect(formatPanelTitle("")).toBe("Untitled");\n'
+        "  });\n"
+        "});\n"
+    )
+    (module_dir / "static" / "tests" / f"{name}_logic.test.js").write_text(
+        js_test,
+        encoding="utf-8",
+        newline="\n",
+    )
+
+
 def scaffold_module(
     name: str,
     *,
@@ -31,6 +125,7 @@ def scaffold_module(
     target_root: Path | None = None,
     repo_root: Path | None = None,
     register_state: bool = False,
+    with_owl: bool = False,
 ) -> Path:
     """Create a complete OCA 19.0 compliant Odoo module skeleton."""
     if not MODULE_NAME_RE.match(name):
@@ -52,6 +147,8 @@ def scaffold_module(
     model_xml_id = f"model_{name}"
     summary_text = summary.strip() or f"{title} management for Odoo 19"
     depends_list = [dep.strip() for dep in depends if dep.strip()] or ["base"]
+    if with_owl and "web" not in depends_list:
+        depends_list.append("web")
     depends_repr = ", ".join(f'"{dep}"' for dep in depends_list)
 
     (module_dir / "models").mkdir(parents=True, exist_ok=False)
@@ -59,11 +156,24 @@ def scaffold_module(
     (module_dir / "views").mkdir(parents=True, exist_ok=False)
     (module_dir / "tests").mkdir(parents=True, exist_ok=False)
 
+    init_line = "from . import domain, models\n" if with_owl else "from . import models\n"
     (module_dir / "__init__.py").write_text(
-        "from . import models\n",
+        init_line,
         encoding="utf-8",
         newline="\n",
     )
+
+    assets_block = ""
+    if with_owl:
+        assets_block = (
+            '    "assets": {\n'
+            '        "web.assets_backend": [\n'
+            f'            "{name}/static/src/domain/{name}_logic.js",\n'
+            f'            "{name}/static/src/components/{name}_panel.js",\n'
+            f'            "{name}/static/src/components/{name}_panel.xml",\n'
+            "        ],\n"
+            "    },\n"
+        )
 
     manifest_content = (
         "{\n"
@@ -79,6 +189,7 @@ def scaffold_module(
         '        "security/ir.model.access.csv",\n'
         f'        "views/{name}_views.xml",\n'
         "    ],\n"
+        f"{assets_block}"
         '    "installable": True,\n'
         '    "application": False,\n'
         "}\n"
@@ -214,6 +325,9 @@ def scaffold_module(
         encoding="utf-8",
         newline="\n",
     )
+
+    if with_owl:
+        _scaffold_owl_layers(module_dir, name=name, class_name=class_name)
 
     if register_state and target_root is None:
         from harness.state import append_timeline, features_path, register_feature

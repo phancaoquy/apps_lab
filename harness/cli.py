@@ -236,6 +236,7 @@ def _cmd_scaffold(args: argparse.Namespace) -> int:
         depends=depends,
         repo_root=root,
         register_state=True,
+        with_owl=bool(getattr(args, "with_owl", False)),
     )
     print(f"Scaffolded OCA 19.0 module at: {module_dir}")
     return 0
@@ -451,6 +452,77 @@ def _cmd_check_spec(args: argparse.Namespace) -> int:
         return 1
     print(f"[PASS] spec-traceability for {args.module_name!r}")
     return 0
+
+
+def _cmd_check_loc(args: argparse.Namespace) -> int:
+    """Validate commit, PR, or feature LOC budgets against harness/config.yaml."""
+    from harness.checks.loc_budget import (
+        DiffCheckOptions,
+        check_diff_loc,
+        check_feature_loc,
+    )
+
+    root = get_repo_root()
+    if args.mode == "feature":
+        addon_dir = None
+        if args.target:
+            cand = Path(args.target)
+            addon_dir = (
+                cand.resolve()
+                if (cand.is_absolute() or cand.exists())
+                else resolve_module_dir(args.target, root)
+            )
+        results = []
+        if addon_dir is not None and (addon_dir / "__manifest__.py").is_file():
+            results.append(
+                check_feature_loc(
+                    addon_dir,
+                    root,
+                    allow_exception=bool(args.allow_exception),
+                )
+            )
+        else:
+            for d in discover_addon_dirs((), repo_root=root):
+                results.append(
+                    check_feature_loc(
+                        d,
+                        root,
+                        allow_exception=bool(args.allow_exception),
+                    )
+                )
+        ok = all(r.ok for r in results)
+        if getattr(args, "json_output", False):
+            print(
+                json.dumps(
+                    {
+                        "passed": ok,
+                        "mode": "feature",
+                        "results": [r.to_dict() for r in results],
+                    },
+                    indent=2,
+                )
+            )
+        elif not results:
+            print("[PASS] feature-loc (no addons under 02_modules/)")
+        else:
+            for r in results:
+                print(f"[{r.status}] {r.message}")
+        return 0 if ok else 1
+
+    res = check_diff_loc(
+        root,
+        mode=args.mode,
+        options=DiffCheckOptions(
+            base_ref=args.base,
+            staged=bool(args.staged),
+            allow_exception=bool(args.allow_exception),
+        ),
+    )
+    if getattr(args, "json_output", False):
+        print(json.dumps(res.to_dict(), indent=2))
+    else:
+        print(f"[{res.status}] {res.message}")
+    return 0 if res.ok else 1
 
 
 def _cmd_check_state(args: argparse.Namespace) -> int:
@@ -760,6 +832,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_scaf.add_argument("--license", default="LGPL-3", choices=["LGPL-3", "AGPL-3", "OEEL-1"])
     p_scaf.add_argument("--depends", default="base")
     p_scaf.add_argument("--dry-run", action="store_true", help="Check BA gate without writing files")
+    p_scaf.add_argument(
+        "--with-owl",
+        action="store_true",
+        help="Scaffold pure domain/ + thin OWL component/ + JS unit test layout",
+    )
     p_scaf.set_defaults(func=_cmd_scaffold)
 
     p_lint = sub.add_parser("lint", help="Run Stage 1 static OCA 19.0 gates")
@@ -821,6 +898,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_vc.add_argument("--dry-run", action="store_true", help="Show changed modules without executing")
     p_vc.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_vc.set_defaults(func=_cmd_verify_changed)
+
+    p_loc = sub.add_parser("check-loc", help="Check commit, PR, or feature LOC budgets")
+    p_loc.add_argument("--mode", choices=["commit", "pr", "feature"], default="commit")
+    p_loc.add_argument("--base", default=None, help="Base git ref for PR diff checks")
+    p_loc.add_argument("--staged", action="store_true", help="Inspect staged diff (--cached)")
+    p_loc.add_argument("--target", default=None, help="Addon name or path for feature mode")
+    p_loc.add_argument(
+        "--allow-exception",
+        action="store_true",
+        help="Allow hard-limit breach while forcing auto_merge=false",
+    )
+    p_loc.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_loc.set_defaults(func=_cmd_check_loc)
 
     p_feat = sub.add_parser("feature", help="Manage project/features.json")
     feat_sub = p_feat.add_subparsers(dest="feature_action", required=True)

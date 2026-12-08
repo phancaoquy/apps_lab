@@ -212,8 +212,9 @@ def check_single_addon(addon_dir: Path, repo_root: Path | None = None) -> list[V
                 if new_model and (bases & ALL_MODEL_BASES):
                     all_local_new_models.add(new_model)
 
-    is_primitive_module = addon_dir.name in primitive_modules
+    is_module_primitive = addon_dir.name in primitive_modules
     for py_file, rel_in_addon, lines, tree in parsed_py:
+        is_primitive = is_module_primitive or rel_in_addon.startswith("primitives/")
         py_violations, found_acl_models, found_inherits, found_mc = _check_python_ast(
             py_file,
             addon_dir,
@@ -221,7 +222,7 @@ def check_single_addon(addon_dir: Path, repo_root: Path | None = None) -> list[V
             rel_in_addon=rel_in_addon,
             lines=lines,
             tree=tree,
-            is_primitive_module=is_primitive_module,
+            is_primitive_module=is_primitive,
             enforce_tier_isolation=enforce_tier_isolation,
             custom_modules=custom_modules,
             ban_slop_comments=ban_slop_comments,
@@ -287,6 +288,10 @@ def check_single_addon(addon_dir: Path, repo_root: Path | None = None) -> list[V
             )
 
     violations.extend(_check_migrations(addon_dir, base))
+
+    from harness.checks.code_org import check_addon_code_organization
+
+    violations.extend(check_addon_code_organization(addon_dir, base, cfg))
     return violations
 
 
@@ -998,7 +1003,9 @@ def _check_python_ast(
 
     rel_path = _rel_posix(py_file, base)
     is_test_file = rel_in_addon.startswith("tests/")
-    is_runtime_code = rel_in_addon.startswith(("models/", "wizard/", "wizards/", "controllers/"))
+    is_runtime_code = rel_in_addon.startswith(
+        ("models/", "wizard/", "wizards/", "controllers/", "primitives/")
+    )
     is_apps_tier = addon_dir.parent.name == "apps"
     blocked_custom_imports = custom_modules if (enforce_tier_isolation and is_apps_tier and custom_modules) else set()
 
@@ -1276,7 +1283,8 @@ def _check_call_node(
                     line=node.lineno,
                     message=(
                         "'.sudo()' requires an explicit '# sudo: <reason>' comment "
-                        "on the same or preceding line."
+                        "on the same or preceding line. [AGENT-FIX] Wrap narrow privileged "
+                        "operations in `primitives/` or document the access justification."
                     ),
                 )
             )
@@ -1350,8 +1358,9 @@ def _check_call_node(
                         path=rel_path,
                         line=node.lineno,
                         message=(
-                            "Direct SQL execution outside primitive_modules requires '# sql-review: <reason>' "
-                            "on the same or preceding line (prefer ORM methods)."
+                            "Direct SQL execution outside primitive_modules/primitives/ requires "
+                            "'# sql-review: <reason>' on the same or preceding line (prefer ORM methods). "
+                            "[AGENT-FIX] Wrap parameterized SQL helpers in `primitives/`."
                         ),
                     )
                 )

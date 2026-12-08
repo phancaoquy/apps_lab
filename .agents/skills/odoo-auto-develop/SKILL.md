@@ -23,24 +23,28 @@ Follow this closed-loop workflow for every greenfield module under `02_modules/a
 Create the initial compliant module structure using the deterministic scaffolder:
 
 ```powershell
-uv run odoo-harness scaffold <module_name> --tier <apps|custom> --summary "<one-line summary>" --depends base,...
+uv run odoo-harness scaffold <module_name> --tier <apps|custom> --summary "<one-line summary>" --depends base,... [--with-owl]
 ```
 
 ## Phase 3: Implement + Write Tests
 
-1. **Models & Constraints**:
+1. **Architecture (Pure Core / Thin Orchestrator)**:
+   - Keep pure Python rules/calculations in `domain/` (0 `odoo`/I/O/wall-clock imports) and pure JS helpers in `static/src/domain/` (0 `@odoo/owl`/DOM/`fetch`/`Date.now()`).
+   - Keep `models/`, `controllers/`, `static/src/components/`, and `static/src/views/` thin (`<= 60` SLOC/function, complexity `<= 10`, depth `<= 3`, business params `<= 3`, `<= 300` SLOC/class); wrap privileged SQL/`.sudo()` or `rpc`/`fetch` inside `primitives/` or `static/src/services/`.
+2. **Models & Constraints**:
    - Use Odoo 19 `models.Constraint` instead of deprecated `_sql_constraints`.
    - Use `group_ids` (not `groups_id`), `self.env.cr` (not `self._cr`), `_compute_display_name` (not `name_get`), `odoo.tools.SQL` / `odoo.fields.Domain` (never `odoo.osv`), `_read_group()` / `formatted_read_group()` (never `read_group()`), `check_access()` / `has_access()` (never `check_access_rights()`), and `@http.route(..., type="jsonrpc")` (never `type="json"`).
    - For multi-company models (`company_id`), set `_check_company_auto = True`, `check_company=True` on company-dependent relational fields, and an `ir.rule` filtering on `company_ids`.
    - Any `.sudo()` call in runtime code MUST include `# sudo: <reason>`; public/none routes require `# auth-review: <reason>`; `csrf=False` requires `# csrf-review: <reason>`.
    - If `external_dependencies.python` is declared in `__manifest__.py`, pin the PyPI package in `docker/requirements.txt`.
-2. **Views & QWeb**:
+2. **Views, QWeb & OWL Frontend**:
    - Use `<list>` (never `<tree>`), direct Python expressions for `invisible` / `readonly` / `required` (never `attrs=` / `states=`), and `t-out` (never `t-raw`).
+   - In OWL (`static/src/components/`), define `static template`, keep 1 Component per file, never mutate `this.props`, never use removed `useService("rpc")` (use `import {rpc} from "@web/core/network/rpc"` inside `static/src/services/`).
 3. **Security & Data**:
    - Register every concrete `models.Model` and `models.TransientModel` in `security/ir.model.access.csv` with explicit `group_id:id`, and list security group XML -> `security/ir.model.access.csv` -> views in `__manifest__.py` load order.
    - Add record rules (`ir.rule`) whenever ownership or multi-company isolation applies.
 4. **Automated Tests** (load `odoo-test-writer`):
-   - Write `TransactionCase` (and `HttpCase` for routes/controllers) tests in `tests/test_<feature>.py` imported in `tests/__init__.py`.
+   - Write `TransactionCase` (and `HttpCase` for routes/controllers) tests in `tests/test_<feature>.py` imported in `tests/__init__.py` (plus fast pure-Python `domain/` unit tests and Hoot `static/tests/*.test.js` for OWL logic, keeping `Test SLOC / Source SLOC >= 0.8`).
    - Reference every `AC-XX` from `specs/<module_name>.md` in the corresponding test docstring or comment (`SPEC-TRACE-001`).
    - Test happy paths, constraints, access rights / record rules with `with_user(...)`, and edge cases.
 
@@ -54,6 +58,7 @@ Run local verification (Stage 1 OCA 19.0 static/AST/XML/PO/spec/BA gates + Evide
 uv run odoo-harness check-spec <module_name>
 uv run odoo-harness check-ba <module_name>
 uv run odoo-harness verify <module_name>
+uv run odoo-harness check-loc --mode feature --target <module_name>
 uv run odoo-harness check-state
 uv run odoo-harness guard-freeze
 ```

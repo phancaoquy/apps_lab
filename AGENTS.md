@@ -17,7 +17,7 @@
 
 ## Non-Negotiable Rules
 
-1. **Deterministic gates over prose**: Formatting, imports, OCA 19.0 manifest/lint/PO rules, XML `<list>`/`t-out` rules, cross-module XML ID & `_inherit` validation, multi-company guards, edition/architecture/slop checks, BA openness/freeze gates, spec `AC-XX` traceability, and Odoo 19 API checks are enforced automatically by `odoo-harness` and `.agents/hooks.json`. Fix reported failures rather than bypassing hooks (`--no-verify` is blocked).
+1. **Deterministic gates over prose**: Formatting, imports, OCA 19.0 manifest/lint/PO rules, XML `<list>`/`t-out` rules, cross-module XML ID & `_inherit` validation, multi-company guards, edition/architecture/slop checks, BA openness/freeze gates, spec `AC-XX` traceability, Odoo 19 API checks, and tiered LOC + low-level Python/OWL organization limits are enforced automatically by `odoo-harness`, `.ruff.toml`, `eslint.config.cjs`, and `.agents/hooks.json`. Fix reported failures rather than bypassing hooks (`--no-verify` is blocked).
 2. **Ground in `01_base/` (and `01_enterprise/` if Enterprise) before coding**: Inspect the real Odoo 19 model/view/security XML instead of guessing field names or inheritance targets.
 3. **BA -> Coding handoff boundary**: Before implementing a new module that uses BA artifacts, `specs/<module>.md` / `docs/01_requirements/` must have **0 unresolved `[OQ]` / `TBD` items** (`BA-OQ-001`), valid Swimlane SVG/PUML diagrams when required, and a valid `specs/<module>/APPROVED.lock` SHA-256 lock checked by `check-ba`.
 4. **Never claim done without evidence**: Local development is only complete after `uv run odoo-harness verify <module>` (or `verify-changed`) and `uv run odoo-harness check-state` pass Stage 1 and write `.harness/evidence/latest-<module>.md`. Stage 2 Docker runtime (`--with-runtime` / `test`) runs via `ci-stage2-runtime.yml` (`workflow_dispatch`) and on the deploy server.
@@ -26,8 +26,10 @@
 
 - Check environment readiness (supports `--json`):
   `uv run odoo-harness doctor`
-- Scaffold a new OCA 19.0 module (supports `--dry-run`):
-  `uv run odoo-harness scaffold <name> --tier <apps|custom> --summary "<summary>" --depends base,...`
+- Scaffold a new OCA 19.0 module (supports `--dry-run`, `--with-owl`):
+  `uv run odoo-harness scaffold <name> --tier <apps|custom> --summary "<summary>" --depends base,... [--with-owl]`
+- Check commit, PR, or feature LOC budgets (`--mode commit|pr|feature`, supports `--allow-exception`, `--json`):
+  `uv run odoo-harness check-loc --mode <commit|pr|feature> [--staged] [--base <ref>]`
 - Validate spec schema and `AC-XX` test traceability (`specs/<name>.md`):
   `uv run odoo-harness check-spec <name>`
 - Validate BA artifacts, diagrams, open questions (`BA-OQ-001`), and `APPROVED.lock`:
