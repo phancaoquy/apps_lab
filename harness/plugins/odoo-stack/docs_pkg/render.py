@@ -36,6 +36,13 @@ def find_gen_readme_bin(repo_root: Path | None = None) -> str | None:
     return shutil.which("oca-gen-addon-readme")
 
 
+def _normalize_staged_lf(staged: Path) -> None:
+    for rel_glob in ("__manifest__.py", "readme/*.md", "readme/*.rst", "readme/newsfragments/*.md"):
+        for fpath in staged.glob(rel_glob):
+            if fpath.is_file():
+                fpath.write_bytes(fpath.read_bytes().replace(b"\r\n", b"\n"))
+
+
 def render_readme(
     addon_dir: Path,
     repo_root: Path,
@@ -43,40 +50,46 @@ def render_readme(
     series: str | None = None,
     dry_run_dir: Path | None = None,
 ) -> str:
-    """Render README.rst via oca-gen-addon-readme with LF normalization (read-only when dry_run_dir set)."""
+    """Render README.rst via oca-gen-addon-readme in an LF-normalized staging copy."""
+    import tempfile
+
     pkg = _pkg()
     cfg = pkg.load_odoo_docs_config(repo_root)
     ser = series or pkg.resolve_series(repo_root)
     exe = find_gen_readme_bin(repo_root)
     if not exe:
         raise RuntimeError("oca-gen-addon-readme executable not found")
-    target_dir = addon_dir
-    if dry_run_dir is not None:
-        dry_run_dir.mkdir(parents=True, exist_ok=True)
-        staged = dry_run_dir / addon_dir.name
+    stage_root = dry_run_dir if dry_run_dir is not None else Path(tempfile.mkdtemp(prefix="render_"))
+    cleanup = dry_run_dir is None
+    try:
+        stage_root.mkdir(parents=True, exist_ok=True)
+        staged = stage_root / addon_dir.name
         if staged.exists():
             shutil.rmtree(staged)
         shutil.copytree(addon_dir, staged, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-        target_dir = staged
-    if not (target_dir / "readme" / "DESCRIPTION.md").is_file() and not (target_dir / "readme" / "DESCRIPTION.rst").is_file():
-        return ""
-    proc = subprocess.run(
-        [exe, "--org-name", cfg["org_name"], "--repo-name", cfg["repo_name"], "--branch", ser, "--addon-dir", str(target_dir)],
-        cwd=str(repo_root),
-        check=False,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-    )
-    if proc.returncode != 0:
-        raise RuntimeError(f"oca-gen-addon-readme failed ({proc.returncode}): {proc.stderr or proc.stdout}")
-    readme_path = target_dir / "README.rst"
-    if not readme_path.is_file():
-        return ""
-    text = readme_path.read_text(encoding="utf-8").replace("\r\n", "\n")
-    if dry_run_dir is None:
-        readme_path.write_text(text, encoding="utf-8", newline="\n")
-    return text
+        _normalize_staged_lf(staged)
+        if not (staged / "readme" / "DESCRIPTION.md").is_file() and not (staged / "readme" / "DESCRIPTION.rst").is_file():
+            return ""
+        proc = subprocess.run(
+            [exe, "--org-name", cfg["org_name"], "--repo-name", cfg["repo_name"], "--branch", ser, "--addon-dir", str(staged)],
+            cwd=str(repo_root),
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(f"oca-gen-addon-readme failed ({proc.returncode}): {proc.stderr or proc.stdout}")
+        readme_path = staged / "README.rst"
+        if not readme_path.is_file():
+            return ""
+        text = readme_path.read_text(encoding="utf-8").replace("\r\n", "\n")
+        if dry_run_dir is None:
+            (addon_dir / "README.rst").write_text(text, encoding="utf-8", newline="\n")
+        return text
+    finally:
+        if cleanup and stage_root.exists():
+            shutil.rmtree(stage_root, ignore_errors=True)
 
 
 def _format_models_section(models: list[dict[str, Any]]) -> list[str]:

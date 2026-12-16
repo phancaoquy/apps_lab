@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import sys
 from datetime import datetime
@@ -48,7 +49,27 @@ def check_project_state(repo_root: Path | None = None) -> list[Violation]:
     violations.extend(_check_timeline(root))
     violations.extend(_check_adrs(root))
     violations.extend(check_memory_integrity(root))
+    violations.extend(_check_plugin_release_state(root))
     return violations
+
+
+def _check_plugin_release_state(root: Path) -> list[Violation]:
+    if not (root / "harness" / "config.yaml").is_file() or not (root / "harness" / "plugins").is_dir():
+        return []
+    from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
+
+    out: list[Violation] = []
+    for plugin, handler in ordered_handlers(load_enabled_plugins(root), "ReleaseValidate"):
+        rel_py, fn_name = str(handler["entrypoint"]).split(":", 1)
+        target = (plugin.plugin_dir / rel_py).resolve()
+        spec = importlib.util.spec_from_file_location(f"_state_rel_{plugin.plugin_id}_{target.stem}", str(target))
+        if spec is None or spec.loader is None:
+            continue
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        errs = getattr(mod, fn_name)({"repo_root": root}) or []
+        out.extend(Violation("DOCS-008", "ERROR", "docs/06_project/module_releases.jsonl", 1, str(e)) for e in errs)
+    return out
 
 
 def _check_features(root: Path) -> tuple[list[Violation], set[str]]:

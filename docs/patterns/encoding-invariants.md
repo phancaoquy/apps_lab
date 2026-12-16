@@ -14,7 +14,7 @@ Locate an accepted source (`docs/02_specs/<module>.md`, `docs/03_adr/ADR-XXXX-*.
 | **Scope** | Exact Python/XML/JS/CSV/Manifest surface (`02_modules/`, `docs/02_specs/`, etc.) |
 | **Allowed** | At least one conforming example |
 | **Forbidden** | Exact AST, XML, ESLint, or structural pattern to reject |
-| **Exceptions** | Explicit exceptions only (e.g. `# sudo:`, `# sql-review:`, `primitives/`) |
+| **Exceptions** | Explicit exceptions only (e.g. `# WAIVER(<kind>): DEC-YYYY-NNN`, `primitives/`) |
 | **Diagnostic** | File:line, `rule_id`, broken rule, `[AGENT-FIX]` action |
 
 ## 3. Reuse Native Validation

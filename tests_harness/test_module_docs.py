@@ -620,3 +620,216 @@ def test_ac18_module_initiate_grace_and_cli(tmp_path: Path) -> None:
     # CLI check returns 1 on error and 0 on facts
     assert cli_mod.main(["facts", "x_new", "--repo-root", str(root)]) == 0
     assert cli_mod.main(["check", "x_new", "--repo-root", str(root), "--json"]) == 1
+
+
+def _setup_real_release_repo(root: Path, *, models_py: str | None = None, acl_csv: str | None = None) -> Path:
+    import shutil
+    import subprocess
+
+    root.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "-b", "main"], cwd=root, check=True, capture_output=True)
+    subprocess.run(["git", "config", "user.email", "dev@example.com"], cwd=root, check=True)
+    subprocess.run(["git", "config", "user.name", "Dev"], cwd=root, check=True)
+    (root / "harness" / "core" / "schemas").mkdir(parents=True)
+    for fname in ("registry.json", "module_releases.v1.json", "plugin.v1.json"):
+        shutil.copy2(REPO_ROOT / "harness" / "core" / "schemas" / fname, root / "harness" / "core" / "schemas" / fname)
+    for fname in (
+        "decisions.v1.json", "dep_manifest.v1.json", "static_gate.v1.json",
+        "aadr_pipeline_contracts.v1.json", "proof_state.v1.json", "review_decision.v1.json",
+        "deploy_receipt.v1.json", "ac_contract.v1.json", "approval_lock.v1.json", "qa_review.v1.json",
+    ):
+        shutil.copy2(REPO_ROOT / "harness" / "core" / "schemas" / fname, root / "harness" / "core" / "schemas" / fname)
+    (root / "harness" / "config.yaml").write_text(
+        "git:\n  default_branch: main\n"
+        "enabled_plugins:\n  - \"odoo-stack\"\n"
+        "plugins:\n  odoo_stack:\n    docs:\n      org_name: apps_lab\n      repo_name: apps_lab\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    (root / "docs" / "06_project").mkdir(parents=True, exist_ok=True)
+    default_models = (
+        "from odoo import fields, models\n\n"
+        "class XRel(models.Model):\n"
+        "    _name = 'x.rel'\n"
+        "    _description = 'Demo'\n"
+        "    name = fields.Char(required=True)\n"
+    )
+    addon = _write_minimal_addon(
+        root / "02_modules" / "apps" / "x_rel",
+        name="x_rel",
+        version="19.0.1.0.0",
+        models_py=models_py or default_models,
+        acl_csv=acl_csv,
+    )
+    render_mod = _load_docs_mod("render")
+    render_mod.render_readme(addon, root, series="19.0")
+    subprocess.run(["git", "add", "."], cwd=root, check=True)
+    subprocess.run(["git", "commit", "-m", "chore: seed main"], cwd=root, check=True, capture_output=True)
+    return addon
+
+
+def test_ac10_docs_006_migration_gate_and_dry_run(tmp_path: Path) -> None:
+    """AADR-08:AC-10: Breaking field deletion without migrations/<v>/ -> DOCS-006 ERROR & zero mutation."""
+    rel_mod = _load_docs_mod("release")
+    gate_mod = _load_docs_mod("gate")
+    facts_mod = _load_docs_mod("facts")
+    render_mod = _load_docs_mod("render")
+
+    root = tmp_path / "repo_ac10"
+    addon = _setup_real_release_repo(
+        root,
+        models_py=(
+            "from odoo import fields, models\n"
+            "class XRel(models.Model):\n"
+            "    _name = 'x.rel'\n"
+            "    name = fields.Char(required=True)\n"
+            "    old_code = fields.Char()\n"
+        ),
+    )
+    # Initial release 19.0.1.0.0
+    r1 = rel_mod.release_module(root, "x_rel", by="alice", date_str="2026-12-20")
+    assert r1["status"] == "PASS" and r1["version"] == "19.0.1.0.0"
+
+    # Now delete old_code without migration script -> DOCS-006 ERROR & no mutation on dry-run
+    (addon / "models" / "x_demo.py").write_text(
+        "from odoo import fields, models\nclass XRel(models.Model):\n    _name = 'x.rel'\n    name = fields.Char(required=True)\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    nf = addon / "readme" / "newsfragments"
+    nf.mkdir(parents=True, exist_ok=True)
+    (nf / "T2.breaking.md").write_text("Drop old_code column.\n", encoding="utf-8", newline="\n")
+    render_mod.render_readme(addon, root, series="19.0")
+    before_manifest = (addon / "__manifest__.py").read_text(encoding="utf-8")
+
+    dry_res = rel_mod.release_module(root, "x_rel", by="alice", date_str="2026-12-21", dry_run=True, deployed_baseline="x_rel-19.0.1.0.0")
+    assert dry_res["status"] == "FAIL"
+    assert any(v["rule_id"] == "DOCS-006" and v["severity"] == "ERROR" for v in dry_res["violations"])
+    assert (addon / "__manifest__.py").read_text(encoding="utf-8") == before_manifest
+
+    chk_res = gate_mod.check_docs(root, "x_rel", deployed_baseline="x_rel-19.0.1.0.0")
+    assert any(v["rule_id"] == "DOCS-006" and v["severity"] == "ERROR" for v in chk_res["violations"])
+
+    # Add valid migration + pre_upgrade_seed -> passes DOCS-006 dry-run cleanly
+    mig = addon / "migrations" / "19.0.2.0.0"
+    mig.mkdir(parents=True)
+    (mig / "pre-migrate.py").write_text("def migrate(cr, version):\n    pass\n", encoding="utf-8", newline="\n")
+    seed_dir = addon / "tests" / "ac"
+    seed_dir.mkdir(parents=True)
+    (seed_dir / "pre_upgrade_seed.json").write_text('{"records": []}\n', encoding="utf-8", newline="\n")
+    dry_ok = rel_mod.release_module(root, "x_rel", by="alice", date_str="2026-12-21", dry_run=True, deployed_baseline="x_rel-19.0.1.0.0")
+    assert dry_ok["status"] == "DRY_RUN", dry_ok
+    assert validate_artifact(load_schema_registry(REPO_ROOT)["facts"], facts_mod.extract_facts(addon, target_unit="x_rel", series="19.0")) == []
+
+
+def test_ac11_ac12_ac15_ac16_atomic_release_rollback_and_docs008(tmp_path: Path) -> None:
+    """AADR-08:AC-11/12/15/16: Atomic release, R/M lineage, rollback, ledger tamper, & tag verification."""
+    import subprocess
+
+    rel_mod = _load_docs_mod("release")
+    chk_mod = _load_docs_mod("check_release")
+    reg = load_schema_registry(REPO_ROOT)
+
+    root = tmp_path / "repo_rel"
+    addon = _setup_real_release_repo(root)
+    r1 = rel_mod.release_module(root, "x_rel", by="phancaoquy", date_str="2026-12-19")
+    assert r1["status"] == "PASS"
+
+    # Minor change on worktree/branch
+    (addon / "models" / "x_demo.py").write_text(
+        "from odoo import fields, models\n"
+        "class XRel(models.Model):\n"
+        "    _name = 'x.rel'\n"
+        "    _description = 'Demo'\n"
+        "    name = fields.Char(required=True)\n"
+        "    status_note = fields.Char()\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    nf = addon / "readme" / "newsfragments"
+    nf.mkdir(parents=True, exist_ok=True)
+    (nf / "T12.feature.md").write_text("Add status_note field.\n", encoding="utf-8", newline="\n")
+    _load_docs_mod("render").render_readme(addon, root, series="19.0")
+    subprocess.run(["git", "add", "."], cwd=root, check=True)
+    subprocess.run(["git", "commit", "-m", "feat: add status_note"], cwd=root, check=True, capture_output=True)
+    m_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
+
+    # AC-15: Simulated mid-flight failure after creating R + tag rolls cleanly back to M
+    with pytest.raises(RuntimeError, match="simulated_midflight"):
+        rel_mod.release_module(
+            root, "x_rel", by="phancaoquy", date_str="2026-12-20",
+            merged_main_sha=m_sha, approved_worktree_sha=m_sha, fail_after_stage="tag",
+        )
+    assert subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True).stdout.strip() == m_sha
+    assert subprocess.run(["git", "status", "--porcelain"], cwd=root, check=True, capture_output=True, text=True).stdout.strip() == ""
+    assert not (root / "docs" / "06_project" / "modules" / "x_rel" / "releases" / "19.0.1.1.0.facts.json").exists()
+    tags_after_rb = subprocess.run(["git", "tag"], cwd=root, check=True, capture_output=True, text=True).stdout.splitlines()
+    assert "x_rel-19.0.1.1.0" not in tags_after_rb
+
+    # AC-11: Real release commit R + tag + ledger + snapshot + index
+    r2 = rel_mod.release_module(
+        root, "x_rel", by="phancaoquy", date_str="2026-12-20",
+        merged_main_sha=m_sha, approved_worktree_sha=m_sha,
+    )
+    assert r2["status"] == "PASS" and r2["version"] == "19.0.1.1.0"
+    r_sha = r2["release_commit_sha"]
+    assert subprocess.run(["git", "rev-parse", f"{r_sha}^1"], cwd=root, check=True, capture_output=True, text=True).stdout.strip() == m_sha
+    assert not list(nf.glob("*.md"))
+    history_txt = (addon / "readme" / "HISTORY.md").read_text(encoding="utf-8")
+    assert "## 19.0.1.1.0 (2026-12-20)" in history_txt and "Technical delta" in history_txt
+    assert (root / "docs" / "06_project" / "modules" / "index.json").is_file()
+
+    ledger_lines = (root / "docs" / "06_project" / "module_releases.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(ledger_lines) == 2
+    latest_entry = json.loads(ledger_lines[-1])
+    assert validate_artifact(reg["module_releases"], latest_entry) == []
+    assert "release_commit_sha" not in latest_entry
+    assert chk_mod.validate_releases(root) == []
+
+    # AC-12: 1-byte tamper on ledger -> DOCS-008 ERROR
+    orig_ledger = (root / "docs" / "06_project" / "module_releases.jsonl").read_text(encoding="utf-8")
+    tampered = orig_ledger.replace("T-MANUAL", "X-MANUAL", 1) if "T-MANUAL" in orig_ledger else orig_ledger.replace("phancaoquy", "phancaoqux", 1)
+    (root / "docs" / "06_project" / "module_releases.jsonl").write_text(tampered, encoding="utf-8", newline="\n")
+    assert chk_mod.validate_releases(root)
+    (root / "docs" / "06_project" / "module_releases.jsonl").write_text(orig_ledger, encoding="utf-8", newline="\n")
+
+    # AC-16: Orphan tag & deleted tag -> DOCS-008 ERROR
+    subprocess.run(["git", "tag", "-a", "x_rel-19.0.9.9.9", "-m", "orphan"], cwd=root, check=True)
+    assert any("orphan" in e.lower() for e in chk_mod.validate_releases(root))
+    subprocess.run(["git", "tag", "-d", "x_rel-19.0.9.9.9"], cwd=root, check=True)
+    subprocess.run(["git", "tag", "-d", "x_rel-19.0.1.1.0"], cwd=root, check=True)
+    assert any("missing" in e.lower() for e in chk_mod.validate_releases(root))
+
+
+def test_aadr06_ac02_review_render_and_validate(tmp_path: Path) -> None:
+    """AADR-06:AC-02: ReviewRender surfaces docs diff + security_changed; ReviewValidate requires ack."""
+    rel_mod = _load_docs_mod("release")
+    rev_mod = _load_docs_mod("review_hooks")
+
+    root = tmp_path / "repo_rev"
+    addon = _setup_real_release_repo(root)
+    assert rel_mod.release_module(root, "x_rel", by="alice", date_str="2026-12-19")["status"] == "PASS"
+
+    # Change ACL -> security_changed=True
+    (addon / "security").mkdir(exist_ok=True)
+    (addon / "security" / "ir.model.access.csv").write_text(
+        "id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink\n"
+        "access_x_rel,access_x_rel,model_x_rel,base.group_user,1,1,1,0\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    rendered = rev_mod.run_review_render({"repo_root": str(root), "target_unit": "x_rel"})
+    assert rendered["security_changed"] is True
+    assert "security" in rendered["markdown"].lower()
+
+    v_fail = rev_mod.run_review_validate({
+        "repo_root": str(root), "target_unit": "x_rel",
+        "review_decision": {"decision": "APPROVED", "release_approved": True, "approved_target_version": rendered["next_version"], "security_changed_acknowledged": False},
+    })
+    assert v_fail["status"] == "FAIL"
+
+    v_ok = rev_mod.run_review_validate({
+        "repo_root": str(root), "target_unit": "x_rel",
+        "review_decision": {"decision": "APPROVED", "release_approved": True, "approved_target_version": rendered["next_version"], "security_changed_acknowledged": True},
+    })
+    assert v_ok["status"] == "PASS"

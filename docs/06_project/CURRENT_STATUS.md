@@ -5,17 +5,15 @@
 ## Summary
 
 - Tracked features: **0**
-- Tasks completed: **12/31**
+- Tasks completed: **13/31**
 - Architecture Decision Records: **12**
 
 ## Active & Ready Tasks
 
-- `[READY]` **T-021** (`-`): AADR-08 Part B: Implement release/check_release/review_hooks, register AADR-08/ReleaseValidate/Review*, and sync S8
+- `[READY]` **T-002** (`-`): AADR-02: Implement owl_scss design_contract extractor, DesignValidate hook, and HITL-2 approve design .sig
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-16T06:58:33` **[approval]** (95adc85): Approved harness:harness v13 by @phancaoquy (009781164862)
-- `2026-12-16T07:05:56` **[task_started]** (95adc85): Started T-016: AADR-10 S2: Build 2-Zone skill SSOT (incl. ste80-humanizer), gitignored projection, dev-pipeline QAReview, M1 lock
 - `2026-12-16T07:05:56` **[task_done]** (95adc85): Completed T-016: AADR-10 S2: Build 2-Zone skill SSOT (incl. ste80-humanizer), gitignored projection, dev-pipeline QAReview, M1 lock
 - `2026-12-16T07:11:06` **[task_started]** (a105703): Started T-003: AADR-01: Implement isolated ba-pipeline plugin, ac_contract.v1.json, and HITL-1 approval_lock + .sig
 - `2026-12-16T07:11:07` **[task_done]** (a105703): Completed T-003: AADR-01: Implement isolated ba-pipeline plugin, ac_contract.v1.json, and HITL-1 approval_lock + .sig
@@ -24,3 +22,5 @@
 - `2026-12-16T07:23:55` **[task_done]** (81ac6de): Completed T-001a: AADR-08 Part A1: Register base odoo-stack/plugin.json and implement docs_pkg/{facts,diff,aggregate}
 - `2026-12-16T07:28:52` **[task_started]** (a44243b): Started T-001b: AADR-08 Part A2: Implement docs_pkg/{cli,render,gate} (DOCS-001..007/009, EndOfTask, CLI)
 - `2026-12-16T07:28:53` **[task_done]** (a44243b): Completed T-001b: AADR-08 Part A2: Implement docs_pkg/{cli,render,gate} (DOCS-001..007/009, EndOfTask, CLI)
+- `2026-12-16T07:35:10` **[task_started]** (83f53d3): Started T-021: AADR-08 Part B: Implement release/check_release/review_hooks, register AADR-08/ReleaseValidate/Review*, and sync S8
+- `2026-12-16T07:35:10` **[task_done]** (83f53d3): Completed T-021: AADR-08 Part B: Implement release/check_release/review_hooks, register AADR-08/ReleaseValidate/Review*, and sync S8
