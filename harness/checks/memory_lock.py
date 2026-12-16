@@ -22,6 +22,7 @@ from harness.checks.ba_diagram_gate import (
 from harness.checks.freeze_lock import (
     FROZEN_FILES,
     FROZEN_PREFIXES,
+    sha256_file_normalized,
 )
 from harness.checks.odoo19_structural import Violation
 from harness.config import get_specs_dir, load_harness_config
@@ -65,7 +66,7 @@ def _rel_posix(path: Path, root: Path) -> str:
 
 
 def _sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest().lower()
+    return sha256_file_normalized(path)
 
 
 def _normalized_text_hash(text: str) -> str:

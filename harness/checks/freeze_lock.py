@@ -52,6 +52,7 @@ def _git_lines(repo_root: Path, args: list[str]) -> list[str]:
     proc = subprocess.run(
         ["git", *args],
         cwd=str(repo_root),
+        check=False,
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -98,6 +99,14 @@ def check_harness_write_lock(repo_root: Path) -> list[Violation]:
                 )
             )
     return violations
+
+
+def sha256_file_normalized(path: Path) -> str:
+    """Compute SHA-256 over LF-normalized bytes for text files, raw bytes for binaries."""
+    raw = path.read_bytes()
+    if b"\x00" not in raw:
+        raw = raw.replace(b"\r\n", b"\n")
+    return hashlib.sha256(raw).hexdigest().lower()
 
 
 def verify_harness_lock_file(
@@ -160,7 +169,7 @@ def verify_harness_lock_file(
                 )
             )
             continue
-        actual_hash = hashlib.sha256(target_file.read_bytes()).hexdigest().lower()
+        actual_hash = sha256_file_normalized(target_file)
         if actual_hash != expected_hash:
             violations.append(
                 Violation(

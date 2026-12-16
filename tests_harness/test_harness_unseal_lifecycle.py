@@ -8,6 +8,7 @@ from pathlib import Path
 
 import yaml
 
+from harness.checks.freeze_lock import verify_harness_lock_file
 from harness.checks.memory_lock import (
     approve_artifact,
     check_memory_integrity,
@@ -106,3 +107,19 @@ def test_pretool_blocks_agent_harness_unlock_and_cli_parses() -> None:
     assert ns_u.command == "harness" and ns_u.harness_action == "unlock" and ns_u.reason == "dev"
     ns_s = parser.parse_args(["harness", "status", "--json"])
     assert ns_s.command == "harness" and ns_s.harness_action == "status"
+
+
+def test_lock_hashes_are_eol_invariant_between_lf_and_crlf(tmp_path: Path) -> None:
+    """HARNESS_LOCK and approvals.jsonl checksums stay invariant across LF and CRLF."""
+    root = _setup_repo(tmp_path)
+    approve_artifact(root, "harness", approved_by="@human")
+    cfg_p = root / "harness" / "config.yaml"
+    lf_bytes = cfg_p.read_bytes().replace(b"\r\n", b"\n")
+    cfg_p.write_bytes(lf_bytes.replace(b"\n", b"\r\n"))
+
+    assert verify_harness_lock_file(root) == []
+    assert check_memory_integrity(root) == []
+
+    cfg_p.write_bytes(lf_bytes + b"\n# real tamper\n")
+    assert any(v.rule_id == "FREEZE-HASH-001" for v in verify_harness_lock_file(root))
+    assert any(v.rule_id == "MEM-HASH-001" for v in check_memory_integrity(root))
