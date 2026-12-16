@@ -15,7 +15,8 @@
   "forbidden_writes": [
     "docs/06_project/module_releases.jsonl",
     "docs/06_project/modules/*/releases/*.facts.json",
-    "02_modules/*/*/readme/HISTORY.md"
+    "02_modules/*/*/readme/HISTORY.md",
+    "harness/plugins/odoo-stack/approved_dependencies.json"
   ],
   "skills": [
     "skills/odoo-auto-develop/SKILL.md",
@@ -27,7 +28,8 @@
   "schemas": [
     "schemas/facts.v1.json",
     "schemas/tech_index.v1.json",
-    "schemas/design_contract.v1.json"
+    "schemas/design_contract.v1.json",
+    "schemas/approved_dependencies.v1.json"
   ],
   "hook_handlers": [
     {
@@ -43,6 +45,18 @@
       "timeout_ms": 30000
     },
     {
+      "event": "AADR-03",
+      "entrypoint": "dep_pkg/runner.py:run_aadr03",
+      "priority": 10,
+      "timeout_ms": 60000
+    },
+    {
+      "event": "OuterFence",
+      "entrypoint": "dep_pkg/runner.py:run_outer_fence",
+      "priority": 20,
+      "timeout_ms": 60000
+    },
+    {
       "event": "VerifyFast",
       "entrypoint": "docs_pkg/gate.py:run_verify_fast",
       "priority": 20
@@ -51,6 +65,12 @@
       "event": "EndOfTask",
       "entrypoint": "docs_pkg/gate.py:run_end_of_task",
       "priority": 20,
+      "timeout_ms": 60000
+    },
+    {
+      "event": "EndOfTask",
+      "entrypoint": "dep_pkg/runner.py:run_end_of_task",
+      "priority": 30,
       "timeout_ms": 60000
     },
     {
@@ -88,6 +108,16 @@
       "subcommand": "extract-design",
       "entrypoint": "scripts/design_extractor.py:cli_extract_design",
       "description": "Extract Odoo base design cache and unit design_contract.json (AADR-02)"
+    },
+    {
+      "subcommand": "check-deps",
+      "entrypoint": "dep_pkg/runner.py:cli_check_deps",
+      "description": "Validate DEP-001..009 Core boundary, DAG, layering, and coupling footprint"
+    },
+    {
+      "subcommand": "init-base",
+      "entrypoint": "dep_pkg/runner.py:cli_init_base",
+      "description": "Record or lock .harness/core_baseline.json for 01_base/ (DEP-001)"
     }
   ],
   "approve_targets": [

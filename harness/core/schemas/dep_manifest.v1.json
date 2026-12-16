@@ -8,9 +8,15 @@
     "schema_version": {"const": 1},
     "task_id": {"type": "string", "minLength": 1},
     "target_unit": {"type": "string", "minLength": 1},
+    "approval_lock_sha256": {"type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$"},
     "status": {"enum": ["PASS", "FAIL"]},
     "allowed_depends": {"type": "array", "items": {"type": "string"}},
     "transitive_dep_paths": {"type": "array", "items": {"type": "string"}},
+    "circular_dependencies": {"type": "array"},
+    "layer_violations": {"type": "array"},
+    "hidden_coupling_violations": {"type": "array"},
+    "redundant_dependencies": {"type": "array"},
+    "contract_drift_dependencies": {"type": "array"},
     "violations": {"type": "array"},
     "stack_extensions": {"type": "object"}
   }

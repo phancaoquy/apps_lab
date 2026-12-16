@@ -5,17 +5,15 @@
 ## Summary
 
 - Tracked features: **0**
-- Tasks completed: **14/31**
+- Tasks completed: **15/31**
 - Architecture Decision Records: **12**
 
 ## Active & Ready Tasks
 
-- `[READY]` **T-004a** (`-`): AADR-03 Part A: Implement dep_pkg/* (DEP-001..009, 01_base, layering, footprint), check-deps, OuterFence/EndOfTask
+- `[READY]` **T-004b** (`-`): AADR-03 Part B: Implement odoo-stack BA-ENUM/BA-DEP hooks (AADR-01:AC-04), scaffold, and detect-version
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-16T07:12:47` **[approval]** (81ac6de): Approved harness:harness v14 by @phancaoquy (7bf9ddd25705)
-- `2026-12-16T07:23:55` **[task_started]** (81ac6de): Started T-001a: AADR-08 Part A1: Register base odoo-stack/plugin.json and implement docs_pkg/{facts,diff,aggregate}
 - `2026-12-16T07:23:55` **[task_done]** (81ac6de): Completed T-001a: AADR-08 Part A1: Register base odoo-stack/plugin.json and implement docs_pkg/{facts,diff,aggregate}
 - `2026-12-16T07:28:52` **[task_started]** (a44243b): Started T-001b: AADR-08 Part A2: Implement docs_pkg/{cli,render,gate} (DOCS-001..007/009, EndOfTask, CLI)
 - `2026-12-16T07:28:53` **[task_done]** (a44243b): Completed T-001b: AADR-08 Part A2: Implement docs_pkg/{cli,render,gate} (DOCS-001..007/009, EndOfTask, CLI)
@@ -24,3 +22,5 @@
 - `2026-12-16T07:45:27` **[approval]** (cacade5): Approved harness:harness v15 by @phancaoquy (23ffaeec9be6)
 - `2026-12-16T08:28:48` **[task_started]** (9b6a4d9): Started T-002: AADR-02: Implement owl_scss design_contract extractor, DesignValidate hook, and HITL-2 approve design .sig
 - `2026-12-16T08:28:49` **[task_done]** (9b6a4d9): Completed T-002: AADR-02: Implement owl_scss design_contract extractor, DesignValidate hook, and HITL-2 approve design .sig
+- `2026-12-16T08:34:59` **[task_started]** (36f7b5b): Started T-004a: AADR-03 Part A: Implement dep_pkg/* (DEP-001..009, 01_base, layering, footprint), check-deps, OuterFence/EndOfTask
+- `2026-12-16T08:35:00` **[task_done]** (36f7b5b): Completed T-004a: AADR-03 Part A: Implement dep_pkg/* (DEP-001..009, 01_base, layering, footprint), check-deps, OuterFence/EndOfTask

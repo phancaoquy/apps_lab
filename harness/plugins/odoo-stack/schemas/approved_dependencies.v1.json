@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Approved External Dependencies Whitelist (AADR-03)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "approved_by", "python_packages", "bin_packages"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "approved_by": {"type": "string", "minLength": 1},
+    "python_packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "specifier", "decision_id"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "specifier": {"type": "string", "minLength": 1},
+          "decision_id": {"type": "string", "pattern": "^DEC-\\d{4}-\\d{3}$"}
+        }
+      }
+    },
+    "bin_packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "decision_id"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "decision_id": {"type": "string", "pattern": "^DEC-\\d{4}-\\d{3}$"}
+        }
+      }
+    }
+  }
+}

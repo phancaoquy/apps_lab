@@ -303,7 +303,7 @@
       "phase": "Phase C (AADR-03 Part A \u2014 Dep DAG)",
       "target": "harness/plugins/odoo-stack/{dep_pkg/{base_integrity,graph,layering,footprint,runner}.py,approved_dependencies.json}",
       "title": "AADR-03 Part A: Implement dep_pkg/* (DEP-001..009, 01_base, layering, footprint), check-deps, OuterFence/EndOfTask",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-03:AC-01",
         "AADR-03:AC-02",
@@ -323,7 +323,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-09T09:45:10+00:00",
-      "updated_utc": "2026-12-16T02:58:00+00:00"
+      "updated_utc": "2026-12-16T08:35:00+00:00",
+      "done_snapshot_hash": "a492a664fa2426acab3a3f91f3385ef63a74378dbd4b8685f0c7ba7d067e3353"
     },
     {
       "id": "T-004b",
