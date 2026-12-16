@@ -129,7 +129,7 @@
       "phase": "Phase 0 (AADR-00 S2b \u2014 Core Hook Guard)",
       "target": "harness/hooks/pre_tool_guard/{__init__,run_command_parser,path_scope,attr_dispatch}.py",
       "title": "AADR-00 S2b: Wire Core pre_tool_guard/ (<=500 SLOC/file, cedarpy FFI, RunCommand, NTFS, PreToolUse)",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-00:AC-11"
       ],
@@ -138,7 +138,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-15T20:05:00+00:00",
-      "updated_utc": "2026-12-15T20:05:00+00:00"
+      "updated_utc": "2026-12-16T06:53:09+00:00",
+      "done_snapshot_hash": "df1f24dc647ffed15a7fb3dec7a07e4ba46226a2f825d382443e5ef297fefcf1"
     },
     {
       "id": "T-013",

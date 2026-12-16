@@ -11,11 +11,11 @@
   "odoo-guardrails": {
     "PreToolUse": [
       {
-        "matcher": "write_file|edit_file|run_command",
+        "matcher": "write_file|edit_file|read_file|run_command",
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --no-sync --project .. python ../harness/hooks/pre_tool_guard.py",
+            "command": "uv run --no-sync --project .. python -m harness.hooks.pre_tool_guard",
             "timeout": 10
           }
         ]

@@ -16,7 +16,7 @@
 | `T-020b` | `done` | `-` | T-020a | AADR-07 S2b: Implement Core validate_contract/ (<=500 SLOC/file) and ICodeSearch + context_packer |
 | `T-011` | `done` | `-` | T-020b | AADR-00 S1: Implement P-TLA verifier proving 03_orchestrator_fsm.mmd, fsm_trace.jsonl, and sabotage |
 | `T-012` | `done` | `-` | T-011 | AADR-00 S2a: Author Core core.{cedar,cedarschema.json}, additive cedar_schemas[] merge, and P-CEDAR sabotage |
-| `T-012b` | `todo` | `-` | T-012 | AADR-00 S2b: Wire Core pre_tool_guard/ (<=500 SLOC/file, cedarpy FFI, RunCommand, NTFS, PreToolUse) |
+| `T-012b` | `done` | `-` | T-012 | AADR-00 S2b: Wire Core pre_tool_guard/ (<=500 SLOC/file, cedarpy FFI, RunCommand, NTFS, PreToolUse) |
 | `T-013` | `todo` | `-` | T-012b | AADR-00 S3: Implement P-Z3 SMT solver over Core contracts/schemas/Cedar and seal M0 lock |
 | `T-016` | `todo` | `-` | T-013 | AADR-10 S2: Build 2-Zone skill SSOT (incl. ste80-humanizer), gitignored projection, dev-pipeline QAReview, M1 lock |
 | `T-003` | `todo` | `-` | T-016 | AADR-01: Implement isolated ba-pipeline plugin, ac_contract.v1.json, and HITL-1 approval_lock + .sig |

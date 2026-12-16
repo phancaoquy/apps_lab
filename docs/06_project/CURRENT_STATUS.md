@@ -5,17 +5,15 @@
 ## Summary
 
 - Tracked features: **0**
-- Tasks completed: **6/31**
+- Tasks completed: **7/31**
 - Architecture Decision Records: **12**
 
 ## Active & Ready Tasks
 
-- `[READY]` **T-012b** (`-`): AADR-00 S2b: Wire Core pre_tool_guard/ (<=500 SLOC/file, cedarpy FFI, RunCommand, NTFS, PreToolUse)
+- `[READY]` **T-013** (`-`): AADR-00 S3: Implement P-Z3 SMT solver over Core contracts/schemas/Cedar and seal M0 lock
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-16T06:17:01` **[task_started]** (a1af57c): Started T-020a: AADR-07 S2a: Implement SQLite StateStore (fsm/store.py) and per-unit decisions_store.py per aadr-07
-- `2026-12-16T06:17:43` **[task_done]** (a1af57c): Completed T-020a: AADR-07 S2a: Implement SQLite StateStore (fsm/store.py) and per-unit decisions_store.py per aadr-07
 - `2026-12-16T06:24:13` **[approval]** (ce040e0): Approved harness:harness v11 by @phancaoquy (bdbd642e813e)
 - `2026-12-16T06:24:14` **[task_started]** (ce040e0): Started T-020b: AADR-07 S2b: Implement Core validate_contract/ (<=500 SLOC/file) and ICodeSearch + context_packer
 - `2026-12-16T06:24:15` **[task_done]** (ce040e0): Completed T-020b: AADR-07 S2b: Implement Core validate_contract/ (<=500 SLOC/file) and ICodeSearch + context_packer
@@ -24,3 +22,5 @@
 - `2026-12-16T06:36:02` **[task_done]** (ec154bb): Completed T-011: AADR-00 S1: Implement P-TLA verifier proving 03_orchestrator_fsm.mmd, fsm_trace.jsonl, and sabotage
 - `2026-12-16T06:47:51` **[task_started]** (005279f): Started T-012: AADR-00 S2a: Author Core core.{cedar,cedarschema.json}, additive cedar_schemas[] merge, and P-CEDAR sabotage
 - `2026-12-16T06:47:52` **[task_done]** (005279f): Completed T-012: AADR-00 S2a: Author Core core.{cedar,cedarschema.json}, additive cedar_schemas[] merge, and P-CEDAR sabotage
+- `2026-12-16T06:53:09` **[task_started]** (c350c93): Started T-012b: AADR-00 S2b: Wire Core pre_tool_guard/ (<=500 SLOC/file, cedarpy FFI, RunCommand, NTFS, PreToolUse)
+- `2026-12-16T06:53:09` **[task_done]** (c350c93): Completed T-012b: AADR-00 S2b: Wire Core pre_tool_guard/ (<=500 SLOC/file, cedarpy FFI, RunCommand, NTFS, PreToolUse)
