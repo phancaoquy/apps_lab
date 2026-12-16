@@ -651,7 +651,7 @@
       "phase": "Phase C Optional (AADR-10 S3)",
       "target": "harness/plugins/odoo-i18n/",
       "title": "AADR-10 S3: Implement optional odoo-i18n plugin (priority 30 on shared hooks, I18N-001..005, i18n sync, post-M2 re-seal)",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-10:AC-10",
         "AADR-10:AC-11",
@@ -664,7 +664,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-10T10:00:18+00:00",
-      "updated_utc": "2026-12-15T20:05:00+00:00"
+      "updated_utc": "2026-12-16T09:41:32+00:00",
+      "done_snapshot_hash": "3b8f99382ac6d22ec662fd37d801aa72becc5b6b6368870f756c096e71572887"
     }
   ]
 }

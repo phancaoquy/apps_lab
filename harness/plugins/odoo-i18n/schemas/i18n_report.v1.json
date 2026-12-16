@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Odoo i18n Parity & Translation Report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "task_id",
+    "target_unit",
+    "pot_path",
+    "pot_sha256",
+    "pot_drift",
+    "main_commit_count",
+    "initiate_grace_applied",
+    "locales",
+    "status"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "task_id": { "type": "string", "minLength": 1 },
+    "target_unit": { "type": "string", "minLength": 1 },
+    "pot_path": { "type": "string", "minLength": 1 },
+    "pot_sha256": { "type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$" },
+    "pot_drift": { "type": "boolean" },
+    "main_commit_count": { "type": "integer", "minimum": 0 },
+    "initiate_grace_applied": { "type": "boolean" },
+    "locales": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lang",
+          "po_path",
+          "total_entries",
+          "untranslated_count",
+          "fuzzy_count",
+          "msgfmt_ok",
+          "oca_po_ok"
+        ],
+        "properties": {
+          "lang": { "type": "string", "minLength": 1 },
+          "po_path": { "type": "string", "minLength": 1 },
+          "total_entries": { "type": "integer", "minimum": 0 },
+          "untranslated_count": { "type": "integer", "minimum": 0 },
+          "fuzzy_count": { "type": "integer", "minimum": 0 },
+          "msgfmt_ok": { "type": "boolean" },
+          "oca_po_ok": { "type": "boolean" }
+        }
+      }
+    },
+    "status": { "enum": ["PASS", "WARN", "ERROR"] }
+  }
+}

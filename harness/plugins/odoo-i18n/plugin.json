@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "id": "odoo-i18n",
+  "version": "1.0.0",
+  "kind": "i18n",
+  "requires_stage2": false,
+  "depends_on": ["odoo-stack"],
+  "skills": ["skills/odoo-i18n/SKILL.md"],
+  "schemas": ["schemas/i18n_report.v1.json"],
+  "run_feedback_globs": ["i18n_pot_diff.txt"],
+  "hook_handlers": [
+    {
+      "event": "VerifyFast",
+      "entrypoint": "scripts/i18n_check.py:run_verify_fast",
+      "priority": 30
+    },
+    {
+      "event": "EndOfTask",
+      "entrypoint": "scripts/i18n_check.py:run_end_of_task",
+      "priority": 40,
+      "timeout_ms": 60000
+    },
+    {
+      "event": "VerifyFull",
+      "entrypoint": "scripts/i18n_extract.py:run_verify_full",
+      "priority": 30,
+      "timeout_ms": 60000
+    },
+    {
+      "event": "ReviewRender",
+      "entrypoint": "scripts/i18n_check.py:run_review_render",
+      "priority": 30,
+      "timeout_ms": 15000
+    }
+  ],
+  "cli_commands": [
+    {
+      "subcommand": "i18n",
+      "entrypoint": "scripts/i18n_sync.py:main",
+      "description": "Odoo i18n check and sync (I18N-001..005)"
+    }
+  ],
+  "allowed_commands": [
+    {
+      "cmd": "odoo-harness",
+      "allow_subcommand": ["i18n sync"],
+      "allow_stages": ["AADR04_EXEC_LOOP"],
+      "allow_unit_arg": true,
+      "allow_flags": ["--json"],
+      "require_paths": true,
+      "allow_paths": [
+        "<target_unit_path>/i18n/*.pot",
+        "<target_unit_path>/i18n/*.po"
+      ],
+      "mutating_paths": [
+        "<target_unit_path>/i18n/*.pot",
+        "<target_unit_path>/i18n/*.po"
+      ],
+      "scoped_mutating": true
+    }
+  ]
+}
