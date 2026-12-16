@@ -453,7 +453,7 @@
       "phase": "Phase C (AADR-05 Part A \u2014 Core Proof Kernel)",
       "target": "harness/core/verify/{runner,fast_tier,full_tier,golden_runner}.py",
       "title": "AADR-05 Part A: Implement Core verify/* kernel, stripped golden_runner, proof_state.v1.json, and 2x idempotency",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-05:AC-01",
         "AADR-05:AC-02",
@@ -467,7 +467,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-09T09:45:11+00:00",
-      "updated_utc": "2026-12-15T20:05:00+00:00"
+      "updated_utc": "2026-12-16T09:04:24+00:00",
+      "done_snapshot_hash": "a33fc3a37265a8fccb63763f7de70a55fc254f982e5826252752a27962b840a7"
     },
     {
       "id": "T-025a",

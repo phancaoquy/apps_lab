@@ -1,35 +1,171 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Kernel Proof State (oneOf Proved | Fail)",
+  "title": "Kernel Proof State (oneOf ProvedPayload | FailDeltaPayload)",
   "oneOf": [
     {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema_version", "task_id", "status", "commit_sha", "unit_ac", "stack_unit", "passed_test_nodes", "dep_manifest_sha256", "media_sha256", "stack_extensions"],
+      "required": [
+        "schema_version",
+        "task_id",
+        "commit_sha",
+        "approval_lock_sha256",
+        "dep_manifest_sha256",
+        "static_gate_sha256",
+        "precheck_passed",
+        "evidence_dir",
+        "media_sha256",
+        "status",
+        "idempotency",
+        "quantitative_proof",
+        "stack_extensions"
+      ],
       "properties": {
         "schema_version": {"const": 1},
         "task_id": {"type": "string", "minLength": 1},
-        "status": {"const": "PROVED"},
         "commit_sha": {"type": "string", "pattern": "^[a-f0-9]{7,40}$"},
-        "unit_ac": {"type": "object"},
-        "stack_unit": {"type": ["object", "null"]},
-        "passed_test_nodes": {"type": "array", "items": {"type": "string"}},
-        "executed_golden_ac_ids": {"type": "array", "items": {"type": "string"}},
+        "approval_lock_sha256": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
         "dep_manifest_sha256": {"type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$"},
+        "static_gate_sha256": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+        "precheck_passed": {"type": ["boolean", "null"]},
+        "evidence_dir": {"type": ["string", "null"]},
         "media_sha256": {"type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$"},
+        "status": {"const": "PROVED"},
+        "idempotency": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["runs_executed", "run_diff_empty", "orphaned_dbs"],
+          "properties": {
+            "runs_executed": {"type": "integer", "minimum": 2},
+            "run_diff_empty": {"const": true},
+            "orphaned_dbs": {"const": 0}
+          }
+        },
+        "quantitative_proof": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "unit_ac",
+            "stack_unit",
+            "passed_test_nodes",
+            "property_invariants",
+            "golden_fixtures",
+            "ui_ux_metrics"
+          ],
+          "properties": {
+            "unit_ac": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["passed", "failed", "skipped", "errors"],
+              "properties": {
+                "passed": {"type": "integer", "minimum": 0},
+                "failed": {"type": "integer", "minimum": 0},
+                "skipped": {"type": "integer", "minimum": 0},
+                "errors": {"type": "integer", "minimum": 0}
+              }
+            },
+            "stack_unit": {
+              "oneOf": [
+                {"type": "null"},
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["passed", "failed", "skipped", "errors"],
+                  "properties": {
+                    "passed": {"type": "integer", "minimum": 0},
+                    "failed": {"type": "integer", "minimum": 0},
+                    "skipped": {"type": "integer", "minimum": 0},
+                    "errors": {"type": "integer", "minimum": 0}
+                  }
+                }
+              ]
+            },
+            "passed_test_nodes": {"type": "array", "items": {"type": "string"}},
+            "property_invariants": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["examples_tested", "executed_property_ac_ids", "counterexamples"],
+              "properties": {
+                "examples_tested": {"type": "integer", "minimum": 0},
+                "executed_property_ac_ids": {"type": "array", "items": {"type": "string"}},
+                "counterexamples": {"type": "integer", "minimum": 0}
+              }
+            },
+            "golden_fixtures": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["datasets_checked", "executed_golden_ac_ids", "cell_mismatches"],
+              "properties": {
+                "datasets_checked": {"type": "integer", "minimum": 0},
+                "executed_golden_ac_ids": {"type": "array", "items": {"type": "string"}},
+                "cell_mismatches": {"type": "integer", "minimum": 0}
+              }
+            },
+            "ui_ux_metrics": {
+              "oneOf": [
+                {"type": "null"},
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "probe_profile",
+                    "console_errors",
+                    "rpc_tracebacks",
+                    "zero_horizontal_overflow",
+                    "wcag_violations_serious_critical",
+                    "token_mismatches",
+                    "measured_cls",
+                    "telemetry_warn_only",
+                    "screenshots"
+                  ],
+                  "properties": {
+                    "probe_profile": {"type": "string", "enum": ["full_design", "smoke"]},
+                    "console_errors": {"type": "integer", "minimum": 0},
+                    "rpc_tracebacks": {"type": "integer", "minimum": 0},
+                    "zero_horizontal_overflow": {"type": "boolean"},
+                    "wcag_violations_serious_critical": {"type": ["integer", "null"], "minimum": 0},
+                    "token_mismatches": {"type": ["integer", "null"], "minimum": 0},
+                    "measured_cls": {"type": ["number", "null"], "minimum": 0.0},
+                    "telemetry_warn_only": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["p95_scroll_frame_ms", "pixel_diff_pct"],
+                      "properties": {
+                        "p95_scroll_frame_ms": {"type": ["number", "null"]},
+                        "pixel_diff_pct": {"type": ["number", "null"]}
+                      }
+                    },
+                    "screenshots": {"type": "array", "items": {"type": "string"}}
+                  }
+                }
+              ]
+            }
+          }
+        },
         "stack_extensions": {"type": "object"}
       }
     },
     {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema_version", "task_id", "status", "commit_sha", "active_goal"],
+      "required": ["schema_version", "task_id", "commit_sha", "failed_tier", "status", "active_goal"],
       "properties": {
         "schema_version": {"const": 1},
         "task_id": {"type": "string", "minLength": 1},
-        "status": {"const": "FAIL"},
         "commit_sha": {"type": ["string", "null"], "pattern": "^[a-f0-9]{7,40}$"},
-        "active_goal": {"type": "string", "minLength": 1, "maxLength": 900}
+        "failed_tier": {"type": "string", "enum": ["fast", "full"]},
+        "status": {"const": "FAIL"},
+        "active_goal": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rule_id", "location", "message", "hint"],
+          "properties": {
+            "rule_id": {"type": "string", "minLength": 1},
+            "location": {"type": "string"},
+            "message": {"type": "string", "maxLength": 400},
+            "hint": {"type": "string", "maxLength": 300}
+          }
+        }
       }
     }
   ]

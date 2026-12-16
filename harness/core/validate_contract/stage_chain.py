@@ -53,8 +53,12 @@ def validate_stage_chain(run_dir: Path, schemas: dict[str, dict[str, Any]]) -> l
     errors.extend(validate_artifact(schemas["review_decision"], dec))
     if proof.get("status") != "PROVED":
         errors.append(f"proof_state.status is {proof.get('status')!r}, expected 'PROVED'")
-    unit_ac = proof.get("unit_ac") or {}
-    if not unit_ac or any(v != "PASS" for v in unit_ac.values()):
+    qp = proof.get("quantitative_proof") or {}
+    unit_ac = qp.get("unit_ac") if qp else (proof.get("unit_ac") or {})
+    if qp and isinstance(unit_ac, dict):
+        if int(unit_ac.get("failed", 0)) != 0 or int(unit_ac.get("skipped", 0)) != 0 or int(unit_ac.get("errors", 0)) != 0:
+            errors.append("proof_state.quantitative_proof.unit_ac must have 0 failed/skipped/errors")
+    elif not unit_ac or any(v != "PASS" for v in unit_ac.values()):
         errors.append("proof_state.unit_ac must be non-empty and all PASS")
     if dec.get("proof_state_sha256") != sha256_file(proof_path):
         errors.append("review_decision.proof_state_sha256 mismatch")

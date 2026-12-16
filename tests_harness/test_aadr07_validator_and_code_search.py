@@ -51,10 +51,20 @@ def _setup_bridge_repo(tmp_path: Path) -> tuple[Path, Path, str, str, str]:
 
 def _write_bridge_contracts(run_dir: Path, w_sha: str, m_sha: str, deploy_sha: str, *, release_ok: bool = True) -> bv.BridgeInput:
     run_dir.mkdir(parents=True, exist_ok=True)
+    zero_sha = "sha256:" + "0" * 64
     proof = {
-        "schema_version": 1, "task_id": "T-1", "status": "PROVED", "commit_sha": w_sha,
-        "unit_ac": {"AC-01": "PASS"}, "stack_unit": None, "passed_test_nodes": ["tests/test_x.py::test_a"],
-        "dep_manifest_sha256": None, "media_sha256": None, "stack_extensions": {},
+        "schema_version": 1, "task_id": "T-1", "commit_sha": w_sha,
+        "approval_lock_sha256": zero_sha, "dep_manifest_sha256": None, "static_gate_sha256": zero_sha,
+        "precheck_passed": None, "evidence_dir": None, "media_sha256": None, "status": "PROVED",
+        "idempotency": {"runs_executed": 2, "run_diff_empty": True, "orphaned_dbs": 0},
+        "quantitative_proof": {
+            "unit_ac": {"passed": 1, "failed": 0, "skipped": 0, "errors": 0},
+            "stack_unit": None, "passed_test_nodes": ["tests/test_x.py::test_a"],
+            "property_invariants": {"examples_tested": 0, "executed_property_ac_ids": [], "counterexamples": 0},
+            "golden_fixtures": {"datasets_checked": 0, "executed_golden_ac_ids": [], "cell_mismatches": 0},
+            "ui_ux_metrics": None,
+        },
+        "stack_extensions": {},
     }
     proof_path = run_dir / "proof_state.json"
     proof_path.write_text(json.dumps(proof), encoding="utf-8")

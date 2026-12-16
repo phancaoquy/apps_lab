@@ -1878,6 +1878,11 @@ def _run_stage_validate(root: Path, stage: str, unit: str | None) -> int:
 
     from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
 
+    if stage == "AADR-05":
+        from harness.core.verify.runner import validate_aadr05_stage
+
+        return validate_aadr05_stage(root, unit or "")
+
     event = {"AADR-02": "DesignValidate"}.get(stage, stage)
     plugins = load_enabled_plugins(root)
     pmap = {p.plugin_id: p for p in plugins}
