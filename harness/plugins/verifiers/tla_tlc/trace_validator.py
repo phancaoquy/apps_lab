@@ -10,6 +10,7 @@ from typing import Any
 import yaml
 
 STATE_BLOCK_RE = re.compile(r"^\s*state\s+([A-Za-z0-9_]+)\s*\{\s*$")
+CHOICE_RE = re.compile(r"^\s*state\s+([A-Za-z0-9_]+)\s+<<choice>>\s*$")
 EDGE_RE = re.compile(r"^\s*(\[\*\]|[A-Za-z0-9_]+)\s*-->\s*(\[\*\]|[A-Za-z0-9_]+)")
 POST_HITL1 = {
     "AADR02_DESIGN_GATE", "AADR03_DEP_GATE", "AADR04_DEBUG_GATE", "AADR04_EXEC_LOOP",
@@ -19,12 +20,15 @@ PRE_DEPLOY = {"AADR07_DEPLOY", "DONE"}
 
 
 def parse_fsm_transitions(mmd_path: Path) -> set[tuple[str, str]]:
-    """Parse directed edges from Complete 03_orchestrator_fsm.mmd expanding composite blocks."""
+    """Parse directed edges from 03_orchestrator_fsm.mmd expanding composites & collapsing <<choice>>."""
     raw: list[tuple[str, str]] = []
     composites: dict[str, set[str]] = {}
+    choices: set[str] = set()
     stack: list[str] = []
     for line in mmd_path.read_text(encoding="utf-8").splitlines():
-        if bm := STATE_BLOCK_RE.match(line):
+        if cm := CHOICE_RE.match(line):
+            choices.add(cm.group(1))
+        elif bm := STATE_BLOCK_RE.match(line):
             composites.setdefault(bm.group(1), set())
             stack.append(bm.group(1))
         elif line.strip() == "}" and stack:
@@ -34,9 +38,14 @@ def parse_fsm_transitions(mmd_path: Path) -> set[tuple[str, str]]:
             raw.append((src, dst))
             if stack:
                 composites[stack[-1]].update(n for n in (src, dst) if n != "[*]")
-    edges: set[tuple[str, str]] = set()
+    expanded: set[tuple[str, str]] = set()
     for src, dst in raw:
-        edges.update((s, d) for s in composites.get(src, {src}) for d in composites.get(dst, {dst}))
+        expanded.update((s, d) for s in composites.get(src, {src}) for d in composites.get(dst, {dst}))
+    edges = {e for e in expanded if e[0] not in choices and e[1] not in choices}
+    for ch in choices:
+        ins = [s for s, d in expanded if d == ch]
+        outs = [d for s, d in expanded if s == ch]
+        edges.update((s, d) for s in ins for d in outs)
     return edges
 
 

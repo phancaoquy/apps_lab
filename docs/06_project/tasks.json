@@ -562,7 +562,7 @@
       "phase": "Phase C (AADR-07 Part A2 \u2014 Recovery & Rebase)",
       "target": "harness/core/fsm/{recovery,rebase_helpers}.py",
       "title": "AADR-07 Part A2: Implement FSM recovery, conflict rebase_helpers, and HITL unlock/abort",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-06:AC-06",
         "AADR-07:AC-04",
@@ -576,7 +576,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-16T03:22:00+00:00",
-      "updated_utc": "2026-12-16T03:22:00+00:00"
+      "updated_utc": "2026-12-16T09:21:43+00:00",
+      "done_snapshot_hash": "2ff06dc1546fde1135a8abefa73e24c2f0574f92d2c77da7d7c06e7bfb2bb2d5"
     },
     {
       "id": "T-023",

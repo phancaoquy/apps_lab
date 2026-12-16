@@ -1994,23 +1994,29 @@ def _add_review_parser(sub: argparse._SubParsersAction) -> None:
 
 
 def _cmd_fsm(args: argparse.Namespace) -> int:
-    """Thin Orchestrator FSM CLI (start, status)."""
+    """Thin Orchestrator FSM CLI (start, status, unlock, abort)."""
     from harness.core.fsm.engine import FsmStartOpts, fsm_start, fsm_status
+    from harness.core.fsm.recovery import UnlockOpts, fsm_abort, fsm_unlock
 
     root = get_repo_root()
     if args.fsm_action == "start":
         res = fsm_start(root, args.task_id, FsmStartOpts(target_unit=args.unit, target_env=args.target_env, deployed_baseline=args.deployed_baseline))
+    elif args.fsm_action == "unlock":
+        res = fsm_unlock(root, args.task_id, UnlockOpts(by_user=args.by, deployed_baseline=args.deployed_baseline))
+    elif args.fsm_action == "abort":
+        res = fsm_abort(root, args.task_id, keep_main=bool(args.keep_main), by_user=args.by)
+    else:
+        res = fsm_status(root, task_id=args.task_id)
         if getattr(args, "json_output", False):
             print(json.dumps(res, indent=2))
-        return int(res.get("exit_code", 1))
-    res = fsm_status(root, task_id=args.task_id)
+        return 0
     if getattr(args, "json_output", False):
         print(json.dumps(res, indent=2))
-    return 0
+    return int(res.get("exit_code", 1))
 
 
 def _add_fsm_parser(sub: argparse._SubParsersAction) -> None:
-    """Register `odoo-harness fsm start|status` subcommands."""
+    """Register `odoo-harness fsm start|status|unlock|abort` subcommands."""
     p_fsm = sub.add_parser("fsm", help="Thin Orchestrator FSM state machine")
     fsub = p_fsm.add_subparsers(dest="fsm_action", required=True)
     p_fs = fsub.add_parser("start", help="Start a tracked unit execution")
@@ -2020,6 +2026,20 @@ def _add_fsm_parser(sub: argparse._SubParsersAction) -> None:
     p_fs.add_argument("--deployed-baseline", default=None)
     p_fs.add_argument("--json", dest="json_output", action="store_true")
     p_fs.set_defaults(func=_cmd_fsm)
+
+    p_fu = fsub.add_parser("unlock", help="HITL-3 unlock CIRCUIT_OPEN via RESUME_ROUTER")
+    p_fu.add_argument("task_id", help="Task ID")
+    p_fu.add_argument("--by", required=True, help="Human actor")
+    p_fu.add_argument("--deployed-baseline", default=None)
+    p_fu.add_argument("--json", dest="json_output", action="store_true")
+    p_fu.set_defaults(func=_cmd_fsm)
+
+    p_fa = fsub.add_parser("abort", help="Abort task and reclaim locks")
+    p_fa.add_argument("task_id", help="Task ID")
+    p_fa.add_argument("--keep-main", action="store_true")
+    p_fa.add_argument("--by", default=None)
+    p_fa.add_argument("--json", dest="json_output", action="store_true")
+    p_fa.set_defaults(func=_cmd_fsm)
 
     p_fst = fsub.add_parser("status", help="Inspect FSM state")
     p_fst.add_argument("--tid", dest="task_id", default=None)
