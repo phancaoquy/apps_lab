@@ -26,7 +26,7 @@ def _pkg() -> Any:
 def _default_repo_root(raw: str | None) -> Path:
     if raw:
         return Path(raw).resolve()
-    from harness.config import get_repo_root
+    from harness.runner import get_repo_root
 
     return get_repo_root()
 
