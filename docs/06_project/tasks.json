@@ -66,7 +66,7 @@
       "phase": "Foundation (AADR-07b Validator & ICodeSearch)",
       "target": "harness/core/{validate_contract/,adapters/code_search.py}",
       "title": "AADR-07 S2b: Implement Core validate_contract/ (<=500 SLOC/file) and ICodeSearch + context_packer",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-07:AC-01",
         "AADR-07:AC-02",
@@ -78,7 +78,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-15T20:05:00+00:00",
-      "updated_utc": "2026-12-15T20:05:00+00:00"
+      "updated_utc": "2026-12-16T06:24:15+00:00",
+      "done_snapshot_hash": "16ec8906d07678eb56dfeb4ad3bf72c947824c45645904a3dc3d6cbc405f8f9b"
     },
     {
       "id": "T-011",

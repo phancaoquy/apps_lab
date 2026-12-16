@@ -13,7 +13,7 @@
 | `T-015` | `done` | `-` | - | AADR-10 Step 1: Review, prune 38 non-official skills, English-translate BA skills and port 34 curated skills + adversarial-review to generic/agy |
 | `T-000` | `done` | `-` | T-015 | AADR-09/07 S1: Build Core layout, plugin_loader ABI, cli.py, contracts YAML, and 12 Core + 1 verifiers schemas |
 | `T-020a` | `done` | `-` | T-000 | AADR-07 S2a: Implement SQLite StateStore (fsm/store.py) and per-unit decisions_store.py per aadr-07 |
-| `T-020b` | `todo` | `-` | T-020a | AADR-07 S2b: Implement Core validate_contract/ (<=500 SLOC/file) and ICodeSearch + context_packer |
+| `T-020b` | `done` | `-` | T-020a | AADR-07 S2b: Implement Core validate_contract/ (<=500 SLOC/file) and ICodeSearch + context_packer |
 | `T-011` | `todo` | `-` | T-020b | AADR-00 S1: Implement P-TLA verifier proving 03_orchestrator_fsm.mmd, fsm_trace.jsonl, and sabotage |
 | `T-012` | `todo` | `-` | T-011 | AADR-00 S2a: Author Core core.{cedar,cedarschema.json}, additive cedar_schemas[] merge, and P-CEDAR sabotage |
 | `T-012b` | `todo` | `-` | T-012 | AADR-00 S2b: Wire Core pre_tool_guard/ (<=500 SLOC/file, cedarpy FFI, RunCommand, NTFS, PreToolUse) |

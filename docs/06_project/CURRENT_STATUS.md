@@ -5,18 +5,15 @@
 ## Summary
 
 - Tracked features: **0**
-- Tasks completed: **3/31**
+- Tasks completed: **4/31**
 - Architecture Decision Records: **12**
 
 ## Active & Ready Tasks
 
-- `[READY]` **T-020b** (`-`): AADR-07 S2b: Implement Core validate_contract/ (<=500 SLOC/file) and ICodeSearch + context_packer
+- `[READY]` **T-011** (`-`): AADR-00 S1: Implement P-TLA verifier proving 03_orchestrator_fsm.mmd, fsm_trace.jsonl, and sabotage
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-08T09:09:06` **[approval]** (fb610ee): Approved harness:harness v7 by @phancaoquy (35abd413bc7e)
-- `2026-12-10T10:15:40` **[task_done]** (827b650): Completed T-015: AADR-10 Step 1: Review, prune 38 non-official skills, English-translate BA skills and port 34 curated skills + adversarial-review to generic/agy
-- `2026-12-16T04:51:06` **[approval]** (827b650): Approved harness:harness v8 by @phancaoquy (acfdf7b6b7c0)
 - `2026-12-16T04:51:24` **[approval]** (827b650): Approved task:T-000 v1 by @phancaoquy (a84103de0f36)
 - `2026-12-16T05:09:31` **[approval]** (f17267e): Approved harness:harness v9 by @phancaoquy (a1212f96d28f)
 - `2026-12-16T05:12:55` **[task_started]** (21524b0): Started T-000: AADR-09/07 S1: Build Core layout, plugin_loader ABI, cli.py, contracts YAML, and 12 Core + 1 verifiers schemas
@@ -24,3 +21,6 @@
 - `2026-12-16T06:16:59` **[approval]** (a1af57c): Approved harness:harness v10 by @phancaoquy (ef7a2add7e10)
 - `2026-12-16T06:17:01` **[task_started]** (a1af57c): Started T-020a: AADR-07 S2a: Implement SQLite StateStore (fsm/store.py) and per-unit decisions_store.py per aadr-07
 - `2026-12-16T06:17:43` **[task_done]** (a1af57c): Completed T-020a: AADR-07 S2a: Implement SQLite StateStore (fsm/store.py) and per-unit decisions_store.py per aadr-07
+- `2026-12-16T06:24:13` **[approval]** (ce040e0): Approved harness:harness v11 by @phancaoquy (bdbd642e813e)
+- `2026-12-16T06:24:14` **[task_started]** (ce040e0): Started T-020b: AADR-07 S2b: Implement Core validate_contract/ (<=500 SLOC/file) and ICodeSearch + context_packer
+- `2026-12-16T06:24:15` **[task_done]** (ce040e0): Completed T-020b: AADR-07 S2b: Implement Core validate_contract/ (<=500 SLOC/file) and ICodeSearch + context_packer
