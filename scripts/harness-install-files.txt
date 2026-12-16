@@ -27,9 +27,13 @@ harness/core/skills/no-prose/**/*
 harness/core/skills/writing-for-agents/**/*
 .paseo-slp/**/*
 harness/*.py
+harness/aadr_pipeline_contracts.yaml
 harness/config.yaml
 harness/checks/*.py
-harness/hooks/*.py
+harness/core/**/*.py
+harness/core/schemas/*.json
+harness/core/policies/*
+harness/hooks/**/*.py
 harness/standards/*.py
 harness/standards/primitives/*.py
 harness/standards/README.md

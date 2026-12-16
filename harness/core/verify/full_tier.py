@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from harness.core.fsm.store import resolve_harness_dir
 from harness.core.plugin_loader import has_hook, load_enabled_plugins, ordered_handlers
 from harness.core.verify.fast_tier import (
     FastOptions,
@@ -181,7 +182,7 @@ def _run_single_full_pass(root: Path, unit: str, opts: FullOptions) -> tuple[dic
     hyp_hits = [int(n) for n in _HYP_EXAMPLES_RE.findall(py_main["raw"])]
     examples = sum(hyp_hits) if hyp_hits else (100 * len(prop_acs) if prop_acs else 0)
     passed_nodes = sorted({*py_main["nodes"], *py_ac["nodes"], *p_state["passed_nodes"]})
-    run_dir = root / ".harness" / "runs" / opts.task_id
+    run_dir = resolve_harness_dir(root) / "runs" / opts.task_id
     spec_dir = root / "docs" / "02_specs" / unit
     dep_p = run_dir / "dep_manifest.json"
 
@@ -223,11 +224,12 @@ def run_full_tier(repo_root: Path, target_unit: str, opts: FullOptions | None = 
     """Execute 2x idempotent Full Tier verification and emit .harness/runs/<tid>/proof_state.json."""
     opt = opts or FullOptions()
     root = repo_root.resolve()
+    h_dir = resolve_harness_dir(root)
     run1, fail1 = _run_single_full_pass(root, target_unit, opt)
     if fail1 is not None or run1 is None:
         out = fail1 or build_fail_delta(opt.task_id, "full", {"rule_id": "FULL-FAIL", "location": target_unit, "message": "Full tier failed", "hint": "Inspect failure"}, opt.commit_sha)
         if out.get("status") == "FAIL":
-            p = root / ".harness" / "runs" / opt.task_id / "proof_state.json"
+            p = h_dir / "runs" / opt.task_id / "proof_state.json"
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8", newline="\n")
         return out
@@ -238,12 +240,12 @@ def run_full_tier(repo_root: Path, target_unit: str, opts: FullOptions | None = 
 
     if _strip_volatile(run1) != _strip_volatile(run2):
         fail_idemp = build_fail_delta(opt.task_id, "full", {"rule_id": "IDEMPOTENCY-DIFF", "location": target_unit, "message": "Run 1 and Run 2 ProvedPayloads diverged", "hint": "Eliminate non-deterministic test/state side effects"}, opt.commit_sha)
-        p = root / ".harness" / "runs" / opt.task_id / "proof_state.json"
+        p = h_dir / "runs" / opt.task_id / "proof_state.json"
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(fail_idemp, indent=2) + "\n", encoding="utf-8", newline="\n")
         return fail_idemp
 
-    p = root / ".harness" / "runs" / opt.task_id / "proof_state.json"
+    p = h_dir / "runs" / opt.task_id / "proof_state.json"
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(run2, indent=2) + "\n", encoding="utf-8", newline="\n")
     return run2

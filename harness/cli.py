@@ -1862,6 +1862,7 @@ def build_parser() -> argparse.ArgumentParser:
         p_inst.add_argument("target_dir", help="Target consumer repository directory")
         p_inst.add_argument("--mode", choices=["merge", "force"], default="merge")
         p_inst.add_argument("--version", default="auto", help="Target Odoo version or 'auto'")
+        p_inst.add_argument("--plugins", default=None, help="Comma-separated plugin IDs to install/enable")
         p_inst.add_argument("--dry-run", action="store_true", help="Preview without modifying target")
         p_inst.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
         p_inst.set_defaults(func=lambda a, _u=upd: _cmd_install(a, is_update=_u))
@@ -2232,6 +2233,8 @@ def _cmd_install(args: argparse.Namespace, *, is_update: bool = False) -> int:
     from harness.installer import InstallOptions, install_or_update
 
     root = get_repo_root()
+    plugins_raw = getattr(args, "plugins", None)
+    plugins_opt = tuple(p.strip() for p in plugins_raw.split(",") if p.strip()) if plugins_raw else None
     report = install_or_update(
         root,
         Path(args.target_dir),
@@ -2240,6 +2243,7 @@ def _cmd_install(args: argparse.Namespace, *, is_update: bool = False) -> int:
             dry_run=bool(args.dry_run),
             is_update=is_update,
             odoo_version=getattr(args, "version", "auto"),
+            plugins=plugins_opt,
         ),
     )
     if getattr(args, "json_output", False):

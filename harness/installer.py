@@ -38,6 +38,20 @@ class InstallOptions:
     dry_run: bool = False
     is_update: bool = False
     odoo_version: str = "auto"
+    plugins: tuple[str, ...] | None = None
+
+
+_GENERIC_DIRS = (
+    "docs/00_raw_inputs",
+    "docs/01_requirements",
+    "docs/02_specs",
+    "docs/03_adr",
+    "docs/04_plans/active",
+    "docs/04_plans/completed",
+    "docs/05_workflows",
+    "docs/06_project",
+)
+_ODOO_ONLY_PREFIXES = ("harness/standards/", "harness/data/", "docker/", ".pylintrc")
 
 
 @dataclass(frozen=True)
@@ -93,12 +107,51 @@ def _is_excluded_payload(rel_posix: str) -> bool:
     )
 
 
-def expand_install_manifest(source_root: Path) -> list[str]:
-    """Expand scripts/harness-install-files.txt into sorted posix paths."""
+def _resolve_plugins(source_root: Path, requested: tuple[str, ...]) -> list[str]:
+    resolved: list[str] = []
+    queue = list(requested)
+    seen: set[str] = set()
+    while queue:
+        pid = queue.pop(0).strip()
+        if not pid or pid in seen:
+            continue
+        manifest = source_root / "harness" / "plugins" / pid / "plugin.json"
+        if not manifest.is_file():
+            raise ValueError(f"Unknown plugin id {pid!r}: missing {manifest}")
+        seen.add(pid)
+        resolved.append(pid)
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        for dep in data.get("depends_on", []):
+            if str(dep) not in seen:
+                queue.append(str(dep))
+    return resolved
+
+
+def _collect_plugin_files(root: Path, resolved_plugins: list[str] | None) -> list[str]:
+    files: list[str] = []
+    for pid in resolved_plugins or []:
+        p_dir = root / "harness" / "plugins" / pid
+        for match in sorted(p_dir.rglob("*")):
+            if match.is_file():
+                rel = match.resolve().relative_to(root).as_posix()
+                if not _is_excluded_payload(rel):
+                    files.append(rel)
+    return files
+
+
+def expand_install_manifest(
+    source_root: Path,
+    *,
+    plugins: tuple[str, ...] | None = None,
+) -> list[str]:
+    """Expand scripts/harness-install-files.txt (plus optional plugin trees) into sorted posix paths."""
     root = source_root.resolve()
     manifest_file = root / MANIFEST_FILE_REL
     if not manifest_file.is_file():
         raise FileNotFoundError(f"Install manifest not found: {manifest_file}")
+
+    resolved_plugins = _resolve_plugins(root, plugins) if plugins is not None else None
+    include_odoo = resolved_plugins is None or "odoo-stack" in resolved_plugins
 
     selected: set[str] = set()
     for raw in manifest_file.read_text(encoding="utf-8").splitlines():
@@ -109,8 +162,9 @@ def expand_install_manifest(source_root: Path) -> list[str]:
             if not match.is_file():
                 continue
             rel = match.resolve().relative_to(root).as_posix()
-            if not _is_excluded_payload(rel):
+            if not _is_excluded_payload(rel) and (include_odoo or not rel.startswith(_ODOO_ONLY_PREFIXES)):
                 selected.add(rel)
+    selected.update(_collect_plugin_files(root, resolved_plugins))
     return sorted(selected)
 
 
@@ -231,21 +285,61 @@ def _apply_entry(
     return rel, prev_files.get(rel, recorded_sha)
 
 
+def _apply_plugin_config_and_skills(dst: Path, resolved_plugins: list[str], manifest: dict[str, str]) -> None:
+    import yaml
+
+    cfg_path = dst / "harness" / "config.yaml"
+    if cfg_path.is_file():
+        cfg_data = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
+        if isinstance(cfg_data, dict):
+            cfg_data["enabled_plugins"] = resolved_plugins
+            cfg_path.write_text(yaml.safe_dump(cfg_data, sort_keys=False), encoding="utf-8", newline="\n")
+            if "harness/config.yaml" in manifest:
+                manifest["harness/config.yaml"] = _sha256_bytes(cfg_path.read_bytes())
+    if (dst / "harness" / "core" / "skills").is_dir():
+        from harness.core.skill_sync import sync_skills
+
+        sync_skills(dst)
+
+
+def _finalize_version(dst: Path, cfg: InstallOptions, include_odoo: bool) -> str:
+    if not include_odoo:
+        return "generic"
+    from harness.standards import (
+        detect_project_odoo_version,
+        update_config_odoo_version,
+        update_pylint_valid_version,
+        update_pyproject_odoo_version,
+    )
+
+    resolved_ver = cfg.odoo_version.strip()
+    if not resolved_ver or resolved_ver.lower() == "auto":
+        resolved_ver = detect_project_odoo_version(dst).version
+    if not cfg.dry_run:
+        update_config_odoo_version(dst, resolved_ver)
+        update_pylint_valid_version(dst, resolved_ver)
+        update_pyproject_odoo_version(dst, resolved_ver)
+    return resolved_ver
+
+
 def install_or_update(
     source_root: Path,
     target_root: Path,
     *,
     opts: InstallOptions | None = None,
 ) -> InstallReport:
-    """Install or update managed Harness payload into a consumer Odoo repository."""
+    """Install or update managed Harness payload into a consumer repository."""
     cfg = opts or InstallOptions()
     if cfg.mode not in {"merge", "force"}:
         raise ValueError(f"Unsupported mode {cfg.mode!r}; expected 'merge' or 'force'.")
 
     src = source_root.resolve()
     dst = target_root.resolve()
+    resolved_plugins = _resolve_plugins(src, cfg.plugins) if cfg.plugins is not None else None
+    include_odoo = resolved_plugins is None or "odoo-stack" in resolved_plugins
     if not cfg.dry_run:
-        for rel_dir in CONSUMER_DIRS:
+        dirs = CONSUMER_DIRS if include_odoo else _GENERIC_DIRS
+        for rel_dir in dirs:
             (dst / rel_dir).mkdir(parents=True, exist_ok=True)
 
     prev_files = _load_provenance(dst)
@@ -258,27 +352,17 @@ def install_or_update(
         "backed_up": [],
     }
     new_manifest: dict[str, str] = {}
-    for rel in expand_install_manifest(src):
+    for rel in expand_install_manifest(src, plugins=cfg.plugins):
         _, sha = _apply_entry(rel, (src, dst), (prev_files, stamp, cfg), buckets)
         new_manifest[rel] = sha
 
     commit = _source_commit(src)
     prov_path = dst / PROVENANCE_REL
-    from harness.standards import (
-        detect_project_odoo_version,
-        update_config_odoo_version,
-        update_pylint_valid_version,
-        update_pyproject_odoo_version,
-    )
-
-    resolved_ver = cfg.odoo_version.strip()
-    if not resolved_ver or resolved_ver.lower() == "auto":
-        resolved_ver = detect_project_odoo_version(dst).version
+    resolved_ver = _finalize_version(dst, cfg, include_odoo)
 
     if not cfg.dry_run:
-        update_config_odoo_version(dst, resolved_ver)
-        update_pylint_valid_version(dst, resolved_ver)
-        update_pyproject_odoo_version(dst, resolved_ver)
+        if resolved_plugins is not None:
+            _apply_plugin_config_and_skills(dst, resolved_plugins, new_manifest)
         prov_payload: dict[str, Any] = {
             "version": "2.0",
             "odoo_version": resolved_ver,

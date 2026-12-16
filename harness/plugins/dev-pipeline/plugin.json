@@ -13,6 +13,9 @@
     "skills/pr/SKILL.md",
     "skills/tdd/SKILL.md"
   ],
+  "stage_skills": {
+    "AADR04_EXEC_LOOP": ["tdd", "codebase-design", "domain-modeling"]
+  },
   "hook_handlers": [
     {
       "event": "QAReview",

@@ -12,6 +12,9 @@
     "skills/ba-cr/SKILL.md",
     "skills/ba-gap/SKILL.md"
   ],
+  "stage_skills": {
+    "AADR01_WAIT_APPROVAL": ["ba-brd", "ba-gap", "ba-cr", "ba-ask", "ba-activity-swimlane"]
+  },
   "hook_handlers": [
     {
       "event": "AADR-01",

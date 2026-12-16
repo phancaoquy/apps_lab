@@ -625,7 +625,7 @@
       "phase": "Phase C (AADR-09b Completion, Milestone Lock M2)",
       "target": "harness/plugins/{dev-pipeline,deploy-harden}/ + harness/installer.py",
       "title": "AADR-09b: Finalize PLUG-001..005, non-Odoo Branch A E2E, M2 17-schema P-TLA/CEDAR/Z3 re-proof, and HARNESS_LOCK seal",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-09:AC-01",
         "AADR-09:AC-02",
@@ -642,7 +642,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-10T03:19:33+00:00",
-      "updated_utc": "2026-12-15T20:05:00+00:00"
+      "updated_utc": "2026-12-16T09:36:31+00:00",
+      "done_snapshot_hash": "51b458a456cf589f9d5c94aa90388b9fac5e26354d653f098c10a3e2f75c48f1"
     },
     {
       "id": "T-017",

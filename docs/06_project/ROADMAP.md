@@ -39,5 +39,5 @@
 | `T-008b` | `done` | `-` | T-008a | AADR-07 Part A2: Implement FSM recovery, conflict rebase_helpers, and HITL unlock/abort |
 | `T-023` | `done` | `-` | T-008b | AADR-07 Part B: Implement atomic Merge-Train, Branch A/B deploy_receipts, and target-env Auto-Rollback/ROLLBACK_FAILED |
 | `T-018` | `done` | `-` | T-023 | AADR-10 S4: Implement 3-Source Odoo Skill Pipeline reusing core_index, profile.yaml, and 01_base/ ahead of T-009 M2 |
-| `T-009` | `todo` | `-` | T-018 | AADR-09b: Finalize PLUG-001..005, non-Odoo Branch A E2E, M2 17-schema P-TLA/CEDAR/Z3 re-proof, and HARNESS_LOCK seal |
+| `T-009` | `done` | `-` | T-018 | AADR-09b: Finalize PLUG-001..005, non-Odoo Branch A E2E, M2 17-schema P-TLA/CEDAR/Z3 re-proof, and HARNESS_LOCK seal |
 | `T-017` | `todo` | `-` | T-009 | AADR-10 S3: Implement optional odoo-i18n plugin (priority 30 on shared hooks, I18N-001..005, i18n sync, post-M2 re-seal) |
