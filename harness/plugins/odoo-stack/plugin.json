@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "odoo-stack",
+  "version": "1.0.0",
+  "kind": "stack",
+  "requires_stage2": false,
+  "depends_on": [],
+  "unit_path_globs": [
+    "02_modules/apps/*",
+    "02_modules/custom/*"
+  ],
+  "repro_test_globs": [
+    "02_modules/*/*/tests/test_*.py"
+  ],
+  "forbidden_writes": [
+    "docs/06_project/module_releases.jsonl",
+    "docs/06_project/modules/*/releases/*.facts.json",
+    "02_modules/*/*/readme/HISTORY.md"
+  ],
+  "skills": [
+    "skills/odoo-auto-develop/SKILL.md",
+    "skills/odoo-report-design/SKILL.md",
+    "skills/odoo-security-review/SKILL.md",
+    "skills/odoo-testing/SKILL.md",
+    "skills/odoo-ui-design/SKILL.md"
+  ],
+  "schemas": [
+    "schemas/facts.v1.json",
+    "schemas/tech_index.v1.json"
+  ],
+  "tag_template": "{target_unit}-{version}"
+}

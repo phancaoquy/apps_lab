@@ -20,7 +20,7 @@
 | `T-013` | `done` | `-` | T-012b | AADR-00 S3: Implement P-Z3 SMT solver over Core contracts/schemas/Cedar and seal M0 lock |
 | `T-016` | `done` | `-` | T-013 | AADR-10 S2: Build 2-Zone skill SSOT (incl. ste80-humanizer), gitignored projection, dev-pipeline QAReview, M1 lock |
 | `T-003` | `done` | `-` | T-016 | AADR-01: Implement isolated ba-pipeline plugin, ac_contract.v1.json, and HITL-1 approval_lock + .sig |
-| `T-001a` | `todo` | `-` | T-003 | AADR-08 Part A1: Register base odoo-stack/plugin.json and implement docs_pkg/{facts,diff,aggregate} |
+| `T-001a` | `done` | `-` | T-003 | AADR-08 Part A1: Register base odoo-stack/plugin.json and implement docs_pkg/{facts,diff,aggregate} |
 | `T-001b` | `todo` | `-` | T-001a | AADR-08 Part A2: Implement docs_pkg/{cli,render,gate} (DOCS-001..007/009, EndOfTask, CLI) |
 | `T-021` | `todo` | `-` | T-001b | AADR-08 Part B: Implement release/check_release/review_hooks, register AADR-08/ReleaseValidate/Review*, and sync S8 |
 | `T-002` | `todo` | `-` | T-021 | AADR-02: Implement owl_scss design_contract extractor, DesignValidate hook, and HITL-2 approve design .sig |

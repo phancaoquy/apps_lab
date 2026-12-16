@@ -298,6 +298,7 @@ enabled_plugins:
   - "verifiers"
   - "dev-pipeline"
   - "ba-pipeline"
+  - "odoo-stack"
   # Remaining Phase C plugins are enabled atomically in their implementing tasks (zero throwaway stubs):
   # "ba-pipeline" (T-003), "odoo-stack" (T-001a/b, T-002, T-004a/b, T-005, T-018, T-021, T-024a/b, T-025b), "dev-pipeline" (T-016 incremental QA; T-025a/T-009 full), "deploy-harden" (T-023), optional "odoo-i18n" (T-017)
 

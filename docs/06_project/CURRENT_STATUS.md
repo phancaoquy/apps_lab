@@ -5,18 +5,15 @@
 ## Summary
 
 - Tracked features: **0**
-- Tasks completed: **10/31**
+- Tasks completed: **11/31**
 - Architecture Decision Records: **12**
 
 ## Active & Ready Tasks
 
-- `[READY]` **T-001a** (`-`): AADR-08 Part A1: Register base odoo-stack/plugin.json and implement docs_pkg/{facts,diff,aggregate}
+- `[READY]` **T-001b** (`-`): AADR-08 Part A2: Implement docs_pkg/{cli,render,gate} (DOCS-001..007/009, EndOfTask, CLI)
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-16T06:47:52` **[task_done]** (005279f): Completed T-012: AADR-00 S2a: Author Core core.{cedar,cedarschema.json}, additive cedar_schemas[] merge, and P-CEDAR sabotage
-- `2026-12-16T06:53:09` **[task_started]** (c350c93): Started T-012b: AADR-00 S2b: Wire Core pre_tool_guard/ (<=500 SLOC/file, cedarpy FFI, RunCommand, NTFS, PreToolUse)
-- `2026-12-16T06:53:09` **[task_done]** (c350c93): Completed T-012b: AADR-00 S2b: Wire Core pre_tool_guard/ (<=500 SLOC/file, cedarpy FFI, RunCommand, NTFS, PreToolUse)
 - `2026-12-16T06:57:25` **[task_started]** (19766e2): Started T-013: AADR-00 S3: Implement P-Z3 SMT solver over Core contracts/schemas/Cedar and seal M0 lock
 - `2026-12-16T06:57:26` **[task_done]** (19766e2): Completed T-013: AADR-00 S3: Implement P-Z3 SMT solver over Core contracts/schemas/Cedar and seal M0 lock
 - `2026-12-16T06:58:33` **[approval]** (95adc85): Approved harness:harness v13 by @phancaoquy (009781164862)
@@ -24,3 +21,6 @@
 - `2026-12-16T07:05:56` **[task_done]** (95adc85): Completed T-016: AADR-10 S2: Build 2-Zone skill SSOT (incl. ste80-humanizer), gitignored projection, dev-pipeline QAReview, M1 lock
 - `2026-12-16T07:11:06` **[task_started]** (a105703): Started T-003: AADR-01: Implement isolated ba-pipeline plugin, ac_contract.v1.json, and HITL-1 approval_lock + .sig
 - `2026-12-16T07:11:07` **[task_done]** (a105703): Completed T-003: AADR-01: Implement isolated ba-pipeline plugin, ac_contract.v1.json, and HITL-1 approval_lock + .sig
+- `2026-12-16T07:12:47` **[approval]** (81ac6de): Approved harness:harness v14 by @phancaoquy (7bf9ddd25705)
+- `2026-12-16T07:23:55` **[task_started]** (81ac6de): Started T-001a: AADR-08 Part A1: Register base odoo-stack/plugin.json and implement docs_pkg/{facts,diff,aggregate}
+- `2026-12-16T07:23:55` **[task_done]** (81ac6de): Completed T-001a: AADR-08 Part A1: Register base odoo-stack/plugin.json and implement docs_pkg/{facts,diff,aggregate}

@@ -1,0 +1,367 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Odoo Module Deterministic Technical Facts (AADR-08)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "target_unit",
+    "series",
+    "manifest",
+    "source_sha256",
+    "models",
+    "security",
+    "ui",
+    "automation",
+    "routes",
+    "data_records",
+    "tests",
+    "i18n",
+    "dynamic"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "target_unit": {"type": "string", "minLength": 1},
+    "series": {"type": "string", "pattern": "^\\d+\\.0$"},
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "license", "depends", "external_dependencies", "data", "demo", "assets"],
+      "properties": {
+        "version": {"type": "string", "minLength": 1},
+        "license": {"type": ["string", "null"]},
+        "depends": {"type": "array", "items": {"type": "string"}},
+        "external_dependencies": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["python", "bin"],
+          "properties": {
+            "python": {"type": "array", "items": {"type": "string"}},
+            "bin": {"type": "array", "items": {"type": "string"}}
+          }
+        },
+        "data": {"type": "array", "items": {"type": "string"}},
+        "demo": {"type": "array", "items": {"type": "string"}},
+        "assets": {
+          "type": "object",
+          "additionalProperties": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    },
+    "source_sha256": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "models": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name", "class", "file", "line", "kind", "inherit", "inherits",
+          "description", "order", "rec_name", "check_company_auto",
+          "fields", "constraints", "indexes", "methods"
+        ],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "class": {"type": "string", "minLength": 1},
+          "file": {"type": "string", "minLength": 1},
+          "line": {"type": "integer", "minimum": 1},
+          "kind": {"enum": ["model", "transient", "abstract"]},
+          "inherit": {"type": "array", "items": {"type": "string"}},
+          "inherits": {"type": "object", "additionalProperties": {"type": "string"}},
+          "description": {"type": ["string", "null"]},
+          "order": {"type": ["string", "null"]},
+          "rec_name": {"type": ["string", "null"]},
+          "check_company_auto": {"type": "boolean"},
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name", "type", "comodel", "required", "readonly", "store",
+                "index", "translate", "compute", "related", "inverse",
+                "company_dependent", "tracking", "groups", "has_default", "dynamic"
+              ],
+              "properties": {
+                "name": {"type": "string", "minLength": 1},
+                "type": {"type": "string", "minLength": 1},
+                "comodel": {"type": ["string", "null"]},
+                "required": {"type": "boolean"},
+                "readonly": {"type": "boolean"},
+                "store": {"type": "boolean"},
+                "index": {"type": "boolean"},
+                "translate": {"type": "boolean"},
+                "compute": {"type": ["string", "null"]},
+                "related": {"type": ["string", "null"]},
+                "inverse": {"type": ["string", "null"]},
+                "company_dependent": {"type": "boolean"},
+                "tracking": {"type": "boolean"},
+                "groups": {"type": ["string", "null"]},
+                "has_default": {"type": "boolean"},
+                "dynamic": {"type": "boolean"}
+              }
+            }
+          },
+          "constraints": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "kind", "fields"],
+              "properties": {
+                "name": {"type": "string", "minLength": 1},
+                "kind": {"enum": ["sql", "python"]},
+                "fields": {"type": "array", "items": {"type": "string"}}
+              }
+            }
+          },
+          "indexes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "fields", "unique"],
+              "properties": {
+                "name": {"type": "string", "minLength": 1},
+                "fields": {"type": "array", "items": {"type": "string"}},
+                "unique": {"type": "boolean"}
+              }
+            }
+          },
+          "methods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "kind", "calls_super"],
+              "properties": {
+                "name": {"type": "string", "minLength": 1},
+                "kind": {"enum": ["action", "compute", "onchange", "constrains", "override", "cron", "public"]},
+                "calls_super": {"type": "boolean"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "security": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["groups", "acl", "rules"],
+      "properties": {
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["xml_id", "name", "implied"],
+            "properties": {
+              "xml_id": {"type": "string", "minLength": 1},
+              "name": {"type": ["string", "null"]},
+              "implied": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        },
+        "acl": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "model", "group", "perm"],
+            "properties": {
+              "id": {"type": "string", "minLength": 1},
+              "model": {"type": "string", "minLength": 1},
+              "group": {"type": ["string", "null"]},
+              "perm": {"type": "string", "pattern": "^[r-][w-][c-][u-]$"}
+            }
+          }
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["xml_id", "model", "domain_sha256", "domain", "groups", "perm", "global"],
+            "properties": {
+              "xml_id": {"type": "string", "minLength": 1},
+              "model": {"type": ["string", "null"]},
+              "domain_sha256": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+              "domain": {"type": "string"},
+              "groups": {"type": "array", "items": {"type": "string"}},
+              "perm": {"type": "string", "pattern": "^[r-][w-][c-][u-]$"},
+              "global": {"type": "boolean"}
+            }
+          }
+        }
+      }
+    },
+    "ui": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["views", "actions", "menus", "reports", "owl_registries"],
+      "properties": {
+        "views": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["xml_id", "model", "type", "inherit_id"],
+            "properties": {
+              "xml_id": {"type": "string", "minLength": 1},
+              "model": {"type": ["string", "null"]},
+              "type": {"type": ["string", "null"]},
+              "inherit_id": {"type": ["string", "null"]}
+            }
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["xml_id", "type", "res_model"],
+            "properties": {
+              "xml_id": {"type": "string", "minLength": 1},
+              "type": {"type": "string", "minLength": 1},
+              "res_model": {"type": ["string", "null"]}
+            }
+          }
+        },
+        "menus": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["xml_id", "parent", "action", "groups"],
+            "properties": {
+              "xml_id": {"type": "string", "minLength": 1},
+              "parent": {"type": ["string", "null"]},
+              "action": {"type": ["string", "null"]},
+              "groups": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        },
+        "reports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["xml_id", "model", "report_type", "report_name"],
+            "properties": {
+              "xml_id": {"type": "string", "minLength": 1},
+              "model": {"type": ["string", "null"]},
+              "report_type": {"type": ["string", "null"]},
+              "report_name": {"type": ["string", "null"]}
+            }
+          }
+        },
+        "owl_registries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["category", "name", "file", "line"],
+            "properties": {
+              "category": {"type": "string", "minLength": 1},
+              "name": {"type": "string", "minLength": 1},
+              "file": {"type": "string", "minLength": 1},
+              "line": {"type": "integer", "minimum": 1}
+            }
+          }
+        }
+      }
+    },
+    "automation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["crons", "server_actions"],
+      "properties": {
+        "crons": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["xml_id", "model", "code_sha256", "interval"],
+            "properties": {
+              "xml_id": {"type": "string", "minLength": 1},
+              "model": {"type": ["string", "null"]},
+              "code_sha256": {"type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$"},
+              "interval": {"type": ["string", "null"]}
+            }
+          }
+        },
+        "server_actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["xml_id", "model", "state", "code_sha256"],
+            "properties": {
+              "xml_id": {"type": "string", "minLength": 1},
+              "model": {"type": ["string", "null"]},
+              "state": {"type": ["string", "null"]},
+              "code_sha256": {"type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$"}
+            }
+          }
+        }
+      }
+    },
+    "routes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "type", "auth", "methods", "csrf", "file", "line"],
+        "properties": {
+          "path": {"type": "string", "minLength": 1},
+          "type": {"enum": ["http", "jsonrpc"]},
+          "auth": {"enum": ["user", "public", "none"]},
+          "methods": {"type": "array", "items": {"type": "string"}},
+          "csrf": {"type": "boolean"},
+          "file": {"type": "string", "minLength": 1},
+          "line": {"type": "integer", "minimum": 1}
+        }
+      }
+    },
+    "data_records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["xml_id", "model", "noupdate"],
+        "properties": {
+          "xml_id": {"type": "string", "minLength": 1},
+          "model": {"type": "string", "minLength": 1},
+          "noupdate": {"type": "boolean"}
+        }
+      }
+    },
+    "tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "class", "method", "ac_refs"],
+        "properties": {
+          "file": {"type": "string", "minLength": 1},
+          "class": {"type": ["string", "null"]},
+          "method": {"type": "string", "minLength": 1},
+          "ac_refs": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    },
+    "i18n": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "dynamic": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "line", "reason"],
+        "properties": {
+          "file": {"type": "string", "minLength": 1},
+          "line": {"type": "integer", "minimum": 1},
+          "reason": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  }
+}

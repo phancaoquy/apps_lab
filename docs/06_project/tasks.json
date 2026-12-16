@@ -213,7 +213,7 @@
       "phase": "Phase C (AADR-08 Part A1)",
       "target": "harness/plugins/odoo-stack/{plugin.json,docs_pkg/{facts,diff,aggregate}.py}",
       "title": "AADR-08 Part A1: Register base odoo-stack/plugin.json and implement docs_pkg/{facts,diff,aggregate}",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-08:AC-01",
         "AADR-08:AC-02",
@@ -226,7 +226,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-09T09:45:09+00:00",
-      "updated_utc": "2026-12-16T02:58:00+00:00"
+      "updated_utc": "2026-12-16T07:23:55+00:00",
+      "done_snapshot_hash": "5325d9fe69d901b7075abcbe54d029f911ad88b9d50408f0fe6e06837d8fece0"
     },
     {
       "id": "T-001b",

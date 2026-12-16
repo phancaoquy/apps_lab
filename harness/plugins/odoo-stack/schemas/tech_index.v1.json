@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Project-Wide Technical Index (AADR-08)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "source_mode", "module_count", "modules"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "source_mode": {"enum": ["release", "working"]},
+    "module_count": {"type": "integer", "minimum": 0},
+    "modules": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tier", "version", "facts_sha256", "depends", "models_owned", "models_extended"],
+        "properties": {
+          "tier": {"enum": ["apps", "custom"]},
+          "version": {"type": "string", "minLength": 1},
+          "facts_sha256": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+          "depends": {"type": "array", "items": {"type": "string"}},
+          "models_owned": {"type": "array", "items": {"type": "string"}},
+          "models_extended": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    }
+  }
+}
