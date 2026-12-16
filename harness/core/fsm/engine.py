@@ -64,6 +64,24 @@ def project_stage_skills(repo_root: Path, worktree_root: Path, task_id: str, sta
     return write_projected_manifest(skills_dir, out_manifest)
 
 
+def _is_harness_unsealed(root: Path) -> bool:
+    approvals_p = root / "docs" / "06_project" / "approvals.jsonl"
+    if not approvals_p.is_file():
+        return False
+    latest_harness: dict[str, Any] | None = None
+    for raw in approvals_p.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        try:
+            rec = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(rec, dict) and rec.get("artifact_type") == "harness" and rec.get("artifact_id") == "harness":
+            latest_harness = rec
+    return isinstance(latest_harness, dict) and latest_harness.get("status") == "UNSEALED"
+
+
 def _check_stage2_ready(root: Path, target_unit: str) -> bool:
     cfg = _load_config(root)
     if (cfg.get("stage2") or {}).get("enabled", True):
@@ -121,6 +139,12 @@ def fsm_transition(repo_root: Path, task_id: str, edge: Transition) -> dict[str,
 def fsm_start(repo_root: Path, task_id: str, opts: FsmStartOpts) -> dict[str, Any]:
     """Initialize FSM task, acquire unit lock, project skills, and enter AADR01_WAIT_APPROVAL."""
     root = repo_root.resolve()
+    if _is_harness_unsealed(root):
+        return {
+            "status": "CONTRACT_ERROR",
+            "exit_code": 2,
+            "message": "Harness is UNSEALED; human must run 'uv run odoo-harness approve harness' to seal before running FSM",
+        }
     if not _check_stage2_ready(root, opts.target_unit):
         return {"status": "CONTRACT_ERROR", "exit_code": 2, "message": "stage2.enabled=false while enabled plugin or UI probe requires Stage 2"}
 

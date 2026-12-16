@@ -88,7 +88,7 @@ def test_p2_anti_slop_markdown_and_todo_comments(tmp_path: Path) -> None:
     mod = scaffold_module("slop_demo", tier="custom", target_root=custom_dir)
 
     (mod / "EXPLANATION.md").write_text("# Slop note\n", encoding="utf-8", newline="\n")
-    (mod / "readme").mkdir()
+    (mod / "readme").mkdir(exist_ok=True)
     (mod / "readme" / "USAGE.md").write_text("Valid OCA fragment\n", encoding="utf-8", newline="\n")
 
     model_file = mod / "models" / "slop_demo.py"

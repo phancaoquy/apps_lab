@@ -62,8 +62,15 @@ def test_ac03_fsm_start_blocks_stage2_disabled_and_emits_tla_valid_trace(tmp_pat
     proj_sha = project_stage_skills(root, root, "T-801", "AADR04_EXEC_LOOP")
     assert proj_sha.startswith("sha256:")
     projected = {d.name for d in (root / ".agents" / "skills").iterdir() if d.is_dir()}
-    assert projected == {"diagnosing-bugs", "agentic-state-output", "ste80-humanizer"}
-    assert "tdd" not in projected
+    assert projected == {
+        "diagnosing-bugs",
+        "agentic-state-output",
+        "ste80-humanizer",
+        "tdd",
+        "codebase-design",
+        "domain-modeling",
+    }
+    assert "adversarial-review" not in projected
 
     # Walk happy pre-deploy edges and verify bidirectional P-TLA trace_validator passes
     fsm_transition(root, "T-801", Transition("AADR01_WAIT_APPROVAL", "AADR02_DESIGN_GATE", 0, {"hitl1_locked": True}))

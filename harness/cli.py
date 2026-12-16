@@ -164,14 +164,21 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         )
     )
 
+    from harness.checks.memory_lock import is_harness_unsealed
     from harness.checks.state_check import check_project_state
 
     state_violations = [v for v in check_project_state(root) if v.severity == "ERROR"]
+    unsealed = is_harness_unsealed(root)
+    state_ok_msg = (
+        "OK (harness UNSEALED — run 'approve harness' to seal before FSM)"
+        if unsealed
+        else "valid (features/tasks/timeline/ADRs)"
+    )
     checks.append(
         (
             "project state",
             "OK" if not state_violations else "FAIL",
-            "valid (features/tasks/timeline/ADRs)"
+            state_ok_msg
             if not state_violations
             else f"{len(state_violations)} violation(s) (run: uv run odoo-harness check-state)",
         )
@@ -1872,6 +1879,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_validate_contract_parser(sub)
     _add_review_parser(sub)
     _add_fsm_parser(sub)
+    _add_harness_lifecycle_parser(sub)
     _mount_plugin_clis(sub)
     return parser
 
@@ -2115,6 +2123,46 @@ def _add_decisions_parser(sub: argparse._SubParsersAction) -> None:
     p_d.add_argument("--tid", default=None, help="Active FSM task ID")
     p_d.add_argument("--json", dest="json_output", action="store_true")
     p_d.set_defaults(func=_cmd_decisions)
+
+
+def _cmd_harness_lifecycle(args: argparse.Namespace) -> int:
+    """Human-only harness seal/unseal lifecycle command (`harness unlock` / `harness status`)."""
+    from harness.checks.memory_lock import is_harness_unsealed, unseal_harness
+
+    root = get_repo_root()
+    action = getattr(args, "harness_action", "status")
+    if action == "unlock":
+        rec = unseal_harness(
+            root,
+            approved_by=getattr(args, "by", None),
+            reason=getattr(args, "reason", None),
+        )
+        out = {"status": rec["status"], "version": rec["version"], "approved_by": rec["approved_by"], "note": rec["note"]}
+    else:
+        unsealed = is_harness_unsealed(root)
+        lock_exists = (root / "HARNESS_LOCK.sha256").is_file()
+        out = {"status": "UNSEALED" if unsealed else ("SEALED" if lock_exists else "UNLOCKED"), "lock_file": lock_exists}
+    if getattr(args, "json_output", False):
+        print(json.dumps(out, indent=2, sort_keys=True))
+    else:
+        print(f"[HARNESS] {out}")
+    return 0
+
+
+def _add_harness_lifecycle_parser(sub: argparse._SubParsersAction) -> None:
+    """Register `harness unlock` and `harness status` subcommands."""
+    p_h = sub.add_parser("harness", help="Manage sealed vs UNSEALED harness build lifecycle")
+    h_sub = p_h.add_subparsers(dest="harness_action", required=True)
+
+    p_un = h_sub.add_parser("unlock", help="Human-only: enter UNSEALED harness build mode")
+    p_un.add_argument("--reason", default="Harness build window", help="Audit note for approvals ledger")
+    p_un.add_argument("--by", default=None, help="GitHub actor handle")
+    p_un.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_un.set_defaults(func=_cmd_harness_lifecycle)
+
+    p_st = h_sub.add_parser("status", help="Show current harness SEALED vs UNSEALED status")
+    p_st.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_st.set_defaults(func=_cmd_harness_lifecycle)
 
 
 def _mount_plugin_clis(sub: argparse._SubParsersAction) -> None:

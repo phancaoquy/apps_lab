@@ -428,7 +428,7 @@ def approve_artifact(
         aid = "harness"
         content_sha = canonical_sha256(files)
         bundle_sha = content_sha
-        extra = {}
+        extra = {"status": "SEALED"}
 
     existing = load_approvals(root)
     latest_map = _latest_by_key(existing)
@@ -604,6 +604,8 @@ def _check_latest_approval_targets(
                 latest_file_seq[rel_path] = seq
 
     for (atype, aid), rec in sorted(_latest_by_key(records).items()):
+        if atype == "harness" and rec.get("status") == "UNSEALED":
+            continue
         rec_seq = int(rec.get("seq", 0))
         files_map = rec.get("files") if isinstance(rec.get("files"), dict) else {}
         is_accepted_adr = atype == "adr" and rec.get("adr_status") == "Accepted"
@@ -790,6 +792,69 @@ def _check_done_tasks_and_duplicates(root: Path, cfg: dict[str, Any]) -> list[Vi
                     seen_specs[h] = rel
 
     return violations
+
+
+def is_harness_unsealed(repo_root: Path | None = None) -> bool:
+    """Return True when the latest harness:harness approval ledger entry is UNSEALED."""
+    root = (repo_root or Path.cwd()).resolve()
+    path = approvals_path(root)
+    if not path.is_file():
+        return False
+    rec = _latest_by_key(load_approvals(root)).get(("harness", "harness"))
+    return isinstance(rec, dict) and rec.get("status") == "UNSEALED"
+
+
+def unseal_harness(
+    repo_root: Path,
+    *,
+    approved_by: str | None = None,
+    reason: str | None = None,
+) -> dict[str, Any]:
+    """Open an explicit human UNSEALED harness build window (removes HARNESS_LOCK.sha256)."""
+    root = repo_root.resolve()
+    actor = resolve_github_actor(approved_by)
+    existing = load_approvals(root)
+    prev = _latest_by_key(existing).get(("harness", "harness"))
+    version = (int(prev.get("version", 0)) + 1) if prev else 1
+    supersedes = prev.get("bundle_sha256") if prev else None
+    now = _utc_now_iso()
+
+    lock_file = root / "HARNESS_LOCK.sha256"
+    if lock_file.is_file():
+        lock_file.unlink()
+
+    note_clean = reason.strip() if isinstance(reason, str) and reason.strip() else "UNSEALED for harness development"
+    bundle_sha = canonical_sha256({"status": "UNSEALED", "reason": note_clean, "version": str(version)})
+    prev_hash = str(existing[-1]["entry_hash"]) if existing else "GENESIS"
+    record: dict[str, Any] = {
+        "seq": len(existing) + 1,
+        "timestamp_utc": now,
+        "artifact_type": "harness",
+        "artifact_id": "harness",
+        "version": version,
+        "approved_by": actor,
+        "bundle_sha256": bundle_sha,
+        "content_sha256": bundle_sha,
+        "supersedes": supersedes,
+        "files": {},
+        "note": note_clean,
+        "status": "UNSEALED",
+        "prev_hash": prev_hash,
+    }
+    record["entry_hash"] = compute_timeline_entry_hash(record, prev_hash)
+
+    ledger_path = approvals_path(root)
+    ledger_path.parent.mkdir(parents=True, exist_ok=True)
+    with ledger_path.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write(json.dumps(record) + "\n")
+
+    append_timeline(
+        root,
+        event="decision",
+        timestamp_utc=now,
+        summary=f"Unsealed harness v{version} by @{actor}: {note_clean}",
+    )
+    return record
 
 
 def check_memory_integrity(repo_root: Path | None = None) -> list[Violation]:
