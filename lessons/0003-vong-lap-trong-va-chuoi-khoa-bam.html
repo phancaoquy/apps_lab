@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lesson 0003: Inner Loop &amp; SHA-256 Lineage — apps_lab</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body>
+  <main>
+    <header class="doc-header">
+      <p class="kicker">Agentic Harness Architecture · Lesson 0003</p>
+      <h1>Inner Loop Hooks &amp; SHA-256 Lineage Chain</h1>
+      <p class="subtitle">How <code>apps_lab</code> applies ACI error compression (&lt; 250 tokens) inside every edit loop and binds every stage artifact cryptographically through Deploy</p>
+      <nav class="breadcrumbs">
+        <a href="0002-kien-truc-3-tang-tin-cay-va-thin-fsm.html">← Lesson 0002</a>
+        <span>·</span>
+        <a href="../reference/03-inner-loop-and-hash-chain.html">Reference 03: Inner Loop &amp; Hash Chain</a>
+        <span>·</span>
+        <a href="../MISSION.md">Mission</a>
+      </nav>
+    </header>
+
+    <section>
+      <p>In <a href="0002-kien-truc-3-tang-tin-cay-va-thin-fsm.html">Lesson 0002</a>, <code>Thin FSM</code> isolated the Worker inside a Git Worktree. Yet isolation alone is not enough: dumping 500-line stack traces into chat floods context, and unlinked review reports let stale approvals deploy mutated code.</p>
+      <p><a href="../docs/05_workflows/agentic_arch/04_inner_loop_sequence.mmd">04_inner_loop_sequence.mmd</a> and <a href="../docs/05_workflows/agentic_arch/05_contract_lineage_erd.mmd">05_contract_lineage_erd.mmd</a> solve both failure modes.</p>
+    </section>
+
+    <section>
+      <h2>1. The Inner Loop &amp; ACI Principles (<code>04_inner_loop_sequence.mmd</code>)</h2>
+      <p>As shown in <a href="https://arxiv.org/abs/2405.15793">SWE-agent (Princeton/Stanford, NeurIPS 2024)</a>, LLMs degrade sharply when forced to parse noisy raw shell logs. An effective <strong>Agent-Computer Interface (ACI)</strong> returns tight, actionable diagnostics pinpointing one fix at a time. In <code>apps_lab</code>, each AC execution step passes through four synchronous gates:</p>
+
+      <div class="diagram-box">
+        <strong>Four Gates of One <code>AADR-04 → AADR-05</code> Turn</strong>
+        <div class="diagram-grid">
+          <div class="diagram-node">
+            <strong>1. PreToolUse (Pre-Write)</strong>
+            <span><code>pre_tool_guard.py</code> blocks writes outside <code>write_scope</code>, mismatched <code>ui_tier</code>, missing <code>AADR-02</code> artifacts, or edits to <code>IMMUTABLE</code>/<code>RO</code> paths.</span>
+          </div>
+          <div class="diagram-node">
+            <strong>2. PostToolUse (Post-Write)</strong>
+            <span><code>post_edit_lint.py</code> immediately runs <code>odl</code>, <code>ruff</code>, AST, and <code>XML-LAYOUT</code> checks, updating <code>static_gate.json</code>.</span>
+          </div>
+          <div class="diagram-node">
+            <strong>3. Stop Hook (ACI Compression)</strong>
+            <span><code>verify --ac ID --fail-fast --format=goal</code>: on failure, <code>circuit_breaker.py</code> returns <strong>1 <code>active_goal</code> &lt; 250 tokens</strong>; 3 consecutive same-goal failures trip <code>CIRCUIT_OPEN (20)</code>.</span>
+          </div>
+          <div class="diagram-node">
+            <strong>4. Post-Worker Seal</strong>
+            <span>Re-verify <code>guard-freeze --strict-lock</code> and Outer Diff Fence before <code>git commit</code>, then advance to <code>AADR-05</code> (2x Idempotency + UI Probe).</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout">
+        <p class="callout-title">Why <code>--fail-fast --format=goal</code> Matters</p>
+        <p style="margin-bottom:0;">Even if 15 checks fail simultaneously, the Worker sees only the first actionable goal under 250 tokens—preventing context thrashing and forcing disciplined step-by-step repair.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>2. Cryptographic Chain of Custody (<code>05_contract_lineage_erd.mmd</code>)</h2>
+      <p>Why does <code>apps_lab</code> link 15 JSON contracts via SHA-256 digests instead of relying on a single markdown summary?</p>
+      <p>Each downstream contract embeds the upstream contract's SHA-256 digest alongside the exact git <code>commit_sha</code>:</p>
+      <pre>approval_lock (artifact_hashes)
+  └─▶ design_tokens / dep_manifest (approval_lock_sha256)
+        └─▶ static_gate (dep_manifest_sha256 + commit_sha)
+              └─▶ proof_state (static_gate_sha256 + approval_lock_sha256 + commit_sha)
+                    └─▶ review_decision (proof_state_sha256 + commit_sha)
+                          └─▶ module_releases.jsonl (source_commit_sha + facts_sha256 + git_tag)
+                                └─▶ deploy_receipt (review_decision_sha256 + deployed_commit_sha)</pre>
+      <ul>
+        <li><strong>Automatic Approval Invalidation:</strong> Changing a single byte of code after <code>AADR-05</code> passes alters <code>commit_sha</code>, immediately invalidating any prior <code>review_decision.json</code> so unverified code can never deploy.</li>
+        <li><strong>Breaking the Release Hash Cycle (<code>AADR-08</code>):</strong> <code>module_releases.jsonl</code> records <code>source_commit_sha</code> (the pre-release commit holding code changes) and hashes <code>prev_hash</code> → <code>entry_hash</code>; only then does <code>docs release</code> create the release commit and attach annotated tag <code>&lt;module&gt;-&lt;version&gt;</code> (carrying <code>facts_sha256</code> and <code>entry_hash</code>). Splitting the two commits eliminates any circular hash dependency.</li>
+      </ul>
+    </section>
+
+    <section class="quiz-section" aria-label="Quick Check Lesson 0003">
+      <h2>3. Retrieval Practice</h2>
+      <p style="font-size:0.9rem; color:var(--muted); margin-bottom:1rem;">Recall each answer before clicking.</p>
+
+      <div class="quiz-card"
+           data-answer="2"
+           data-explain-ok="Correct. Under ACI principles (SWE-agent), compressing failures into one active_goal under 250 tokens keeps context clean and targets one fix at a time."
+           data-explain-bad="Not quite. --format=goal is designed to protect the LLM's context budget and focus repair on a single deterministic failure.">
+        <p class="quiz-question">Q1: Why does <code>verify --fail-fast --format=goal</code> compress failures under 250 tokens instead of printing full stack traces?</p>
+        <div class="quiz-options">
+          <button type="button" class="quiz-option">So the agent silently skips every minor failure during execution</button>
+          <button type="button" class="quiz-option">To hide root causes and force humans to search logs</button>
+          <button type="button" class="quiz-option">To keep context clean and focus repair on one goal</button>
+        </div>
+        <div class="quiz-feedback" role="status"></div>
+      </div>
+
+      <div class="quiz-card"
+           data-answer="0"
+           data-explain-ok="Right. Because review_decision.json binds commit_sha and proof_state_sha256, any 1-byte code change invalidates the old sign-off."
+           data-explain-bad="Not quite. The SHA-256 chain ensures a human approval is valid strictly for the exact verified commit.">
+        <p class="quiz-question">Q2: What happens if 1 byte of source code changes after a human signs <code>review_decision.json</code>?</p>
+        <div class="quiz-options">
+          <button type="button" class="quiz-option">The changed commit hash automatically invalidates the prior review signature</button>
+          <button type="button" class="quiz-option">The pipeline deploys anyway because a review existed before editing</button>
+          <button type="button" class="quiz-option">The validator copies the old digest onto the new commit</button>
+        </div>
+        <div class="quiz-feedback" role="status"></div>
+      </div>
+
+      <div class="quiz-card"
+           data-answer="1"
+           data-explain-ok="Correct. Hashing a commit inside a ledger file committed by that very commit is impossible; anchoring on pre-release source_commit_sha breaks the cycle."
+           data-explain-bad="Not quite. Git supports annotated tags cleanly; source_commit_sha exists to avoid circular self-referencing hashes.">
+        <p class="quiz-question">Q3: Why does <code>module_releases.jsonl</code> store <code>source_commit_sha</code> (pre-release) rather than the release commit's own SHA?</p>
+        <div class="quiz-options">
+          <button type="button" class="quiz-option">Because Git forbids attaching annotated tags onto newly created commits</button>
+          <button type="button" class="quiz-option">To prevent circular self-referencing hashes between ledger entries and commits</button>
+          <button type="button" class="quiz-option">So workers can rewrite released version history after every deployment</button>
+        </div>
+        <div class="quiz-feedback" role="status"></div>
+      </div>
+
+      <p class="quiz-summary"></p>
+    </section>
+
+    <section>
+      <h2>4. Primary Sources</h2>
+      <ul>
+        <li><strong>ACI Research:</strong> <a href="https://arxiv.org/abs/2405.15793">Princeton/Stanford — <em>SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering</em> (arXiv:2405.15793)</a>.</li>
+        <li><strong>Repo Code &amp; Diagrams:</strong> <a href="../harness/checks/circuit_breaker.py"><code>harness/checks/circuit_breaker.py</code></a>, <a href="../docs/05_workflows/agentic_arch/04_inner_loop_sequence.mmd"><code>04_inner_loop_sequence.mmd</code></a>, and <a href="../docs/05_workflows/agentic_arch/05_contract_lineage_erd.mmd"><code>05_contract_lineage_erd.mmd</code></a>.</li>
+      </ul>
+    </section>
+
+    <footer class="doc-footer">
+      <p><strong>Next Step:</strong> Ask any questions in chat! <strong>Lesson 0004</strong> will cover the <strong>End-to-End Pipeline <code>AADR-01 → AADR-08 → AADR-07</code> (<code>02_end_to_end_pipeline.mmd</code>) &amp; Scaling from Single-Agent (S1+S2) to Multi-Agent Graph (S3)</strong>.</p>
+    </footer>
+  </main>
+  <script src="../assets/quiz.js"></script>
+</body>
+</html>

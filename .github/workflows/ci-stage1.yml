@@ -1,4 +1,4 @@
-name: CI Stage 1 (Static OCA 19.0 & Harness)
+name: CI Stage 1 (Static Odoo / OCA & Harness)
 
 on:
   pull_request:

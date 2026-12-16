@@ -149,7 +149,10 @@ def detect_project_odoo_version(repo_root: Path | None = None) -> VersionDetecti
     base_dir = get_base_dir(root, cfg)
     ent_dir = get_enterprise_dir(root, cfg)
     edition = get_effective_edition(root, cfg)
-    if edition == "community" and any(ent_dir.glob("*/__manifest__.py")):
+    has_ent = any(ent_dir.glob("*/__manifest__.py")) or any(
+        (ent_dir / "addons").glob("*/__manifest__.py")
+    )
+    if edition == "community" and has_ent:
         edition = "enterprise"
 
     version, source, evidence = _collect_version_candidates(root, base_dir, cfg)
@@ -206,6 +209,13 @@ def _probe_python_and_xml(base_dir: Path) -> tuple[dict[str, Any], dict[str, Any
         py_flags["forbid_sql_constraints"] = "class Constraint" in table_txt
         py_flags["forbid_read_group"] = "formatted_read_group" in models_txt
         py_flags["forbid_check_access_rights"] = "def check_access(" in models_txt
+        py_flags["forbid_name_get"] = "def name_get(" not in models_txt
+        cr_match = re.search(
+            r"(?:@[^\n]+\n\s*)*def _cr\s*\(", models_txt
+        )
+        py_flags["forbid_self_cr"] = (
+            cr_match is None or "@api.deprecated" in cr_match.group(0)
+        )
 
     fields_txt = _read_first_existing(
         [

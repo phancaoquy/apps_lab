@@ -35,5 +35,14 @@
         ]
       }
     ]
+  },
+  "odoo-stop-gate": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "uv run --no-sync --project .. python ../harness/hooks/stop_gate.py",
+        "timeout": 30
+      }
+    ]
   }
 }

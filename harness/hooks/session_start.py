@@ -6,6 +6,8 @@ import json
 import sys
 from pathlib import Path
 
+from harness.checks.circuit_breaker import get_open_circuits
+from harness.checks.debug_gate import list_debug_sessions
 from harness.checks.state_check import check_project_state
 from harness.state import build_status_summary
 
@@ -23,6 +25,15 @@ def build_session_start_output(repo_root: Path | None = None) -> dict[str, objec
         summary += f"\nState Check: FAIL ({len(violations)} error(s); run `uv run odoo-harness check-state`)"
     else:
         summary += "\nState Check: PASS (0 errors)"
+
+    active_debug = list_debug_sessions(root, active_only=True)
+    open_circuits = get_open_circuits(root)
+    if active_debug:
+        ids = ", ".join(f"{d.get('bug_id')}[{d.get('status')}]" for d in active_debug)
+        summary += f"\nActive Debug Sessions: {ids}"
+    if open_circuits:
+        scopes = ", ".join(str(c.get("scope_key")) for c in open_circuits)
+        summary += f"\nOpen Circuit Breakers: {scopes}"
 
     return {
         "injectSteps": [

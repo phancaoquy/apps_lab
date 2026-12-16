@@ -9,6 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from harness.checks.anti_gaming import check_anti_gaming
+from harness.checks.naming_conventions import check_naming_conventions
 from harness.checks.odoo19_structural import check_addons
 from harness.runner import find_node_bin, find_venv_bin
 from harness.standards import get_effective_odoo_version
@@ -72,7 +74,7 @@ def _run_odl_inner_loop(target_path: Path, root: Path) -> str | None:
 
 
 def evaluate_post_tool(payload: dict[str, object], repo_root: Path | None = None) -> dict[str, str]:
-    """Run fast Ruff + Odoo 19 structural checks on edited 02_modules files."""
+    """Run fast Ruff + Odoo / OCA structural checks on edited 02_modules files."""
     if payload.get("error"):
         return {}
 
@@ -106,6 +108,7 @@ def evaluate_post_tool(payload: dict[str, object], repo_root: Path | None = None
 
     findings: list[str] = []
     suffix = target_path.suffix.lower()
+    odoo_ver = get_effective_odoo_version(root)
 
     if suffix == ".py":
         env = os.environ.copy()
@@ -132,6 +135,9 @@ def evaluate_post_tool(payload: dict[str, object], repo_root: Path | None = None
                 findings.append("[ruff]\n" + output)
 
     elif suffix == ".js":
+        env = os.environ.copy()
+        env["PYTHONUTF8"] = "1"
+        env["ODOO_VERSION"] = odoo_ver
         proc = subprocess.run(
             [
                 find_node_bin("eslint", root),
@@ -140,6 +146,7 @@ def evaluate_post_tool(payload: dict[str, object], repo_root: Path | None = None
                 str(target_path),
             ],
             cwd=str(root),
+            env=env,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -178,6 +185,19 @@ def evaluate_post_tool(payload: dict[str, object], repo_root: Path | None = None
             findings.append(
                 "[odoo19-structural]\n" + "\n".join(v.format_line() for v in violations)
             )
+    if suffix in {".py", ".xml"}:
+        name_viols = check_naming_conventions([target_path], repo_root=root)
+        if name_viols:
+            findings.append(
+                "[naming-conventions]\n"
+                + "\n".join(v.format_line() for v in name_viols)
+            )
+    if suffix == ".py":
+        gaming_viols = check_anti_gaming([target_path], repo_root=root)
+        if gaming_viols:
+            findings.append(
+                "[anti-gaming]\n" + "\n".join(v.format_line() for v in gaming_viols)
+            )
 
     if suffix in ODL_SUFFIXES:
         odl_msg = _run_odl_inner_loop(target_path, root)
@@ -190,7 +210,7 @@ def evaluate_post_tool(payload: dict[str, object], repo_root: Path | None = None
     combined = "\n\n".join(findings)
     return {
         "overwriteResult": (
-            "File saved, but deterministic OCA 19.0 fast-check found violations "
+            f"File saved, but deterministic Odoo {odoo_ver} / OCA fast-check found violations "
             f"to fix immediately:\n\n{combined}"
         )
     }

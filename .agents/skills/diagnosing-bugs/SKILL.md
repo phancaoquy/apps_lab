@@ -1,6 +1,10 @@
 ---
 name: diagnosing-bugs
 description: Diagnosis loop for hard bugs and performance regressions. Use when the user says "diagnose"/"debug this", or reports something broken/throwing/failing/slow.
+metadata:
+  owner_layer: agentic-core
+  portability: generic+agy
+  language: en
 ---
 
 # Diagnosing Bugs

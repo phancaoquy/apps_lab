@@ -1,4 +1,4 @@
-"""Deterministic AST, XML, CSV, security, multi-company, and OCA layout checks for Odoo 19.0."""
+"""Deterministic AST, XML, CSV, security, multi-company, and OCA layout checks (version-generic)."""
 
 from __future__ import annotations
 
@@ -106,7 +106,7 @@ def _rel_posix(path: Path, base: Path) -> str:
 
 
 def check_addons(targets: Iterable[Path], repo_root: Path | None = None) -> list[Violation]:
-    """Run all Odoo 19 / OCA structural checks across discovered addons."""
+    """Run all version-profiled Odoo / OCA structural checks across discovered addons."""
     root = (repo_root or Path.cwd()).resolve()
     addon_dirs = discover_addon_dirs(targets, repo_root=root)
     violations: list[Violation] = []
@@ -116,7 +116,7 @@ def check_addons(targets: Iterable[Path], repo_root: Path | None = None) -> list
 
 
 def check_single_addon(addon_dir: Path, repo_root: Path | None = None) -> list[Violation]:
-    """Run all deterministic checks on a single Odoo 19 addon directory."""
+    """Run all deterministic checks on a single Odoo addon directory."""
     base = (repo_root or addon_dir.parent).resolve()
     cfg = load_harness_config(base)
     odoo_version = get_effective_odoo_version(base, cfg)
@@ -983,7 +983,7 @@ def _check_route_decorators(
                         severity="ERROR",
                         path=rel_path,
                         line=dec.lineno,
-                        message="@route(type='json') is deprecated in Odoo 19; use type='jsonrpc'.",
+                        message="@route(type='json') is deprecated in Odoo 19+; use type='jsonrpc'.",
                     )
                 )
             elif (
@@ -1169,7 +1169,7 @@ def _check_python_ast(
                             severity="ERROR",
                             path=rel_path,
                             line=node.lineno,
-                            message="'odoo.osv' is deprecated in Odoo 19; use 'odoo.fields.Domain'.",
+                            message="'odoo.osv' is deprecated in this Odoo version; use 'odoo.fields.Domain'.",
                         )
                     )
                 if blocked_custom_imports and alias.name.startswith("odoo.addons."):
@@ -1200,7 +1200,7 @@ def _check_python_ast(
                         severity="ERROR",
                         path=rel_path,
                         line=node.lineno,
-                        message="'odoo.osv' is deprecated in Odoo 19; use 'odoo.fields.Domain'.",
+                        message="'odoo.osv' is deprecated in this Odoo version; use 'odoo.fields.Domain'.",
                     )
                 )
             if blocked_custom_imports and node.module and node.module.startswith("odoo.addons."):
@@ -1266,7 +1266,7 @@ def _check_python_ast(
                         severity="ERROR",
                         path=rel_path,
                         line=node.lineno,
-                        message="Direct '_cr' access is forbidden in Odoo 19; use 'self.env.cr'.",
+                        message="Direct '_cr' access is deprecated in this Odoo version; use 'self.env.cr'.",
                     )
                 )
             elif node.attr == "groups_id" and py_prof.get("forbid_groups_id", True):
@@ -1276,7 +1276,7 @@ def _check_python_ast(
                         severity="ERROR",
                         path=rel_path,
                         line=node.lineno,
-                        message="'groups_id' was renamed to 'group_ids' in Odoo 19.",
+                        message="'groups_id' was renamed to 'group_ids' in Odoo 19+.",
                     )
                 )
 
@@ -1291,7 +1291,7 @@ def _check_python_ast(
                     severity="ERROR",
                     path=rel_path,
                     line=node.lineno,
-                    message="'groups_id' was renamed to 'group_ids' in Odoo 19.",
+                    message="'groups_id' was renamed to 'group_ids' in Odoo 19+.",
                 )
             )
 
@@ -1416,7 +1416,7 @@ def _check_class_body(
                             path=rel_path,
                             line=stmt.lineno,
                             message=(
-                                "'_sql_constraints' is deprecated in Odoo 19; "
+                                "'_sql_constraints' is deprecated in Odoo 19+; "
                                 "use 'models.Constraint(...)'."
                             ),
                         )
@@ -1430,7 +1430,7 @@ def _check_class_body(
                         path=rel_path,
                         line=stmt.lineno,
                         message=(
-                            "'name_get()' was removed in Odoo 19; "
+                            "'name_get()' was removed in Odoo 17+; "
                             "override '_compute_display_name()' instead."
                         ),
                     )
@@ -1514,7 +1514,7 @@ def _check_call_node(
                 path=rel_path,
                 line=node.lineno,
                 message=(
-                    "'read_group()' is deprecated in Odoo 19; "
+                    "'read_group()' is deprecated in Odoo 19+; "
                     "use '_read_group()' or 'formatted_read_group()'."
                 ),
             )
@@ -1531,7 +1531,7 @@ def _check_call_node(
                 path=rel_path,
                 line=node.lineno,
                 message=(
-                    f"'{attr}()' is deprecated in Odoo 18/19; "
+                    f"'{attr}()' is deprecated in Odoo 18+; "
                     "use 'check_access()', 'has_access()', or '_filtered_access()'."
                 ),
             )
@@ -1770,7 +1770,7 @@ def _check_security_acl(
                         line=row_num,
                         message=(
                             "Access rule granting permissions must specify a non-empty 'group_id:id' "
-                            "(groupless ACLs are deprecated in Odoo 19)."
+                            "(groupless ACLs are forbidden in this Odoo version)."
                         ),
                     )
                 )
@@ -1813,7 +1813,7 @@ def _check_xml_element_rules(
                 severity="ERROR",
                 path=rel_path,
                 line=lineno,
-                message="'<tree>' view tag was removed in Odoo 18/19; use '<list>'.",
+                message="'<tree>' view tag was removed in Odoo 18+; use '<list>'.",
             )
         )
     if xml_prof.get("forbid_attrs_states", True) and (
@@ -1880,7 +1880,7 @@ def _check_xml_element_rules(
                         line=lineno,
                         message=(
                             "'tree' inside <field name='view_mode'> was removed in "
-                            "Odoo 18/19; use 'list'."
+                            "Odoo 18+; use 'list'."
                         ),
                     )
                 )
@@ -1891,7 +1891,7 @@ def _check_xml_element_rules(
                     severity="ERROR",
                     path=rel_path,
                     line=lineno,
-                    message="XML field 'groups_id' was renamed to 'group_ids' in Odoo 19.",
+                    message="XML field 'groups_id' was renamed to 'group_ids' in Odoo 19+.",
                 )
             )
         elif fname == "numbercall" and xml_prof.get("forbid_cron_numbercall", True):
@@ -1907,7 +1907,7 @@ def _check_xml_element_rules(
                         severity="ERROR",
                         path=rel_path,
                         line=lineno,
-                        message="'numbercall' field on ir.cron was removed in Odoo 18/19.",
+                        message="'numbercall' field on ir.cron was removed in Odoo 18+.",
                     )
                 )
     return violations

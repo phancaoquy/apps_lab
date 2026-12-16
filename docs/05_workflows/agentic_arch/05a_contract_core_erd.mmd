@@ -1,0 +1,42 @@
+---
+config:
+  theme: base
+  look: classic
+  layout: dagre
+  htmlLabels: true
+  useMaxWidth: false
+  themeVariables:
+    lineColor: "#475569"
+    edgeLabelBackground: "#ffffff"
+  er:
+    layoutDirection: TB
+    entityPadding: 12
+    nodeSpacing: 30
+    rankSpacing: 45
+    fontSize: 13
+---
+erDiagram
+    accTitle: Contract Lineage Core ERD
+    accDescr: L2 split showing the core execution SHA-256 chain from task and BA contract through proof, QA, review, release, and deploy receipt.
+    %% SSOT: docs/01_requirements/agentic-harness-requirements.md | Role: split | Parent: 05_contract_lineage_erd.mmd | Level: L2
+    direction TB
+
+    AADR07_PIPELINE_CONTRACTS ||--|| SQLITE_TASKS : "states + transitions"
+    SQLITE_TASKS ||--|| AADR01_AC_CONTRACT : "task_id"
+    AADR01_AC_CONTRACT ||--o| AADR01_APPROVAL_LOCK : "artifact hashes"
+    AADR01_APPROVAL_LOCK ||--o| AADR03_DEP_MANIFEST : "approval hash"
+    AADR03_DEP_MANIFEST |o--o| AADR04_STATIC_GATE : "manifest hash"
+    AADR04_STATIC_GATE ||--o| AADR05_PROOF_STATE : "gate + commit W"
+    AADR05_PROOF_STATE ||--o{ AADR06_REVIEW_DECISION : "proof + W"
+    AADR06_REVIEW_DECISION ||--o| AADR08_MODULE_RELEASES : "W -> M -> R"
+    AADR08_MODULE_RELEASES |o--o{ AADR07_DEPLOY_RECEIPT : "Branch B hash"
+
+    AADR01_AC_CONTRACT ||--o{ QA_REVIEW : "pre_tdd"
+    QA_REVIEW |o--o| AADR01_APPROVAL_LOCK : "qa_pre_tdd hash"
+    AADR07_DECISIONS |o--o{ AADR03_DEP_MANIFEST : "waives side-effect dep"
+    AADR07_DECISIONS |o--o{ AADR04_STATIC_GATE : "waives sudo DEC"
+    AADR03_DEP_MANIFEST |o--o{ AADR05_PROOF_STATE : "manifest hash"
+    AADR01_APPROVAL_LOCK ||--o{ AADR05_PROOF_STATE : "approval hash"
+    AADR05_PROOF_STATE ||--o{ QA_REVIEW : "post_code rN"
+    QA_REVIEW |o--o{ AADR06_REVIEW_DECISION : "post QA hash"
+    AADR06_REVIEW_DECISION ||--o{ AADR07_DEPLOY_RECEIPT : "decision + W"

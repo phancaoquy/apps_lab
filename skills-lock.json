@@ -1,10 +1,31 @@
 {
   "skills": {
+    "adversarial-review": {
+      "commit": "82d2921c52370f23f29086de81ccfb600939c037",
+      "computedHash": "ebdc5ae482c0d1d48e7ce222ab02eafdd693f8e783e6f1d35a7eed0647f63c08",
+      "skillPath": ".agents/skills/adversarial-review/SKILL.md",
+      "source": "poteto/noodle",
+      "sourceType": "github"
+    },
+    "asd-ste100": {
+      "commit": "c5026c9e262e62bf8c500a46a195a92b2469765f",
+      "computedHash": "84046cb1a165e647d618901fd55a9de8b24bef34edb51b3e725bc7686bdc7c41",
+      "skillPath": "SKILL.md",
+      "source": "danyuchn/asd-ste100-skill",
+      "sourceType": "github"
+    },
     "ask-matt": {
       "commit": "3e16bfae7f8810fc16e49adce5e7fe0773c79762",
       "computedHash": "516f7650d0077f3f473aa21f3cdda6d7525c06c1163dfd7ce152405a8bac52e5",
       "skillPath": "skills/engineering/ask-matt/SKILL.md",
       "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "caveman": {
+      "commit": "c5fea1e0b4f1a619f1c92f0ca5faa78d746bff97",
+      "computedHash": "b51af74aacdadbc3c2d6bb79f05db58dc521854b87f7ffabd48faf286a81ed31",
+      "skillPath": "skills/caveman/SKILL.md",
+      "source": "JuliusBrussee/caveman",
       "sourceType": "github"
     },
     "chief-of-staff": {
@@ -194,6 +215,13 @@
       "computedHash": "2b1ea5b8cd7d5c122f1503c71326a231791908d4f0aa107f1cec57bb6255e118",
       "skillPath": "skills/in-progress/software-factory/SKILL.md",
       "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "ste80-humanizer": {
+      "commit": "dc94757522792c4af70371a81a01465a6079ec28",
+      "computedHash": "0006bdd357980414a51a2299f12b6dd01ec57bccdad45116e9caf434763f8108",
+      "skillPath": "SKILL.md",
+      "source": "Dodaios/ste80-humanizer",
       "sourceType": "github"
     },
     "tdd": {

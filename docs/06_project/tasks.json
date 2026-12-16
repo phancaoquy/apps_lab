@@ -1,4 +1,641 @@
 {
   "schema_version": 1,
-  "tasks": []
+  "dag_version": "2.3-AADR",
+  "tasks": [
+    {
+      "id": "T-015",
+      "module": null,
+      "phase": "Pre-Phase-0 (Baseline)",
+      "target": ".agents/skills/",
+      "title": "AADR-10 Step 1: Review, prune 38 non-official skills, English-translate BA skills and port 34 curated skills + adversarial-review to generic/agy",
+      "status": "done",
+      "ac_ids": [
+        "AC-02",
+        "AC-03",
+        "AC-04",
+        "AC-06",
+        "AC-07"
+      ],
+      "blocked_by": [],
+      "issue_ref": null,
+      "created_utc": "2026-12-10T10:00:17+00:00",
+      "updated_utc": "2026-12-10T10:15:40+00:00",
+      "done_snapshot_hash": "dc55561a0ed3125ab3f49b25530093fc7174d5a6cdbc3a182a15b07342da3c72"
+    },
+    {
+      "id": "T-000",
+      "module": null,
+      "phase": "Foundation (AADR-09a + AADR-07a Skeletons)",
+      "target": "harness/core/ (incl. policies/ dir) + harness/aadr_pipeline_contracts.yaml + .agents/hooks.json",
+      "title": "AADR-09/07 S1: Build Core layout, plugin_loader ABI, cli.py, contracts YAML, and 12 Core + 1 verifiers schemas",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-09:AC-01",
+        "AADR-09:AC-02",
+        "AADR-09:AC-03"
+      ],
+      "blocked_by": [
+        "T-015"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-13T08:36:00+00:00",
+      "updated_utc": "2026-12-15T20:05:00+00:00"
+    },
+    {
+      "id": "T-020a",
+      "module": null,
+      "phase": "Foundation (AADR-07b Core Store & Decisions)",
+      "target": "harness/core/{fsm/store.py,decisions_store.py}",
+      "title": "AADR-07 S2a: Implement SQLite StateStore (fsm/store.py) and per-unit decisions_store.py per aadr-07",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-07:AC-08"
+      ],
+      "blocked_by": [
+        "T-000"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-15T20:05:00+00:00",
+      "updated_utc": "2026-12-15T20:05:00+00:00"
+    },
+    {
+      "id": "T-020b",
+      "module": null,
+      "phase": "Foundation (AADR-07b Validator & ICodeSearch)",
+      "target": "harness/core/{validate_contract/,adapters/code_search.py}",
+      "title": "AADR-07 S2b: Implement Core validate_contract/ (<=500 SLOC/file) and ICodeSearch + context_packer",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-07:AC-01",
+        "AADR-07:AC-02",
+        "AADR-07:AC-07",
+        "AADR-07:AC-11"
+      ],
+      "blocked_by": [
+        "T-020a"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-15T20:05:00+00:00",
+      "updated_utc": "2026-12-15T20:05:00+00:00"
+    },
+    {
+      "id": "T-011",
+      "module": null,
+      "phase": "Phase 0 (AADR-00 S1)",
+      "target": "harness/plugins/verifiers/tla_tlc/",
+      "title": "AADR-00 S1: Implement P-TLA verifier proving 03_orchestrator_fsm.mmd, fsm_trace.jsonl, and sabotage",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-00:AC-01",
+        "AADR-00:AC-02",
+        "AADR-00:AC-03",
+        "AADR-00:AC-09",
+        "AADR-00:AC-10"
+      ],
+      "blocked_by": [
+        "T-020b"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-10T03:36:37+00:00",
+      "updated_utc": "2026-12-15T20:05:00+00:00"
+    },
+    {
+      "id": "T-012",
+      "module": null,
+      "phase": "Phase 0 (AADR-00 S2a)",
+      "target": "harness/core/policies/core.{cedar,cedarschema.json} + harness/plugins/verifiers/cedar_policy/",
+      "title": "AADR-00 S2a: Author Core core.{cedar,cedarschema.json}, additive cedar_schemas[] merge, and P-CEDAR sabotage",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-00:AC-04",
+        "AADR-00:AC-05a",
+        "AADR-00:AC-05b"
+      ],
+      "blocked_by": [
+        "T-011"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-10T03:36:38+00:00",
+      "updated_utc": "2026-12-15T20:05:00+00:00"
+    },
+    {
+      "id": "T-012b",
+      "module": null,
+      "phase": "Phase 0 (AADR-00 S2b — Core Hook Guard)",
+      "target": "harness/hooks/pre_tool_guard/{__init__,run_command_parser,path_scope,attr_dispatch}.py",
+      "title": "AADR-00 S2b: Wire Core pre_tool_guard/ (<=500 SLOC/file, cedarpy FFI, RunCommand, NTFS, PreToolUse)",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-00:AC-11"
+      ],
+      "blocked_by": [
+        "T-012"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-15T20:05:00+00:00",
+      "updated_utc": "2026-12-15T20:05:00+00:00"
+    },
+    {
+      "id": "T-013",
+      "module": null,
+      "phase": "Phase 0 (AADR-00 S3, Milestone Lock M0)",
+      "target": "harness/plugins/verifiers/z3_smt/",
+      "title": "AADR-00 S3: Implement P-Z3 SMT solver over Core contracts/schemas/Cedar and seal M0 lock",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-00:AC-06",
+        "AADR-00:AC-07",
+        "AADR-00:AC-08"
+      ],
+      "blocked_by": [
+        "T-012b"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-10T03:36:38+00:00",
+      "updated_utc": "2026-12-15T20:05:00+00:00"
+    },
+    {
+      "id": "T-016",
+      "module": null,
+      "phase": "Pre-Phase C (AADR-10 S2, Milestone Lock M1)",
+      "target": "harness/core/skills/ + .agents/skills/ (projected) + harness/plugins/dev-pipeline/ + harness/plugins/*/skills/ + .harness/staging/skills/",
+      "title": "AADR-10 S2: Build 2-Zone skill SSOT (incl. ste80-humanizer), gitignored projection, dev-pipeline QAReview, M1 lock",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-10:AC-01",
+        "AADR-10:AC-06",
+        "AADR-10:AC-07",
+        "AADR-10:AC-16"
+      ],
+      "blocked_by": [
+        "T-013"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-10T10:00:17+00:00",
+      "updated_utc": "2026-12-15T20:05:00+00:00"
+    },
+    {
+      "id": "T-003",
+      "module": null,
+      "phase": "Phase C (AADR-01)",
+      "target": "harness/plugins/ba-pipeline/",
+      "title": "AADR-01: Implement isolated ba-pipeline plugin, ac_contract.v1.json, and HITL-1 approval_lock + .sig",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-01:AC-01",
+        "AADR-01:AC-02",
+        "AADR-01:AC-03",
+        "AADR-01:AC-05",
+        "AADR-01:AC-06",
+        "AADR-01:AC-07",
+        "AADR-01:AC-08",
+        "AADR-01:AC-09"
+      ],
+      "blocked_by": [
+        "T-016"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-09T09:45:10+00:00",
+      "updated_utc": "2026-12-15T20:05:00+00:00"
+    },
+    {
+      "id": "T-001a",
+      "module": null,
+      "phase": "Phase C (AADR-08 Part A1)",
+      "target": "harness/plugins/odoo-stack/{plugin.json,docs_pkg/{facts,diff,aggregate}.py}",
+      "title": "AADR-08 Part A1: Register base odoo-stack/plugin.json and implement docs_pkg/{facts,diff,aggregate}",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-08:AC-01",
+        "AADR-08:AC-02",
+        "AADR-08:AC-03",
+        "AADR-08:AC-04",
+        "AADR-08:AC-14"
+      ],
+      "blocked_by": [
+        "T-003"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-09T09:45:09+00:00",
+      "updated_utc": "2026-12-16T02:58:00+00:00"
+    },
+    {
+      "id": "T-001b",
+      "module": null,
+      "phase": "Phase C (AADR-08 Part A2)",
+      "target": "harness/plugins/odoo-stack/docs_pkg/{cli,render,gate}.py",
+      "title": "AADR-08 Part A2: Implement docs_pkg/{cli,render,gate} (DOCS-001..007/009, EndOfTask, CLI)",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-08:AC-06",
+        "AADR-08:AC-07",
+        "AADR-08:AC-08",
+        "AADR-08:AC-09",
+        "AADR-08:AC-17",
+        "AADR-08:AC-18"
+      ],
+      "blocked_by": [
+        "T-001a"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-16T02:58:00+00:00",
+      "updated_utc": "2026-12-16T03:38:00+00:00"
+    },
+    {
+      "id": "T-021",
+      "module": null,
+      "phase": "Phase C (AADR-08 Part B)",
+      "target": "harness/plugins/odoo-stack/docs_pkg/{release,check_release,review_hooks}.py",
+      "title": "AADR-08 Part B: Implement release/check_release/review_hooks, register AADR-08/ReleaseValidate/Review*, and sync S8",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-08:AC-10",
+        "AADR-08:AC-12",
+        "AADR-08:AC-15",
+        "AADR-08:AC-16",
+        "AADR-06:AC-02"
+      ],
+      "blocked_by": [
+        "T-001b"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-14T04:15:00+00:00",
+      "updated_utc": "2026-12-15T20:05:00+00:00"
+    },
+    {
+      "id": "T-002",
+      "module": null,
+      "phase": "Phase C (AADR-02)",
+      "target": "harness/plugins/odoo-stack/scripts/design_extractor.py",
+      "title": "AADR-02: Implement owl_scss design_contract extractor, DesignValidate hook, and HITL-2 approve design .sig",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-02:AC-01",
+        "AADR-02:AC-02",
+        "AADR-02:AC-03",
+        "AADR-02:AC-04",
+        "AADR-02:AC-05",
+        "AADR-02:AC-06"
+      ],
+      "blocked_by": [
+        "T-021"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-09T09:45:10+00:00",
+      "updated_utc": "2026-12-15T20:05:00+00:00"
+    },
+    {
+      "id": "T-004a",
+      "module": null,
+      "phase": "Phase C (AADR-03 Part A — Dep DAG)",
+      "target": "harness/plugins/odoo-stack/{dep_pkg/{base_integrity,graph,layering,footprint,runner}.py,approved_dependencies.json}",
+      "title": "AADR-03 Part A: Implement dep_pkg/* (DEP-001..009, 01_base, layering, footprint), check-deps, OuterFence/EndOfTask",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-03:AC-01",
+        "AADR-03:AC-02",
+        "AADR-03:AC-03",
+        "AADR-03:AC-04",
+        "AADR-03:AC-05",
+        "AADR-03:AC-06",
+        "AADR-03:AC-07",
+        "AADR-03:AC-08",
+        "AADR-03:AC-09",
+        "AADR-03:AC-10",
+        "AADR-03:AC-11",
+        "AADR-03:AC-12"
+      ],
+      "blocked_by": [
+        "T-002"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-09T09:45:10+00:00",
+      "updated_utc": "2026-12-16T02:58:00+00:00"
+    },
+    {
+      "id": "T-004b",
+      "module": null,
+      "phase": "Phase C (AADR-03 Part B — Odoo BA/Scaffold)",
+      "target": "harness/plugins/odoo-stack/scripts/{ba_hooks,scaffold,detect_version}.py",
+      "title": "AADR-03 Part B: Implement odoo-stack BA-ENUM/BA-DEP hooks (AADR-01:AC-04), scaffold, and detect-version",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-01:AC-04",
+        "AADR-08:AC-05"
+      ],
+      "blocked_by": [
+        "T-004a"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-16T02:58:00+00:00",
+      "updated_utc": "2026-12-16T02:58:00+00:00"
+    },
+    {
+      "id": "T-005",
+      "module": null,
+      "phase": "Phase C (AADR-04 Part A — Odoo Static Checks)",
+      "target": "harness/plugins/odoo-stack/checks/{read_ast,hygiene,anti_gaming,verify_fast}.py",
+      "title": "AADR-04 Part A: Implement odoo-stack VerifyFast checks (CODE-COMMENT/DOCSTRING/HYG, Odoo TEST-GAMING-001)",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-04:AC-01",
+        "AADR-04:AC-02",
+        "AADR-04:AC-03",
+        "AADR-04:AC-04",
+        "AADR-04:AC-05",
+        "AADR-04:AC-06",
+        "AADR-04:AC-13"
+      ],
+      "blocked_by": [
+        "T-022b"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-09T09:45:11+00:00",
+      "updated_utc": "2026-12-16T02:58:00+00:00"
+    },
+    {
+      "id": "T-024a",
+      "module": null,
+      "phase": "Phase C (AADR-04 Part B1 — UI Rules & Tools)",
+      "target": "harness/plugins/odoo-stack/{checks/{ui_rules_xml,ui_rules_scss}.py,scripts/{task_split,sync_standards}.py}",
+      "title": "AADR-04 UI & Tools: Implement ui_rules_{xml,scss}.py (XML-LAYOUT/SCSS-STD) and task_split/sync_standards",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-04:AC-07",
+        "AADR-04:AC-08"
+      ],
+      "blocked_by": [
+        "T-005"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-14T11:45:00+00:00",
+      "updated_utc": "2026-12-16T02:58:00+00:00"
+    },
+    {
+      "id": "T-024b",
+      "module": null,
+      "phase": "Phase C (AADR-04/00 Part B2 — Odoo Cedar & Z3)",
+      "target": "harness/plugins/odoo-stack/{policies/{odoo_stack.cedar,odoo_stack.cedarschema.json,odoo_stack_z3.yaml},checks/read_ast.py}",
+      "title": "AADR-04/00 Odoo Cedar & Z3: Implement odoo_stack.{cedar,z3} overlays, read_ast:pre_tool, and attr-provider E2E tests",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-04:AC-09",
+        "AADR-08:AC-13",
+        "AADR-10:AC-09"
+      ],
+      "blocked_by": [
+        "T-024a"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-16T02:58:00+00:00",
+      "updated_utc": "2026-12-16T03:22:00+00:00"
+    },
+    {
+      "id": "T-022a",
+      "module": null,
+      "phase": "Phase C (AADR-04 Core Part 1 — Checks & Hooks)",
+      "target": "harness/core/checks/{anti_gaming,loc_budget}.py + harness/hooks/post_edit_lint.py",
+      "title": "AADR-04 Core Part 1: Implement anti_gaming, loc_budget (check-loc), and post_edit_lint",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-04:AC-12",
+        "AADR-04:AC-14",
+        "AADR-04:AC-15"
+      ],
+      "blocked_by": [
+        "T-004b"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-14T04:15:00+00:00",
+      "updated_utc": "2026-12-16T03:38:00+00:00"
+    },
+    {
+      "id": "T-022b",
+      "module": null,
+      "phase": "Phase C (AADR-04 Core Part 2 — Fence & Debug Gate)",
+      "target": "harness/core/{outer_fence,debug_gate}.py",
+      "title": "AADR-04 Core Part 2: Implement Core outer_fence and debug_gate (repro/status)",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-04:AC-10",
+        "AADR-04:AC-11"
+      ],
+      "blocked_by": [
+        "T-022a"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-16T03:22:00+00:00",
+      "updated_utc": "2026-12-16T03:22:00+00:00"
+    },
+    {
+      "id": "T-006",
+      "module": null,
+      "phase": "Phase C (AADR-05 Part A — Core Proof Kernel)",
+      "target": "harness/core/verify/{runner,fast_tier,full_tier,golden_runner}.py",
+      "title": "AADR-05 Part A: Implement Core verify/* kernel, stripped golden_runner, proof_state.v1.json, and 2x idempotency",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-05:AC-01",
+        "AADR-05:AC-02",
+        "AADR-05:AC-04",
+        "AADR-05:AC-06",
+        "AADR-05:AC-08",
+        "AADR-05:AC-11"
+      ],
+      "blocked_by": [
+        "T-024b"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-09T09:45:11+00:00",
+      "updated_utc": "2026-12-15T20:05:00+00:00"
+    },
+    {
+      "id": "T-025a",
+      "module": null,
+      "phase": "Phase C (AADR-05 Part B1 — Dev Pipeline UI Evidence)",
+      "target": "harness/plugins/dev-pipeline/scripts/{precheck,verify_evidence}.py",
+      "title": "AADR-05 Part B1: Implement dev-pipeline precheck, UI-SEL-001, and Playwright VerifyEvidence hooks per aadr-05",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-05:AC-05",
+        "AADR-05:AC-07",
+        "AADR-05:AC-10",
+        "AADR-09:AC-05",
+        "AADR-09:AC-06"
+      ],
+      "blocked_by": [
+        "T-006"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-15T20:05:00+00:00",
+      "updated_utc": "2026-12-15T20:05:00+00:00"
+    },
+    {
+      "id": "T-025b",
+      "module": null,
+      "phase": "Phase C (AADR-05 Part B2 — Odoo Runtime Proof Hooks)",
+      "target": "harness/plugins/odoo-stack/scripts/{debug_repro.py,verify_pkg/,verify_validate.py}",
+      "title": "AADR-05 Part B2: Implement odoo-stack DebugRepro, VerifyFull (@odoo/hoot, DOCS-006 AC-12), VerifyTeardown, VerifyValidate",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-05:AC-03",
+        "AADR-05:AC-11",
+        "AADR-05:AC-12"
+      ],
+      "blocked_by": [
+        "T-025a"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-15T20:05:00+00:00",
+      "updated_utc": "2026-12-15T20:05:00+00:00"
+    },
+    {
+      "id": "T-007",
+      "module": null,
+      "phase": "Phase C (AADR-06)",
+      "target": "harness/core/review/{render,decide}.py",
+      "title": "AADR-06: Implement REVIEW_REPORT.md renderer, ReviewValidate hooks, and folded HITL-4/5 review_decision + SSH .sig",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-06:AC-01",
+        "AADR-06:AC-02",
+        "AADR-06:AC-03",
+        "AADR-06:AC-04",
+        "AADR-06:AC-07"
+      ],
+      "blocked_by": [
+        "T-025b"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-09T09:45:11+00:00",
+      "updated_utc": "2026-12-15T20:05:00+00:00"
+    },
+    {
+      "id": "T-008a",
+      "module": null,
+      "phase": "Phase C (AADR-07 Part A1 — Thin FSM Engine)",
+      "target": "harness/core/fsm/engine.py",
+      "title": "AADR-07 Part A1: Implement Thin FSM engine, skill projection, and P-TLA trace conformance",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-05:AC-09",
+        "AADR-06:AC-05",
+        "AADR-07:AC-03",
+        "AADR-10:AC-08",
+        "AADR-10:AC-15"
+      ],
+      "blocked_by": [
+        "T-007"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-09T09:45:12+00:00",
+      "updated_utc": "2026-12-16T03:38:00+00:00"
+    },
+    {
+      "id": "T-008b",
+      "module": null,
+      "phase": "Phase C (AADR-07 Part A2 — Recovery & Rebase)",
+      "target": "harness/core/fsm/{recovery,rebase_helpers}.py",
+      "title": "AADR-07 Part A2: Implement FSM recovery, conflict rebase_helpers, and HITL unlock/abort",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-06:AC-06",
+        "AADR-07:AC-04",
+        "AADR-07:AC-05",
+        "AADR-07:AC-06",
+        "AADR-07:AC-12",
+        "AADR-07:AC-13"
+      ],
+      "blocked_by": [
+        "T-008a"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-16T03:22:00+00:00",
+      "updated_utc": "2026-12-16T03:22:00+00:00"
+    },
+    {
+      "id": "T-023",
+      "module": null,
+      "phase": "Phase C (AADR-07 Part B — Merge-Train & Deploy)",
+      "target": "harness/core/fsm/merge_train.py + harness/plugins/deploy-harden/{plugin.json,scripts/deploy.py}",
+      "title": "AADR-07 Part B: Implement atomic Merge-Train, Branch A/B deploy_receipts, and target-env Auto-Rollback/ROLLBACK_FAILED",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-07:AC-09",
+        "AADR-07:AC-10",
+        "AADR-07:AC-13",
+        "AADR-06:AC-08",
+        "AADR-08:AC-11"
+      ],
+      "blocked_by": [
+        "T-008b"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-14T04:15:00+00:00",
+      "updated_utc": "2026-12-15T20:05:00+00:00"
+    },
+    {
+      "id": "T-018",
+      "module": null,
+      "phase": "Phase C Skill Grounding (AADR-10 S4)",
+      "target": "harness/plugins/odoo-stack/scripts/reconcile_skills.py",
+      "title": "AADR-10 S4: Implement 3-Source Odoo Skill Pipeline reusing core_index, profile.yaml, and 01_base/ ahead of T-009 M2",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-10:AC-17"
+      ],
+      "blocked_by": [
+        "T-023"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-10T14:40:56+00:00",
+      "updated_utc": "2026-12-15T20:05:00+00:00"
+    },
+    {
+      "id": "T-009",
+      "module": null,
+      "phase": "Phase C (AADR-09b Completion, Milestone Lock M2)",
+      "target": "harness/plugins/{dev-pipeline,deploy-harden}/ + harness/installer.py",
+      "title": "AADR-09b: Finalize PLUG-001..005, non-Odoo Branch A E2E, M2 17-schema P-TLA/CEDAR/Z3 re-proof, and HARNESS_LOCK seal",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-09:AC-01",
+        "AADR-09:AC-02",
+        "AADR-09:AC-03",
+        "AADR-09:AC-04",
+        "AADR-09:AC-05",
+        "AADR-09:AC-06",
+        "AADR-09:AC-07",
+        "AADR-09:AC-12",
+        "AADR-10:AC-05"
+      ],
+      "blocked_by": [
+        "T-018"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-10T03:19:33+00:00",
+      "updated_utc": "2026-12-15T20:05:00+00:00"
+    },
+    {
+      "id": "T-017",
+      "module": null,
+      "phase": "Phase C Optional (AADR-10 S3)",
+      "target": "harness/plugins/odoo-i18n/",
+      "title": "AADR-10 S3: Implement optional odoo-i18n plugin (priority 30 on shared hooks, I18N-001..005, i18n sync, post-M2 re-seal)",
+      "status": "todo",
+      "ac_ids": [
+        "AADR-10:AC-10",
+        "AADR-10:AC-11",
+        "AADR-10:AC-12",
+        "AADR-10:AC-13",
+        "AADR-10:AC-14"
+      ],
+      "blocked_by": [
+        "T-009"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-10T10:00:18+00:00",
+      "updated_utc": "2026-12-15T20:05:00+00:00"
+    }
+  ]
 }

@@ -11,6 +11,7 @@ from harness.standards.loader import (
     get_effective_odoo_version,
     list_available_versions,
     load_standards_profile,
+    version_tuple,
 )
 from harness.standards.sync import (
     CrawlSummary,
@@ -21,6 +22,7 @@ from harness.standards.sync import (
     sync_standards,
     update_config_odoo_version,
     update_pylint_valid_version,
+    update_pyproject_odoo_version,
 )
 
 __all__ = [
@@ -40,4 +42,6 @@ __all__ = [
     "sync_standards",
     "update_config_odoo_version",
     "update_pylint_valid_version",
+    "update_pyproject_odoo_version",
+    "version_tuple",
 ]

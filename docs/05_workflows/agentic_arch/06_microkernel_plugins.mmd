@@ -1,0 +1,56 @@
+---
+config:
+  theme: base
+  look: classic
+  layout: dagre
+  htmlLabels: true
+  useMaxWidth: false
+  themeVariables:
+    lineColor: "#475569"
+    edgeLabelBackground: "#ffffff"
+  flowchart:
+    curve: basis
+    diagramPadding: 18
+    nodeSpacing: 35
+    rankSpacing: 50
+    padding: 20
+    wrappingWidth: 260
+---
+flowchart TD
+    accTitle: Micro-Kernel and Plugin Architecture
+    accDescr: Complete L2 view of stack-agnostic core services and plugin groups loaded through the plugin ABI.
+    %% SSOT: docs/04_plans/active/aadr-09-micro-kernel-plugins.md | Role: complete | Level: L2
+
+    subgraph SG_CORE["harness/core/ micro-kernel"]
+        direction TB
+        LOADER["Plugin Loader<br/>plugin.v1.json ABI<br/>hooks + CLI commands"]
+        FSM["FSM + SQLite<br/>unit lock + merge lock"]
+        VALIDATE["validate-contract<br/>core + plugin schemas<br/>Branch A/B bridge"]
+        RUNTIME["Runtime services<br/>fence, QA, verify<br/>review, skills, search"]
+    end
+
+    subgraph SG_PLUGINS["harness/plugins/ modules"]
+        direction TB
+        P_VER["verifiers<br/>P-TLA | P-CEDAR | P-Z3"]
+        P_PIPE["pipeline plugins<br/>ba | dev | odoo-stack<br/>deploy-harden"]
+        P_EXT["optional plugins<br/>odoo-i18n"]
+        P_DEFER["deferred S3 plugins<br/>doc-pipeline | paseo-slp"]
+        P_VER ~~~ P_EXT
+        P_PIPE ~~~ P_DEFER
+    end
+
+    LOADER --> P_VER
+    LOADER --> P_PIPE
+    LOADER -.-> P_EXT
+    LOADER -.-> P_DEFER
+    FSM -->|"stage dispatch"| RUNTIME
+    RUNTIME -->|"schema checks"| VALIDATE
+
+    classDef core fill:#e8f5ee,stroke:#2e6f4e,color:#123524
+    classDef control fill:#e8f1fb,stroke:#2b5d8f,color:#102a43
+    classDef active fill:#fff4d6,stroke:#9a6209,color:#4a2f00
+    classDef muted fill:#f1f3f5,stroke:#5b6470,color:#1f2937,stroke-dasharray: 4 3
+    class LOADER,FSM,VALIDATE,RUNTIME core
+    class P_VER,P_PIPE control
+    class P_EXT active
+    class P_DEFER muted

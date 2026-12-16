@@ -1,1 +1,1 @@
-"""Deterministic OCA 19.0 coding agent harness."""
+"""Deterministic version-generic Odoo / OCA coding agent harness."""

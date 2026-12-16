@@ -1,6 +1,10 @@
 ---
 name: find-skills
 description: Helps users discover and install agent skills when they ask questions like "how do I do X", "find a skill for X", "is there a skill that can...", or express interest in extending capabilities. This skill should be used when the user is looking for functionality that might exist as an installable skill.
+metadata:
+  owner_layer: agentic-core
+  portability: generic+agy
+  language: en
 ---
 
 # Find Skills
@@ -42,11 +46,11 @@ When a user asks for help with something, identify:
 
 ### Step 2: Check the Leaderboard First
 
-Before running a CLI search, check the [skills.sh leaderboard](https://skills.sh/) to see if a well-known skill already exists for the domain. The leaderboard ranks skills by total installs, surfacing the most popular and battle-tested options.
+Before running a CLI search, check the Antigravity Marketplace (`search_marketplace` / `agy plugin`) and the [skills.sh leaderboard](https://skills.sh/) to see if a well-known skill already exists for the domain. The leaderboard ranks skills by total installs, surfacing popular and battle-tested options.
 
-For example, top skills for web development include:
+For example, popular open skill catalogs include:
 - `vercel-labs/agent-skills` — React, Next.js, web design (100K+ installs each)
-- `anthropics/skills` — Frontend design, document processing (100K+ installs)
+- `microsoft` — Official vendor-maintained documentation and developer skills
 
 ### Step 3: Search for Skills
 
@@ -67,7 +71,7 @@ For example:
 **Do not recommend a skill based solely on search results.** Always verify:
 
 1. **Install count** — Prefer skills with 1K+ installs. Be cautious with anything under 100.
-2. **Source reputation** — Official sources (`vercel-labs`, `anthropics`, `microsoft`) are more trustworthy than unknown authors.
+2. **Source reputation** — Official Antigravity Marketplace entries and verified maintainers (`vercel-labs`, `microsoft`, `Odoo`, `OCA`) are more trustworthy than unknown authors.
 3. **GitHub stars** — Check the source repository. A skill from a repo with <100 stars should be treated with skepticism.
 
 ### Step 5: Present Options to the User
@@ -120,7 +124,7 @@ When searching, consider these common categories:
 
 1. **Use specific keywords**: "react testing" is better than just "testing"
 2. **Try alternative terms**: If "deploy" doesn't work, try "deployment" or "ci-cd"
-3. **Check popular sources**: Many skills come from `vercel-labs/agent-skills` or `ComposioHQ/awesome-claude-skills`
+3. **Check popular sources**: Search Antigravity Marketplace (`search_marketplace` / `agy plugin`) first, then open `skills.sh` registries such as `vercel-labs/agent-skills` or `microsoft`.
 
 ## When No Skills Are Found
 

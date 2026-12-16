@@ -1,6 +1,6 @@
 # Domain Glossary
 
-Shared vocabulary for greenfield Odoo 19.0 Community modules under `02_modules/`.
+Shared vocabulary for greenfield Odoo Community / Enterprise modules under `02_modules/`.
 
 | Term | Canonical Meaning | Odoo / Repo Mapping |
 |---|---|---|

@@ -1,4 +1,4 @@
-"""Odoo 19.0 core and workspace metadata index for cross-module validation."""
+"""Odoo version-generic core and workspace metadata index for cross-module validation."""
 
 from __future__ import annotations
 
@@ -18,9 +18,38 @@ from harness.config import (
     get_enterprise_dir,
     load_harness_config,
 )
+from harness.standards.detector import _detect_from_release_py
+from harness.standards.loader import DEFAULT_ODOO_VERSION, get_effective_odoo_version
 
-CORE_INDEX_REL = Path("harness/data/odoo19_core_index.json.gz")
-ENTERPRISE_INDEX_REL = Path("harness/data/odoo19_enterprise_index.json.gz")
+LEGACY_CORE_INDEX_REL = Path("harness/data/odoo19_core_index.json.gz")
+LEGACY_ENTERPRISE_INDEX_REL = Path("harness/data/odoo19_enterprise_index.json.gz")
+
+
+def core_index_rel(version: str) -> Path:
+    """Return repo-relative path to compressed Community core index for `version`."""
+    return Path(f"harness/data/odoo_{version}_core_index.json.gz")
+
+
+def enterprise_index_rel(version: str) -> Path:
+    """Return repo-relative path to compressed Enterprise index for `version`."""
+    return Path(f"harness/data/odoo_{version}_enterprise_index.json.gz")
+
+
+def resolve_core_index_path(repo_root: Path, version: str | None = None) -> Path | None:
+    """Resolve existing compressed Community core index matching `version`."""
+    root = repo_root.resolve()
+    ver = version or get_effective_odoo_version(root)
+    candidates = [root / core_index_rel(ver)]
+    if ver == "19.0":
+        candidates.append(root / LEGACY_CORE_INDEX_REL)
+    for cand in candidates:
+        if cand.is_file():
+            return cand
+    return None
+
+
+CORE_INDEX_REL = core_index_rel(DEFAULT_ODOO_VERSION)
+ENTERPRISE_INDEX_REL = enterprise_index_rel(DEFAULT_ODOO_VERSION)
 XML_ID_TAGS = {"record", "template", "menuitem", "act_window", "report"}
 BASE_BOOTSTRAP_XML_IDS = (
     "main_company",
@@ -215,25 +244,36 @@ def _scan_enterprise_tree(enterprise_dir: Path) -> dict[str, dict[str, list[str]
 
 
 def build_core_index(repo_root: Path) -> tuple[Path, int]:
-    """Build compressed Odoo 19 core index (and optional Enterprise index)."""
+    """Build compressed Odoo core index (and optional Enterprise index) from 01_base."""
     root = repo_root.resolve()
     cfg = load_harness_config(root)
     base_dir = get_base_dir(root, cfg)
     if not (base_dir / "odoo" / "release.py").is_file():
-        raise FileNotFoundError(f"Odoo 19 base directory not found at {base_dir}")
+        raise FileNotFoundError(f"Odoo base directory not found at {base_dir}")
+
+    detected_ver, _ = _detect_from_release_py(base_dir)
+    ver = detected_ver or get_effective_odoo_version(root, cfg)
 
     modules = _scan_base_tree(base_dir)
-    out_path = root / CORE_INDEX_REL
+    out_path = root / core_index_rel(ver)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(modules, ensure_ascii=True, separators=(",", ":"), sort_keys=True)
     out_path.write_bytes(gzip.compress(payload.encode("utf-8"), compresslevel=9, mtime=0))
+    if ver == "19.0":
+        legacy_out = root / LEGACY_CORE_INDEX_REL
+        if legacy_out.is_file() and legacy_out != out_path:
+            legacy_out.unlink()
 
     ent_dir = get_enterprise_dir(root, cfg)
     if ent_dir.is_dir():
         ent_modules = _scan_enterprise_tree(ent_dir)
-        ent_out = root / ENTERPRISE_INDEX_REL
+        ent_out = root / enterprise_index_rel(ver)
         ent_payload = json.dumps(ent_modules, ensure_ascii=True, separators=(",", ":"), sort_keys=True)
         ent_out.write_bytes(gzip.compress(ent_payload.encode("utf-8"), compresslevel=9, mtime=0))
+        if ver == "19.0":
+            legacy_ent = root / LEGACY_ENTERPRISE_INDEX_REL
+            if legacy_ent.is_file() and legacy_ent != ent_out:
+                legacy_ent.unlink()
 
     _load_core_index_cached.cache_clear()
     return out_path, len(modules)
@@ -248,39 +288,61 @@ def _load_core_index_cached(index_path_str: str, mtime_ns: int) -> dict[str, dic
 
 
 def _load_ce_index(root: Path) -> dict[str, dict[str, list[str]]] | None:
-    """Load upstream Odoo 19 Community index without custom addons."""
-    index_path = root / CORE_INDEX_REL
-    if index_path.is_file():
-        stat = index_path.stat()
-        return dict(_load_core_index_cached(str(index_path), stat.st_mtime_ns))
-    base_dir = get_base_dir(root)
+    """Load upstream Odoo Community index matching active version without custom addons."""
+    cfg = load_harness_config(root)
+    ver = get_effective_odoo_version(root, cfg)
+    candidates = [root / core_index_rel(ver)]
+    if ver == "19.0":
+        candidates.append(root / LEGACY_CORE_INDEX_REL)
+    for index_path in candidates:
+        if index_path.is_file():
+            stat = index_path.stat()
+            return dict(_load_core_index_cached(str(index_path), stat.st_mtime_ns))
+
+    base_dir = get_base_dir(root, cfg)
     if (base_dir / "odoo" / "release.py").is_file():
         return _scan_base_tree(base_dir)
-    package_index = Path(__file__).resolve().parents[2] / CORE_INDEX_REL
-    if package_index.is_file():
-        stat = package_index.stat()
-        return dict(_load_core_index_cached(str(package_index), stat.st_mtime_ns))
+
+    pkg_root = Path(__file__).resolve().parents[2]
+    pkg_candidates = [pkg_root / core_index_rel(ver)]
+    if ver == "19.0":
+        pkg_candidates.append(pkg_root / LEGACY_CORE_INDEX_REL)
+    for package_index in pkg_candidates:
+        if package_index.is_file():
+            stat = package_index.stat()
+            return dict(_load_core_index_cached(str(package_index), stat.st_mtime_ns))
     return None
 
 
 def _load_ee_index(root: Path) -> dict[str, dict[str, list[str]]]:
-    """Load upstream Odoo 19 Enterprise index if present on disk or in package."""
-    ent_index_path = root / ENTERPRISE_INDEX_REL
-    if ent_index_path.is_file():
-        stat = ent_index_path.stat()
-        return dict(_load_core_index_cached(str(ent_index_path), stat.st_mtime_ns))
-    ent_dir = get_enterprise_dir(root)
+    """Load upstream Odoo Enterprise index matching active version if present."""
+    cfg = load_harness_config(root)
+    ver = get_effective_odoo_version(root, cfg)
+    candidates = [root / enterprise_index_rel(ver)]
+    if ver == "19.0":
+        candidates.append(root / LEGACY_ENTERPRISE_INDEX_REL)
+    for ent_index_path in candidates:
+        if ent_index_path.is_file():
+            stat = ent_index_path.stat()
+            return dict(_load_core_index_cached(str(ent_index_path), stat.st_mtime_ns))
+
+    ent_dir = get_enterprise_dir(root, cfg)
     if ent_dir.is_dir():
         return _scan_enterprise_tree(ent_dir)
-    package_ent_index = Path(__file__).resolve().parents[2] / ENTERPRISE_INDEX_REL
-    if package_ent_index.is_file():
-        stat = package_ent_index.stat()
-        return dict(_load_core_index_cached(str(package_ent_index), stat.st_mtime_ns))
+
+    pkg_root = Path(__file__).resolve().parents[2]
+    pkg_candidates = [pkg_root / enterprise_index_rel(ver)]
+    if ver == "19.0":
+        pkg_candidates.append(pkg_root / LEGACY_ENTERPRISE_INDEX_REL)
+    for package_ent_index in pkg_candidates:
+        if package_ent_index.is_file():
+            stat = package_ent_index.stat()
+            return dict(_load_core_index_cached(str(package_ent_index), stat.st_mtime_ns))
     return {}
 
 
 def load_upstream_core_index(repo_root: Path) -> dict[str, dict[str, list[str]]]:
-    """Load upstream Odoo 19 Community + Enterprise index without 02_modules/ overlay."""
+    """Load upstream Odoo Community + Enterprise index without 02_modules/ overlay."""
     root = repo_root.resolve()
     combined = _load_ce_index(root) or {}
     combined.update(_load_ee_index(root))

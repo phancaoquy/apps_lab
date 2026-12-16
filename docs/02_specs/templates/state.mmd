@@ -1,4 +1,22 @@
+---
+config:
+  theme: base
+  look: classic
+  layout: dagre
+  htmlLabels: true
+  useMaxWidth: false
+  themeVariables:
+    lineColor: "#475569"
+    edgeLabelBackground: "#ffffff"
+  state:
+    nodeSpacing: 55
+    rankSpacing: 65
+    padding: 16
+    dividerMargin: 12
+---
 stateDiagram-v2
+    accTitle: Core Record Lifecycle
+    accDescr: Standard state machine transitions from draft through confirmed to done or cancelled.
     [*] --> draft
     draft --> confirmed : action_confirm()
     confirmed --> done : action_done()

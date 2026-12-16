@@ -1,13 +1,13 @@
 # Module Specifications (`docs/02_specs/`)
 
-Every greenfield Odoo 19.0 module built autonomously should have a spec at `docs/02_specs/<module_name>.md` before implementation begins.
+Every module built autonomously in `apps_lab` must have a spec at `docs/02_specs/<target_unit>/<target_unit>.md` (plus `ac_contract.json` and `approval_lock.json`) before implementation begins.
 
 ## Required Structure
 
-`uv run odoo-harness check-spec <module_name>` and `uv run odoo-harness verify <module_name>` enforce this deterministic contract when `docs/02_specs/<module_name>.md` exists:
+`uv run odoo-harness check-spec <target_unit>` and `uv run odoo-harness verify <target_unit>` enforce this deterministic contract when `docs/02_specs/<target_unit>/<target_unit>.md` exists:
 
 ```markdown
-# <Module Title> (`<module_name>`)
+# <Module Title> (`<target_unit>`)
 
 - Tier: `apps` | `custom`
 - Kind: `workflow` | `data_only` | `small_feature` | `bugfix` | `tinker`
@@ -36,12 +36,12 @@ Why this module exists and who uses it.
 ## Work-Kind Tiering, AC Lint & Approval Lock
 
 - **`Kind` metadata** (optional, defaults to `workflow`):
-  - `workflow`: requires `flow.mmd`, `state.mmd`, `erd.mmd` under `docs/02_specs/<module_name>/`.
+  - `workflow`: requires `flow.mmd`, `state.mmd`, `erd.mmd` under `docs/02_specs/<target_unit>/`.
   - `data_only`: requires `erd.mmd`.
-  - `small_feature`, `bugfix`, `tinker`: require **0** Mermaid diagrams (only `docs/02_specs/<module_name>.md` + human `APPROVED.lock`).
-- **AC Quality Lint (`check-ac`)**: every `AC-XX` must use structured `Given/When/Then` (or Vietnamese `Cho/Khi/Thì`), name an actor/role, avoid vague words (`TBD`, `etc`, `fast`, `nhanh`, `phù hợp`...), cover all states in `state.mmd` (when present), and include negative security coverage when security boundaries are declared.
-- **Architecture & Design Sign-off (`HITL-2`)**: place optional `docs/02_specs/<module_name>/architecture.md` and/or `design.md` inside `docs/02_specs/<module_name>/` when architectural or UI/UX design sign-off applies; both are hashed into `APPROVED.lock` and `docs/06_project/approvals.jsonl` via `uv run odoo-harness approve architecture|design <module_name>`.
+  - `small_feature`, `bugfix`, `tinker`: require **0** Mermaid diagrams (only `docs/02_specs/<target_unit>/<target_unit>.md` + human `approval_lock.json`).
+- **AC Quality Lint (`check-ac`)**: every `AC-XX` must use structured English `Given/When/Then`, name an actor/role, avoid vague words (`TBD`, `etc`, `fast`, `appropriate`...), cover all states in `state.mmd` (when present), and include negative security coverage when security boundaries are declared.
+- **Architecture & Design Sign-off (`HITL-2`)**: place optional `docs/02_specs/<target_unit>/architecture.md` and/or `design.md` inside `docs/02_specs/<target_unit>/` when architectural or UI/UX design sign-off applies; both record per-task worktree SHA-256 sign-off in non-Git `.harness/approvals_ledger.jsonl` (resolved via `--git-common-dir`, keeping Git-tracked `docs/06_project/approvals.jsonl` exclusively for repo-level `main` approvals and without adding timestamps to deterministic `design_contract.json`) via `uv run odoo-harness approve architecture|design <target_unit>` without modifying `HITL-1`'s immutable `approval_lock.json` (which seals `spec.md`, `.mmd`, `ac_contract.json`, `qa_review.pre_tdd.r<N>.json`, `tests/golden/`, optional `tests/ac/`, and linked `docs/01_requirements/` when `hitl.hash_requirements_md: true`).
 
 ## Traceability Rule (`SPEC-TRACE-001`)
 
-Every `AC-XX` identifier defined under `## Acceptance Criteria` must appear in at least one `tests/test_*.py` file (for example in the test method docstring or `# Verifies AC-01` comment). This deterministically links `to-spec` / `to-tickets` requirements to Stage 2 Odoo tests and `code-review`'s **Spec** axis.
+Every `AC-XX` identifier defined under `## Acceptance Criteria` must appear in at least one `tests/test_*.py` file via a structured `test_ac01_*` test method name (or single-line method docstring `<= 100` chars, never inline `#` comments banned by `CODE-COMMENT-001`). This deterministically links `to-spec` / `to-tickets` requirements to Stage 2 Odoo tests and `code-review`'s **Spec** axis.

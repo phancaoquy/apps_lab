@@ -1,115 +1,61 @@
----
-type: brd
-feature: {{feature}}
-status: draft
-updated: {{date}}
-links: {{links}}
----
+# Business Requirements Document: `<Unit Title>`
 
-# {{feature}} — Business Requirements Document
+- **Status:** `DRAFT | READY_FOR_FREEZE_REVIEW`
+- **Target Unit:** `<unit>`
+- **Raw Post-BPMN Sources:** `docs/00_raw_inputs/<source_files>`
 
 ## 1. Executive Summary
 
-{{exec_summary}}
+<2–4 sentences summarizing the business problem, objective, operational scope, and expected value.>
 
 ## 2. Business Problem & Context
 
-### 2.1 Problem Statement
+- **`BP-<unit>-01`:** <Observed business condition, current baseline, operational impact, and source `file:line`.>
+- **Strategic Alignment / Why Now:** <Business driver or compliance deadline.>
 
-| ID | Business Condition | Baseline | Business Impact | Evidence |
-|----|--------------------|----------|-----------------|----------|
-| BP-{{feature}}-01 | {{business_condition}} | {{baseline}} | {{business_impact}} | {{evidence}} |
+## 3. Current State vs. Target To-Be State
 
-### 2.2 Opportunity & Why Now
-
-{{opportunity_why_now}}
-
-### 2.3 Strategic Alignment
-
-{{strategic_alignment}}
-
-## 3. Current State, Future State & Gap
-
-### 3.1 Current State (AS-IS)
-
-{{current_state}}
-
-### 3.2 Future State (TO-BE)
-
-{{future_state}}
-
-### 3.3 Gap
-
-| Gap | Mô tả | Ưu tiên |
-|-----|-------|---------|
-| {{gap}} | {{gap_description}} | {{gap_priority}} |
+| Dimension | Current State | Target To-Be State | Identified Gap |
+| --- | --- | --- | --- |
+| Process / Ownership | ... | ... | ... |
+| Controls / Approvals | ... | ... | ... |
+| Data / Reporting | ... | ... | ... |
 
 ## 4. Stakeholders
 
-| Stakeholder Role | Interest | Influence | Stakeholder Requirement / Expectation |
-|------------------|----------|-----------|----------------------------------------|
-| {{stakeholder_role}} | {{interest}} | {{influence}} | {{stakeholder_requirement}} |
+| Role | Interest | Decision Authority | Key Expectation / Requirement |
+| --- | --- | --- | --- |
+| `<Business Role>` | High / Medium | Approver / Operator | `<Concrete business expectation>` |
 
 ## 5. Business Objectives & Success Measures
 
-| ID | Objective | Baseline | Target | Timeframe | Success Measure |
-|----|-----------|----------|--------|-----------|-----------------|
-| BO-{{feature}}-01 | {{objective}} | {{baseline}} | {{target}} | {{timeframe}} | {{success_measure}} |
+| ID | Objective (SMART) | Baseline | Target Measure | Verification Method |
+| --- | --- | --- | --- | --- |
+| `BO-<unit>-01` | ... | `<baseline or TBD-OQ>` | `<measurable target>` | `<audit / report / AC check>` |
 
-## 6. Business Scope
+## 6. Business Scope & Constraints
 
-### 6.1 In Scope
+- **In Scope:** `<Processes, departments, entities included>`
+- **Out of Scope:** `<Explicit exclusions>`
+- **Constraints & Dependencies:** `<Regulatory, calendar, or upstream unit dependencies>`
+- **Assumptions:** `<Explicit assumptions pending stakeholder confirmation>`
 
-- {{in_scope}}
+## 7. High-Level Business Requirements & Rules
 
-### 6.2 Out of Scope
+- **`BREQ-<unit>-01` (`-> BO-<unit>-01`):** `<Business capability described without technical schema/API jargon>`
+- **`BR-<unit>-001`:** `<Enforceable business policy, threshold, or approval authority rule>`
 
-- {{out_of_scope}}
+## 8. Qualitative Cost-Benefit
 
-### 6.3 Assumptions
+- **Cost Drivers:** `<Training, operational transition, license/infra tier>`
+- **Expected Benefits & Priority:** `<Error reduction, cycle time improvement, priority tier>`
 
-- {{assumption}}
+## 9. Operational Risks (`RISK-*`)
 
-### 6.4 Constraints
+| ID | Risk Description | Likelihood | Impact | Business Mitigation | Owner Role |
+| --- | --- | --- | --- | --- | --- |
+| `RISK-<unit>-01` | ... | Low/Med/High | Med/High | `<Operational fallback or control>` | `<Role>` |
 
-- {{constraint}}
+## 10. Open Questions
 
-### 6.5 Dependencies
-
-- {{dependency}}
-
-## 7. High-level Business Requirements
-
-| ID | Business Requirement | Business Objective | Priority |
-|----|----------------------|--------------------|----------|
-| BREQ-{{feature}}-01 | {{business_requirement}} | BO-{{feature}}-01 | {{priority}} |
-
-## 8. Business Rules
-
-| ID | Business Rule | Rationale |
-|----|---------------|-----------|
-| BR-{{feature}}-01 | {{business_rule}} | {{rationale}} |
-
-## 9. Cost-Benefit (định tính)
-
-### 9.1 Cost Drivers
-
-- {{cost_driver}}
-
-### 9.2 Expected Benefits
-
-- {{benefit}}
-
-### 9.3 Priority / Rough ROI
-
-{{rough_roi}}
-
-## 10. Risks
-
-| ID | Risk | Likelihood | Impact | Mitigation | Owner Role |
-|----|------|------------|--------|------------|------------|
-| RISK-{{feature}}-01 | {{risk}} | {{likelihood}} | {{impact}} | {{mitigation}} | {{owner_role}} |
-
-## 11. Open Questions
-
-- [ ] OQ-1: {{open_question}}
+- `[ ]` `[OQ-01]` `<Resolved before coding handoff; remove unresolved markers before HITL-1 freeze>`

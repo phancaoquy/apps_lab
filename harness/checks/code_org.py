@@ -281,7 +281,7 @@ def _check_python_function(
     rel_path: str,
     cfg: dict[str, Any],
 ) -> list[Violation]:
-    in_class = bool(getattr(node, "_in_class", False))
+    in_class = bool(cfg.get("_in_class", False))
     violations: list[Violation] = []
     max_fn_sloc = int(cfg.get("max_function_sloc", 60))
     max_depth = int(cfg.get("max_nesting_depth", 3))
@@ -475,9 +475,9 @@ def _walk_python_org(
             violations.extend(_check_python_class(node, lines, rel_path, cfg))
             for item in node.body:
                 if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    item._in_class = True  # type: ignore[attr-defined]
+                    class_cfg = {**cfg, "_in_class": True}
                     violations.extend(
-                        _check_python_function(item, lines, rel_path, cfg)
+                        _check_python_function(item, lines, rel_path, class_cfg)
                     )
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             violations.extend(_check_python_function(node, lines, rel_path, cfg))

@@ -10,4 +10,34 @@
 
 | ID | Status | Module | Blocked By | Title |
 |---|---|---|---|---|
-| _none_ | - | - | - | - |
+| `T-015` | `done` | `-` | - | AADR-10 Step 1: Review, prune 38 non-official skills, English-translate BA skills and port 34 curated skills + adversarial-review to generic/agy |
+| `T-000` | `todo` | `-` | T-015 | AADR-09/07 S1: Build Core layout, plugin_loader ABI, cli.py, contracts YAML, and 12 Core + 1 verifiers schemas |
+| `T-020a` | `todo` | `-` | T-000 | AADR-07 S2a: Implement SQLite StateStore (fsm/store.py) and per-unit decisions_store.py per aadr-07 |
+| `T-020b` | `todo` | `-` | T-020a | AADR-07 S2b: Implement Core validate_contract/ (<=500 SLOC/file) and ICodeSearch + context_packer |
+| `T-011` | `todo` | `-` | T-020b | AADR-00 S1: Implement P-TLA verifier proving 03_orchestrator_fsm.mmd, fsm_trace.jsonl, and sabotage |
+| `T-012` | `todo` | `-` | T-011 | AADR-00 S2a: Author Core core.{cedar,cedarschema.json}, additive cedar_schemas[] merge, and P-CEDAR sabotage |
+| `T-012b` | `todo` | `-` | T-012 | AADR-00 S2b: Wire Core pre_tool_guard/ (<=500 SLOC/file, cedarpy FFI, RunCommand, NTFS, PreToolUse) |
+| `T-013` | `todo` | `-` | T-012b | AADR-00 S3: Implement P-Z3 SMT solver over Core contracts/schemas/Cedar and seal M0 lock |
+| `T-016` | `todo` | `-` | T-013 | AADR-10 S2: Build 2-Zone skill SSOT (incl. ste80-humanizer), gitignored projection, dev-pipeline QAReview, M1 lock |
+| `T-003` | `todo` | `-` | T-016 | AADR-01: Implement isolated ba-pipeline plugin, ac_contract.v1.json, and HITL-1 approval_lock + .sig |
+| `T-001a` | `todo` | `-` | T-003 | AADR-08 Part A1: Register base odoo-stack/plugin.json and implement docs_pkg/{facts,diff,aggregate} |
+| `T-001b` | `todo` | `-` | T-001a | AADR-08 Part A2: Implement docs_pkg/{cli,render,gate} (DOCS-001..007/009, EndOfTask, CLI) |
+| `T-021` | `todo` | `-` | T-001b | AADR-08 Part B: Implement release/check_release/review_hooks, register AADR-08/ReleaseValidate/Review*, and sync S8 |
+| `T-002` | `todo` | `-` | T-021 | AADR-02: Implement owl_scss design_contract extractor, DesignValidate hook, and HITL-2 approve design .sig |
+| `T-004a` | `todo` | `-` | T-002 | AADR-03 Part A: Implement dep_pkg/* (DEP-001..009, 01_base, layering, footprint), check-deps, OuterFence/EndOfTask |
+| `T-004b` | `todo` | `-` | T-004a | AADR-03 Part B: Implement odoo-stack BA-ENUM/BA-DEP hooks (AADR-01:AC-04), scaffold, and detect-version |
+| `T-005` | `todo` | `-` | T-022b | AADR-04 Part A: Implement odoo-stack VerifyFast checks (CODE-COMMENT/DOCSTRING/HYG, Odoo TEST-GAMING-001) |
+| `T-024a` | `todo` | `-` | T-005 | AADR-04 UI & Tools: Implement ui_rules_{xml,scss}.py (XML-LAYOUT/SCSS-STD) and task_split/sync_standards |
+| `T-024b` | `todo` | `-` | T-024a | AADR-04/00 Odoo Cedar & Z3: Implement odoo_stack.{cedar,z3} overlays, read_ast:pre_tool, and attr-provider E2E tests |
+| `T-022a` | `todo` | `-` | T-004b | AADR-04 Core Part 1: Implement anti_gaming, loc_budget (check-loc), and post_edit_lint |
+| `T-022b` | `todo` | `-` | T-022a | AADR-04 Core Part 2: Implement Core outer_fence and debug_gate (repro/status) |
+| `T-006` | `todo` | `-` | T-024b | AADR-05 Part A: Implement Core verify/* kernel, stripped golden_runner, proof_state.v1.json, and 2x idempotency |
+| `T-025a` | `todo` | `-` | T-006 | AADR-05 Part B1: Implement dev-pipeline precheck, UI-SEL-001, and Playwright VerifyEvidence hooks per aadr-05 |
+| `T-025b` | `todo` | `-` | T-025a | AADR-05 Part B2: Implement odoo-stack DebugRepro, VerifyFull (@odoo/hoot, DOCS-006 AC-12), VerifyTeardown, VerifyValidate |
+| `T-007` | `todo` | `-` | T-025b | AADR-06: Implement REVIEW_REPORT.md renderer, ReviewValidate hooks, and folded HITL-4/5 review_decision + SSH .sig |
+| `T-008a` | `todo` | `-` | T-007 | AADR-07 Part A1: Implement Thin FSM engine, skill projection, and P-TLA trace conformance |
+| `T-008b` | `todo` | `-` | T-008a | AADR-07 Part A2: Implement FSM recovery, conflict rebase_helpers, and HITL unlock/abort |
+| `T-023` | `todo` | `-` | T-008b | AADR-07 Part B: Implement atomic Merge-Train, Branch A/B deploy_receipts, and target-env Auto-Rollback/ROLLBACK_FAILED |
+| `T-018` | `todo` | `-` | T-023 | AADR-10 S4: Implement 3-Source Odoo Skill Pipeline reusing core_index, profile.yaml, and 01_base/ ahead of T-009 M2 |
+| `T-009` | `todo` | `-` | T-018 | AADR-09b: Finalize PLUG-001..005, non-Odoo Branch A E2E, M2 17-schema P-TLA/CEDAR/Z3 re-proof, and HARNESS_LOCK seal |
+| `T-017` | `todo` | `-` | T-009 | AADR-10 S3: Implement optional odoo-i18n plugin (priority 30 on shared hooks, I18N-001..005, i18n sync, post-M2 re-seal) |

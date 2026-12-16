@@ -5,7 +5,8 @@ param(
     [string]$Mode = "merge",
     [switch]$Update,
     [switch]$DryRun,
-    [switch]$Json
+    [switch]$Json,
+    [switch]$Bootstrap
 )
 
 $ErrorActionPreference = "Stop"
@@ -17,4 +18,24 @@ if ($DryRun) { $CmdArgs += "--dry-run" }
 if ($Json) { $CmdArgs += "--json" }
 
 & uv @CmdArgs
-exit $LASTEXITCODE
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+if ($Bootstrap -and -not $DryRun) {
+    Push-Location $Target
+    try {
+        & uv sync
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        if (Test-Path "package-lock.json") {
+            & npm ci
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        } elseif (Test-Path "package.json") {
+            & npm install
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        }
+        & uv run odoo-harness doctor
+        exit $LASTEXITCODE
+    } finally {
+        Pop-Location
+    }
+}
+exit 0

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lesson 0004: Jargon Synthesis &amp; Retrieval Lab — apps_lab</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body>
+  <main>
+    <header class="doc-header">
+      <p class="kicker">Agentic Harness Architecture · Lesson 0004</p>
+      <h1>Jargon Synthesis: <code>agentic_arch</code> &amp; Agentic AI Foundations</h1>
+      <p class="subtitle">Connecting general Agentic AI engineering concepts directly to the exact gates, formal verifiers, and plugins in <code>docs/05_workflows/agentic_arch/</code></p>
+      <nav class="breadcrumbs">
+        <a href="0003-vong-lap-trong-va-chuoi-khoa-bam.html">← Lesson 0003</a>
+        <span>·</span>
+        <a href="../reference/04-agentic-arch-jargon.html">Reference 04: <code>agentic_arch</code> Jargon</a>
+        <span>·</span>
+        <a href="../reference/05-agentic-ai-engineering-jargon.html">Reference 05: Agentic AI Jargon</a>
+      </nav>
+    </header>
+
+    <section>
+      <p>Before diving into the 4-stage pipeline walk-through, this synthesis locks in the vocabulary across two companion references so you can read any node in <a href="../docs/05_workflows/agentic_arch/README.md"><code>docs/05_workflows/agentic_arch/</code></a> without translation friction:</p>
+      <div class="diagram-box">
+        <strong>Two Synthesis Companion Sheets</strong>
+        <div class="diagram-grid">
+          <div class="diagram-node">
+            <strong><a href="../reference/04-agentic-arch-jargon.html">Reference 04 — <code>agentic_arch</code> Specific</a></strong>
+            <span>Maps every diagram term (<code>P-TLA</code>, <code>P-CEDAR</code>, <code>P-Z3</code>, <code>P-LEAN</code>, <code>PLUG-003/004/005</code>, <code>Outer Tree-Diff Fence</code>, <code>Release Commit Bridge</code>, <code>Module Initiate Grace</code>, and FSM exit codes) to its exact role.</span>
+          </div>
+          <div class="diagram-node">
+            <strong><a href="../reference/05-agentic-ai-engineering-jargon.html">Reference 05 — General Agentic AI &amp; SE</a></strong>
+            <span>Defines core industry concepts (<em>Guides vs. Sensors</em>, <em>ACI</em>, <em>Loop vs. Graph Engineering</em>, <em>Execution vs. Knowledge Graphs</em>, <em>Reward Hacking</em>, <em>0% FN Sabotage Testing</em>, SMT, and Formal Proofs).</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>1. How Industry Jargon Maps 1-to-1 onto <code>agentic_arch/</code></h2>
+      <table>
+        <thead>
+          <tr>
+            <th>General Agentic AI Concept (Ref 05)</th>
+            <th>Concrete <code>agentic_arch</code> Realization (Ref 04)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Graph Engineering</strong> (<em>Execution Graph</em> vs. <em>Knowledge Graph</em>)</td>
+            <td><code>Thin FSM</code> + <code>aadr_pipeline_contracts.yaml</code> (Execution Graph) vs. <code>ICodeSearch</code> + <code>IMemoryStore</code> + <code>index.json</code> (Knowledge substrate).</td>
+          </tr>
+          <tr>
+            <td><strong>Generator vs. Evaluator Split</strong></td>
+            <td>Untrusted Worker in Git Worktree vs. <code>Micro-Kernel</code> + <code>PLUG-003/004/005</code> + <code>IVerifierPlugin</code> (0 LLM tokens).</td>
+          </tr>
+          <tr>
+            <td><strong><code>forbid-wins</code> Policy &amp; Write Partitioning</strong></td>
+            <td><code>P-CEDAR</code> inside <code>PreToolUse</code> + <code>SQLITE_SCOPE_LOCKS</code> (<code>1 writer / 1 scope</code>) + <code>Outer Tree-Diff Fence</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>0% False Negative Verification</strong></td>
+            <td>Phase 0 (<code>AADR-00</code>) mandatory Sabotage Suites proving <code>P-TLA</code>, <code>P-CEDAR</code>, <code>P-Z3</code>, and <code>P-LEAN</code> catch injected faults before freeze.</td>
+          </tr>
+          <tr>
+            <td><strong>ACI Error Compression</strong></td>
+            <td><code>--format=goal</code> emitting 1 <code>active_goal</code> (&lt; 250 tokens) to stdout while writing full traces to <code>.harness/runs/&lt;tid&gt;/plugins/*.log</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>Immutable Chain of Custody</strong></td>
+            <td>17 JSON Schemas linked by SHA-256 + <code>Release Commit Bridge</code> + <code>Dual Baseline</code> (<code>module_releases.jsonl</code> + snapshot + annotated git tag).</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="quiz-section" aria-label="Jargon Retrieval Lab">
+      <h2>2. Jargon Retrieval Practice</h2>
+      <p style="font-size:0.9rem; color:var(--muted); margin-bottom:1rem;">Test your recall across both references before checking the answer.</p>
+
+      <div class="quiz-card"
+           data-answer="1"
+           data-explain-ok="Correct. PreToolUse (with P-CEDAR) gates individual tool calls during the loop, whereas the Outer Tree-Diff Fence inspects the actual post-worker git diff before commit."
+           data-explain-bad="Not quite. Think in time order: PreToolUse intercepts per tool call inside the loop; the Outer Tree-Diff Fence audits the final git working tree before commit.">
+        <p class="quiz-question">Q1: How does the <code>Outer Tree-Diff Fence</code> differ from <code>PreToolUse</code> (<code>P-CEDAR</code>)?</p>
+        <div class="quiz-options">
+          <button type="button" class="quiz-option">Outer fence runs inside prompts before the worker starts coding</button>
+          <button type="button" class="quiz-option">PreToolUse checks single tool calls while fence checks git diff</button>
+          <button type="button" class="quiz-option">PreToolUse verifies Lean proofs while fence compiles SCSS design tokens</button>
+        </div>
+        <div class="quiz-feedback" role="status"></div>
+      </div>
+
+      <div class="quiz-card"
+           data-answer="2"
+           data-explain-ok="Right. Sabotage testing injects deliberate defects to prove each formal verifier has 0% False Negatives before freezing HARNESS_LOCK.sha256."
+           data-explain-bad="Not quite. A 0% FN Sabotage Gate proves the sensors themselves actually reject injected violations instead of silently passing.">
+        <p class="quiz-question">Q2: Why does Phase 0 (<code>AADR-00</code>) mandate a <code>0% FN Sabotage Gate</code> on <code>P-TLA</code>, <code>P-CEDAR</code>, <code>P-Z3</code>, and <code>P-LEAN</code>?</p>
+        <div class="quiz-options">
+          <button type="button" class="quiz-option">To accelerate Python linting by skipping syntax checks during commits</button>
+          <button type="button" class="quiz-option">To let LLM workers rewrite policy invariants without human approval</button>
+          <button type="button" class="quiz-option">To prove every formal verifier catches injected faults before freezing</button>
+        </div>
+        <div class="quiz-feedback" role="status"></div>
+      </div>
+
+      <div class="quiz-card"
+           data-answer="0"
+           data-explain-ok="Correct. Execution Graphs govern routing, edges, and checkpoints, while Knowledge Graphs structure persistent memory and entities."
+           data-explain-bad="Not quite. The split is control flow &amp; orchestration (Execution Graph) versus persistent entities &amp; memory (Knowledge Graph).">
+        <p class="quiz-question">Q3: In Andrew Ng's <em>Graph Engineering</em> model, how do <code>Execution Graphs</code> differ from <code>Knowledge Graphs</code>?</p>
+        <div class="quiz-options">
+          <button type="button" class="quiz-option">Execution graphs route system actions while knowledge graphs store memory</button>
+          <button type="button" class="quiz-option">Execution graphs compile binary code while knowledge graphs render CSS</button>
+          <button type="button" class="quiz-option">Execution graphs replace Git worktrees while knowledge graphs disable hooks</button>
+        </div>
+        <div class="quiz-feedback" role="status"></div>
+      </div>
+
+      <div class="quiz-card"
+           data-answer="1"
+           data-explain-ok="Right. The Release Commit Bridge guarantees git diff source_commit_sha..release_commit_sha modifies only the release-packaging allowlist—zero unreviewed code changes."
+           data-explain-bad="Not quite. The Bridge validates that the release packaging commit on main did not sneak in unreviewed application code beyond version/docs/ledger files.">
+        <p class="quiz-question">Q4: What invariant does the <code>Release Commit Bridge</code> enforce between <code>AADR-06</code>, <code>AADR-08</code>, and <code>AADR-07</code>?</p>
+        <div class="quiz-options">
+          <button type="button" class="quiz-option">It lets deployment scripts skip smoke probes on staging environments</button>
+          <button type="button" class="quiz-option">It proves release packaging commits modified zero reviewed application code</button>
+          <button type="button" class="quiz-option">It allows workers to bump manifest versions during inner loops</button>
+        </div>
+        <div class="quiz-feedback" role="status"></div>
+      </div>
+
+      <p class="quiz-summary"></p>
+    </section>
+
+    <footer class="doc-footer">
+      <p><strong>Next Step:</strong> Ask in chat about any term from <a href="../reference/04-agentic-arch-jargon.html">Reference 04</a> or <a href="../reference/05-agentic-ai-engineering-jargon.html">Reference 05</a>! Next up: <a href="0005-end-to-end-pipeline-and-s3-scaling.html"><strong>Lesson 0005 — End-to-End 4-Stage Pipeline (<code>02_end_to_end_pipeline.mmd</code>) &amp; Scaling S1+S2 to S3</strong></a>.</p>
+    </footer>
+  </main>
+  <script src="../assets/quiz.js"></script>
+</body>
+</html>

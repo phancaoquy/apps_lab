@@ -1,4 +1,4 @@
-"""Foundation configuration loader for apps_lab Odoo 19.0 harness."""
+"""Foundation configuration loader for apps_lab Odoo harness."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import yaml
 DEFAULT_HARNESS_CONFIG: dict[str, Any] = {
     "version": "2.0-pipeline",
     "odoo": {
-        "version": "19.0",
+        "version": "auto",
         "edition": "community",
         "base_dir": "01_base/community",
         "enterprise_dir": "01_base/enterprise",
@@ -68,8 +68,17 @@ DEFAULT_HARNESS_CONFIG: dict[str, Any] = {
         "block_unsolicited_markdown": True,
         "ban_slop_comments": True,
     },
+    "english_ste100": {
+        "enabled": False,
+        "mode": "ste80-guide",
+        "enforce_state_output": False,
+        "guide_skill": "ste80-humanizer",
+    },
     "inner_loop": {
         "max_iterations": 8,
+        "circuit_breaker_max_retries": 3,
+        "fail_fast": True,
+        "goal_format_max_chars": 1000,
         "token_budget_ratio": {"generation": 0.30, "verification": 0.70},
     },
     "outer_loop": {
@@ -275,6 +284,12 @@ def get_effective_edition(
         return env_val
     loaded = cfg if cfg is not None else load_harness_config(repo_root)
     edition = str(loaded.get("odoo", {}).get("edition", "community")).strip().lower()
+    if edition == "auto":
+        ent_dir = get_enterprise_dir(repo_root, loaded)
+        has_ent = any(ent_dir.glob("*/__manifest__.py")) or any(
+            (ent_dir / "addons").glob("*/__manifest__.py")
+        )
+        return "enterprise" if has_ent else "community"
     return edition if edition in {"community", "enterprise"} else "community"
 
 

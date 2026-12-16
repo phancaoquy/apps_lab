@@ -1,0 +1,51 @@
+---
+config:
+  theme: base
+  look: classic
+  layout: dagre
+  htmlLabels: true
+  useMaxWidth: false
+  themeVariables:
+    lineColor: "#475569"
+    edgeLabelBackground: "#ffffff"
+  er:
+    layoutDirection: TB
+    entityPadding: 12
+    nodeSpacing: 30
+    rankSpacing: 45
+    fontSize: 13
+---
+erDiagram
+    accTitle: Contract Lineage Complete ERD
+    accDescr: Complete L1 hash-chain relationships covering core execution contracts, design, waivers, i18n, release facts, git tags, and tech index.
+    %% SSOT: docs/01_requirements/agentic-harness-requirements.md | Role: complete | Level: L1
+    direction TB
+
+    AADR07_PIPELINE_CONTRACTS ||--|| SQLITE_TASKS : "states + transitions"
+    SQLITE_TASKS ||--|| AADR01_AC_CONTRACT : "task_id"
+    AADR01_AC_CONTRACT ||--o| AADR01_APPROVAL_LOCK : "artifact hashes"
+    AADR01_APPROVAL_LOCK ||--o| AADR03_DEP_MANIFEST : "approval hash"
+    AADR03_DEP_MANIFEST |o--o| AADR04_STATIC_GATE : "manifest hash"
+    AADR04_STATIC_GATE ||--o| AADR05_PROOF_STATE : "gate + commit W"
+    AADR05_PROOF_STATE ||--o{ AADR06_REVIEW_DECISION : "proof + W"
+    AADR06_REVIEW_DECISION ||--o| AADR08_MODULE_RELEASES : "W -> M -> R"
+    AADR08_MODULE_RELEASES |o--o{ AADR07_DEPLOY_RECEIPT : "Branch B hash"
+
+    SQLITE_TASKS ||--o{ SQLITE_SCOPE_LOCKS : "unit lock"
+    SQLITE_TASKS ||--o{ AADR00_PLUGIN_RESULT : "verifier results"
+    AADR01_AC_CONTRACT ||--o{ QA_REVIEW : "pre_tdd"
+    QA_REVIEW |o--o| AADR01_APPROVAL_LOCK : "qa_pre_tdd hash"
+    AADR03_APPROVED_DEPENDENCIES ||--o{ AADR03_DEP_MANIFEST : "approved allowlist"
+    AADR07_DECISIONS |o--o{ AADR03_DEP_MANIFEST : "waives side-effect dep"
+    AADR07_DECISIONS |o--o{ AADR04_STATIC_GATE : "waives sudo DEC"
+    AADR03_DEP_MANIFEST |o--o{ AADR05_PROOF_STATE : "manifest hash"
+    AADR01_APPROVAL_LOCK ||--o{ AADR05_PROOF_STATE : "approval hash"
+    AADR02_DESIGN_CONTRACT |o--o{ AADR05_PROOF_STATE : "design hash"
+    AADR10_I18N_REPORT |o--o| AADR05_PROOF_STATE : "i18n report hash"
+    AADR05_PROOF_STATE ||--o{ QA_REVIEW : "post_code rN"
+    QA_REVIEW |o--o{ AADR06_REVIEW_DECISION : "post QA hash"
+    AADR10_I18N_REPORT |o--o{ AADR08_MODULE_RELEASES : "po delta -> patch"
+    AADR08_MODULE_RELEASES ||--o| AADR08_RELEASE_FACTS : "optional facts hash"
+    AADR08_RELEASE_FACTS }o--|| AADR08_INDEX : "aggregated into index"
+    AADR08_MODULE_RELEASES ||--|| AADR08_GIT_TAG : "tag -> R"
+    AADR06_REVIEW_DECISION ||--o{ AADR07_DEPLOY_RECEIPT : "decision + W"

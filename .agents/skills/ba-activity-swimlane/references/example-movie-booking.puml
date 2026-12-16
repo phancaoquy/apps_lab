@@ -1,61 +1,30 @@
 @startuml
 !theme plain
-title Đặt vé xem phim trực tuyến
+title Movie Ticket Booking & Payment Retry (Swimlane Example)
 
-|Khách hàng|
+|Customer|
 start
-:Truy cập website, chọn phim;
-
-|Hệ thống|
-:Hiển thị suất chiếu của phim;
-
-|Khách hàng|
-:Chọn suất chiếu;
-
-|Hệ thống|
-if (Khách đã đăng nhập?) then (Chưa)
-  |Khách hàng|
-  repeat
-    :Nhập email và mật khẩu;
-    |Hệ thống|
-    :Kiểm tra đăng nhập;
-  repeat while (Đăng nhập thất bại?) is (Thất bại, thử lại) not (Thành công)
-else (Rồi)
-endif
-
-|Hệ thống|
-:Hiển thị sơ đồ ghế và ghế trống;
-
-|Khách hàng|
+:Select showtime;
 repeat
-  :Chọn số lượng và vị trí ghế;
-  |Hệ thống|
-  backward:Báo lỗi Ghế không khả dụng, chọn lại;
-repeat while (Ghế đã có người đặt?) is (Đã đặt) not (Còn trống)
+  :Choose seats;
+  backward:Show seat unavailable error & pick again;
+repeat while (Seats already taken?) is (taken) not (available)
 
-|Hệ thống|
-:Giữ ghế tạm 10 phút;
-
-|Khách hàng|
-:Xác nhận đơn, chọn phương thức thanh toán (thẻ hoặc ví điện tử);
-
-|Hệ thống|
+:Hold seats for 10 min & enter payment details;
+|Payment Gateway|
 repeat
-  :Xử lý thanh toán;
-repeat while (Thanh toán thất bại và chưa đủ 3 lần?) is (Thất bại, thử lại) not (Xong)
+  :Authorize payment charge;
+  if (Payment succeeded?) then (yes)
+    |System|
+    :Issue e-ticket & send confirmation;
+    stop
+  else (no)
+    |Customer|
+    :Prompt retry or cancel;
+  endif
+repeat while (Retry within hold window?) is (retry) not (expired or cancelled)
 
-if (Thanh toán thành công?) then (Thành công)
-  |Hệ thống|
-  :Sinh e-ticket, gửi email, hiển thị mã QR;
-  |Khách hàng|
-  :Nhận vé điện tử;
-  stop
-else (Thất bại quá 3 lần)
-  |Hệ thống|
-  :Hủy giao dịch, giải phóng ghế đã giữ;
-  |Khách hàng|
-  :Nhận thông báo giao dịch bị hủy;
-  stop
-endif
-
+|System|
+:Release seat hold & cancel booking;
+stop
 @enduml

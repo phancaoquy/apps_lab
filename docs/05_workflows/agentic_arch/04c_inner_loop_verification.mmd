@@ -1,0 +1,53 @@
+---
+config:
+  theme: base
+  look: classic
+  layout: dagre
+  htmlLabels: true
+  useMaxWidth: false
+  themeVariables:
+    lineColor: "#475569"
+  sequence:
+    actorMargin: 50
+    messageMargin: 38
+    boxMargin: 12
+    rightAngles: true
+    mirrorActors: true
+---
+sequenceDiagram
+    accTitle: Inner Loop - Fence, Full Proof, and Post-Code QA
+    accDescr: L2 split showing outer fence, commit W, Full Tier proof, and QAReview post_code.
+    %% SSOT: docs/04_plans/active/aadr-05-verification-kernel-proof-state.md | Role: split | Parent: 04_inner_loop_sequence.mmd | Level: L2
+    autonumber
+
+    participant FSM as Thin FSM
+    participant Lock as Freeze and Fence
+    participant Kernel as Verifier Kernel
+    participant WT as Worktree
+
+    FSM->>Lock : outer fence vs baseline B
+    alt Tamper or out-of-scope
+        Lock-->>FSM : exit 30 -> TAMPER_ABORT
+    else Clean
+        FSM->>Kernel : EndOfTask hooks
+        alt FAIL
+            Kernel-->>FSM : retry epoch -> AADR04
+        else PASS
+            FSM->>WT : commit W (parent B)
+            FSM->>Lock : seal static_gate
+        end
+    end
+
+    FSM->>Kernel : Full Tier verify + evidence
+    alt FAIL
+        Kernel-->>FSM : retry -> AADR04
+    else PROVED
+        Kernel-->>FSM : proof_state + evidence
+    end
+
+    FSM->>Kernel : QAReview post_code
+    alt BLOCKED
+        Kernel-->>FSM : reset W -> AADR04
+    else PASS
+        Kernel-->>FSM : proceed to HITL-4/5
+    end

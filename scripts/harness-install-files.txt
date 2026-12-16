@@ -15,7 +15,41 @@ eslint.config.cjs
 .github/workflows/ci-stage2-runtime.yml
 .github/workflows/cd-deploy.yml
 .agents/hooks.json
-.agents/skills/**/*
+# Curated Agentic Core Skills
+.agents/skills/agentic-state-output/**/*
+.agents/skills/ste80-humanizer/**/*
+.agents/skills/blast-radius/**/*
+.agents/skills/diagnosing-bugs/**/*
+.agents/skills/encode-invariant/**/*
+.agents/skills/find-skills/**/*
+.agents/skills/improve-harness/**/*
+.agents/skills/no-prose/**/*
+.agents/skills/writing-for-agents/**/*
+# Curated Isolated BA Layer Skills (ba-pipeline)
+.agents/skills/ba-activity-swimlane/**/*
+.agents/skills/ba-ask/**/*
+.agents/skills/ba-brd/**/*
+.agents/skills/ba-cr/**/*
+.agents/skills/ba-gap/**/*
+# Curated Dev Pipeline Skills (dev-pipeline)
+.agents/skills/adversarial-review/**/*
+.agents/skills/code-review/**/*
+.agents/skills/codebase-design/**/*
+.agents/skills/create-verification-skill/**/*
+.agents/skills/domain-modeling/**/*
+.agents/skills/pr/**/*
+.agents/skills/tdd/**/*
+# Curated Consolidated Odoo Stack Skills (odoo-stack)
+.agents/skills/odoo-auto-develop/**/*
+.agents/skills/odoo-report-design/**/*
+.agents/skills/odoo-security-review/**/*
+.agents/skills/odoo-testing/**/*
+.agents/skills/odoo-ui-design/**/*
+# Curated Doc & Verifier Skills (doc-pipeline / verifiers)
+.agents/skills/perfect-docs/**/*
+.agents/skills/formal-spec-authoring/**/*
+.agents/skills/create-formal-verification-skill/**/*
+.paseo-slp/**/*
 harness/*.py
 harness/config.yaml
 harness/checks/*.py
@@ -24,7 +58,7 @@ harness/standards/*.py
 harness/standards/primitives/*.py
 harness/standards/README.md
 harness/standards/versions/**/*
-harness/data/odoo19_core_index.json.gz
+harness/data/*.json.gz
 docker/docker-compose.yml
 docker/docker-compose.enterprise.yml
 docker/docker-compose.prod.yml

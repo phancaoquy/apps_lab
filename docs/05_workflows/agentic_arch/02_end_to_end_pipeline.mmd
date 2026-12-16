@@ -1,0 +1,60 @@
+---
+config:
+  theme: base
+  look: classic
+  layout: dagre
+  htmlLabels: true
+  useMaxWidth: false
+  themeVariables:
+    lineColor: "#475569"
+    edgeLabelBackground: "#ffffff"
+  flowchart:
+    curve: basis
+    diagramPadding: 18
+    nodeSpacing: 35
+    rankSpacing: 50
+    padding: 20
+    wrappingWidth: 260
+---
+flowchart TD
+    accTitle: End-to-End Harness Pipeline
+    accDescr: Complete L1 five-stage flow from foundation and BA contracts through build, kernel proof, human review, merge, and deploy.
+    %% SSOT: docs/01_requirements/agentic-harness-requirements.md | Role: complete | Level: L1
+
+    START(["Post-BPMN input<br/>raw docs + work_kind"])
+    S0["Stage 0: Foundation<br/>verifiers + locks"]
+    INIT["FSM init<br/>unit lock + worktree"]
+    STAGE_A["Stage A: BA + design<br/>contracts -> HITL-1"]
+    STAGE_B["Stage B: Build + loop<br/>baseline B -> commit W"]
+    STAGE_C["Stage C: Proof + QA<br/>2x proof -> HITL-4/5"]
+    STAGE_D["Stage D: Merge + deploy<br/>merge train -> deploy"]
+    DONE(["DONE"])
+    CIRCUIT(["CIRCUIT_OPEN<br/>or TAMPER_ABORT"])
+    ROLLBACK["Runtime rollback<br/>restore previous version"]
+    EVALS["Post-M2 ops<br/>trajectory evals +<br/>bets-expire prune"]
+
+    START -->|"new task"| INIT
+    S0 -.->|"verified baseline"| INIT
+    INIT --> STAGE_A
+    STAGE_A -->|"HITL-1 locked"| STAGE_B
+    STAGE_B -->|"commit W"| STAGE_C
+    STAGE_C -->|"approved + signed"| STAGE_D
+    STAGE_D -->|"deployed + verified"| DONE
+
+    STAGE_C -.->|"rejected / proof fail"| STAGE_B
+    STAGE_B -.->|"budget / tamper"| CIRCUIT
+    STAGE_C -.->|"budget / QA fail"| CIRCUIT
+    STAGE_D -.->|"deploy fail"| ROLLBACK
+    ROLLBACK -.-> CIRCUIT
+    STAGE_D -.->|"merge or bridge fail"| CIRCUIT
+    DONE -.->|"periodic / model bump"| EVALS
+    EVALS -.->|"re-seal M2"| S0
+
+    classDef muted fill:#f1f3f5,stroke:#5b6470,color:#1f2937
+    classDef control fill:#e8f1fb,stroke:#2b5d8f,color:#102a43
+    classDef warn fill:#fde8e8,stroke:#b02a2a,color:#5c1010
+    classDef done fill:#e6f4ea,stroke:#236b32,color:#14281d
+    class START,S0,INIT,EVALS muted
+    class STAGE_A,STAGE_B,STAGE_C,STAGE_D control
+    class CIRCUIT,ROLLBACK warn
+    class DONE done

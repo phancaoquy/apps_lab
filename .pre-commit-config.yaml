@@ -30,7 +30,7 @@ repos:
   - repo: local
     hooks:
       - id: pylint-odoo-mandatory
-        name: pylint-odoo (OCA 19.0 mandatory)
+        name: pylint-odoo (OCA mandatory)
         entry: uv run --no-sync python -m pylint --rcfile=.pylintrc-mandatory
         language: system
         types: [python]
@@ -47,7 +47,7 @@ repos:
         files: \.pot?$
         require_serial: true
       - id: odoo19-structural-gate
-        name: Odoo 19 structural & AST gate
+        name: Odoo structural & AST gate
         entry: uv run --no-sync python -m harness.checks.odoo19_structural
         language: system
         pass_filenames: false
@@ -62,7 +62,7 @@ repos:
         language: system
         types: [javascript]
       - id: odoo-verify-changed
-        name: Odoo 19 verify-changed (spec + BA + static + state)
+        name: Odoo verify-changed (spec + BA + static + state)
         entry: uv run --no-sync odoo-harness verify-changed
         language: system
         pass_filenames: false

@@ -1,4 +1,4 @@
-"""Deterministic installer & 3-way updater for apps_lab Odoo 19 Harness."""
+"""Deterministic installer & 3-way updater for apps_lab Odoo Harness."""
 
 from __future__ import annotations
 
@@ -82,10 +82,14 @@ def _source_commit(source_root: Path) -> str:
 
 def _is_excluded_payload(rel_posix: str) -> bool:
     parts = Path(rel_posix).parts
+    is_skill_fixture = rel_posix.startswith(".agents/skills/") and any(
+        seg in {"fixtures", "test", "tests"} for seg in parts
+    )
     return (
         "__pycache__" in parts
         or rel_posix.endswith((".pyc", ".pyo"))
         or rel_posix.startswith((".harness/", ".harness-core/", ".audit/"))
+        or is_skill_fixture
     )
 
 
@@ -264,6 +268,7 @@ def install_or_update(
         detect_project_odoo_version,
         update_config_odoo_version,
         update_pylint_valid_version,
+        update_pyproject_odoo_version,
     )
 
     resolved_ver = cfg.odoo_version.strip()
@@ -273,6 +278,7 @@ def install_or_update(
     if not cfg.dry_run:
         update_config_odoo_version(dst, resolved_ver)
         update_pylint_valid_version(dst, resolved_ver)
+        update_pyproject_odoo_version(dst, resolved_ver)
         prov_payload: dict[str, Any] = {
             "version": "2.0",
             "odoo_version": resolved_ver,

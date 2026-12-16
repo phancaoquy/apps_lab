@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lesson 0005 — End-to-End 4-Stage Pipeline &amp; Scaling to Multi-Agent S3</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body>
+  <nav class="breadcrumbs">
+    <a href="../MISSION.md">Mission</a>
+    <span>/</span>
+    <a href="0004-jargon-synthesis-agentic-arch-and-ai.html">Lesson 0004</a>
+    <span>/</span>
+    <span>Lesson 0005</span>
+    <span>&middot;</span>
+    <a href="../reference/04-agentic-arch-jargon.html">Arch Glossary</a>
+  </nav>
+
+  <header class="doc-header">
+    <span class="kicker">Lesson 0005 &middot; End-to-End Execution &amp; S3 Multi-Agent Graph</span>
+    <h1>The 4-Stage Pipeline &amp; Scaling from S1+S2 to S3</h1>
+    <p class="subtitle">
+      How individual mechanisms &mdash; <code>AADR-00..08</code>, <code>P = 1.0</code> hooks, hash locks, and two-tier verification &mdash; compose into one continuous flow from raw inputs to idempotent deployment, and how <code>AADR-09</code> extends that contract to multi-agent Paseo execution.
+    </p>
+  </header>
+
+  <main>
+    <section>
+      <h2>1. The 4+1 Stage End-to-End Pipeline</h2>
+      <p>
+        In <a href="0002-kien-truc-3-tang-tin-cay-va-thin-fsm.html">Lesson 0002</a> and <a href="0003-vong-lap-trong-va-chuoi-khoa-bam.html">Lesson 0003</a>, we zoomed into individual rings of the harness. The diagram <a href="../docs/05_workflows/agentic_arch/02_end_to_end_pipeline.mmd"><code>02_end_to_end_pipeline.mmd</code></a> stitches every gate together into one deterministic conveyor belt with five stages: a prerequisite <strong>Stage 0</strong> followed by <strong>Stages A through D</strong>.
+      </p>
+
+      <div class="diagram-box">
+        <div class="diagram-grid">
+          <div class="diagram-node">
+            <span class="node-label">Stage 0</span>
+            <strong>Formal Kernel Lock</strong>
+            <code>AADR-00</code> scaffolds <code>P-TLA</code>, <code>P-CEDAR</code>, <code>P-Z3</code>, and <code>P-LEAN</code>, proves <code>0% FN</code> via sabotage tests, and seals <code>HARNESS_LOCK</code>.
+          </div>
+          <div class="diagram-node">
+            <span class="node-label">Stage A</span>
+            <strong>Spec &amp; Gate Lock</strong>
+            Raw inputs pass <code>check-ba</code>, <code>check-ac</code>, and <code>PLUG-003</code> QA checks before <code>HITL-1:spec</code> locks <code>approval_lock.json</code> and splits <code>ui_tier</code>.
+          </div>
+          <div class="diagram-node">
+            <span class="node-label">Stage B</span>
+            <strong>Atomic Worker Loop</strong>
+            Checks <code>01_base RO</code> &amp; dep DAG, enforces <code>debug_gate</code> on bugfixes, bootstraps TDD tests, runs <code>AADR-04</code>, and enforces the Outer Diff Fence.
+          </div>
+          <div class="diagram-node">
+            <span class="node-label">Stage C &rarr; D</span>
+            <strong>Two-Tier Proof &amp; Release</strong>
+            Fast (&lt;1.5s) &rarr; <code>PLUG-004</code> &rarr; Full + Playwright &rarr; <code>HITL-4</code> &rarr; <code>AADR06_MERGE_MAIN</code> &rarr; <code>HITL-5</code> &rarr; <code>AADR-07</code> deploy &amp; <code>doc-pipeline</code>.
+          </div>
+        </div>
+      </div>
+
+      <h3>Walking the critical transitions</h3>
+      <ol>
+        <li>
+          <strong>Stage 0 &rarr; Stage A (Prerequisites &amp; Adversarial Spec Gate):</strong> Before any feature starts, <code>AADR-00</code> hardens the formal verifier plugins (<code>P-TLA</code>, <code>P-CEDAR</code>, <code>P-Z3</code>, <code>P-LEAN</code>) against the <code>0% FN Sabotage Gate</code>. Incoming specs then pass deterministic <code>check-ba + check-ac</code> (backed by <code>P-Z3</code> AC DAG and <code>P-TLA</code> state checks) plus the <code>PLUG-003</code> adversarial QA gate. Only after <code>HITL-1:spec</code> signs <code>approval_lock.json</code> does <code>ui_tier</code> fork into <code>owl_scss</code> (<code>design_tokens.json</code>), <code>xml_only</code> (<code>xml_layout_spec.json</code>), or <code>none</code>.
+        </li>
+        <li>
+          <strong>Stage B (Isolation Before Writing):</strong> <code>AADR-03</code> verifies <code>01_base</code> is strictly read-only, validates the module manifest DAG and Python import whitelist via <code>P-CEDAR</code>/<code>P-Z3</code>, and routes bugfixes through <code>debug_gate</code> (<code>OPEN &rarr; RED_CONFIRMED &rarr; READY_TO_FIX</code>). Next, <code>jq</code> + the TDD bootstrapper inject one active Acceptance Criterion, lock it under <code>AADR-04</code> with <code>PreToolUse</code> hooks and a <code>newsfragment</code> requirement, and hand the finished worktree diff to the Outer Diff Fence (committing cleanly or raising <code>TAMPER_ABORT exit 30</code>).
+        </li>
+        <li>
+          <strong>Stage C (Cost-Ordered Two-Tier Proof):</strong> <code>AADR-05</code> always executes the <strong>Fast Tier (&lt; 1.5s)</strong> first (static lints, <code>DOCS-*</code> checks, and <code>domain/</code> pytest) before spinning up heavy containers. Only when Fast Tier passes does execution move through <code>PLUG-004</code> automated pre-checks into the <strong>Full Tier</strong> (template DB, Hoot, golden tests, 2&times; idempotency, <code>PLUG-005</code> Playwright evidence, and <code>P-TLA</code>/<code>P-LEAN</code>). Any failure yields a compressed <code>&lt; 250</code>-token Delta JSON back to <code>AADR-04</code>, or trips <code>CIRCUIT_OPEN exit 20</code> after max attempts.
+        </li>
+        <li>
+          <strong>Stage C &rarr; Stage D (Serial Merge Before Release):</strong> Once <code>HITL-4:acceptance</code> writes <code>APPROVED</code> into <code>review_decision.json</code>, <code>AADR06_MERGE_MAIN</code> serially lands the branch on <code>main</code>. Only <em>on <code>main</code></em> does <code>HITL-5:release</code> run <code>docs release</code> and <code>docs aggregate</code>, pass <code>G_A8</code> (<code>DOCS-008</code> &amp; Release Commit Bridge; missing migrations route back to <code>AADR-04</code>), execute idempotent <code>AADR-07</code> deployment (<code>Run 2 changed=0</code> + smoke probes + <code>P-Z3</code> CIDR policy), and trigger the <code>doc-pipeline</code> plugin before sealing the Scope Lock with <code>DONE exit 0</code>.
+        </li>
+      </ol>
+
+      <div class="callout">
+        <div class="callout-title">Why Fast Tier sits ahead of Full Tier</div>
+        Running <code>&lt; 1.5s</code> static and pure-domain tests first preserves agent context and compute: syntax mistakes, broken imports, and pure-Python invariants fail immediately without paying container startup latency or noisy full-stack traces.
+      </div>
+    </section>
+
+    <section>
+      <h2>2. Scaling S1+S2 to Multi-Agent S3 via <code>AADR-09</code></h2>
+      <p>
+        In <strong>S1+S2</strong>, a single worker executes inside an isolated worktree while the Python harness drives the FSM. Moving to <strong>S3</strong> (autonomous multi-agent execution in Paseo) creates two failure modes: duplicated orchestration logic across runtimes and simultaneous writers colliding on shared files.
+      </p>
+      <p>
+        <a href="../docs/03_adr/ADR-0010-aadr-09-micro-kernel-pluggable-architecture.md"><code>ADR-0010</code> (<code>AADR-09</code>)</a> resolves this by splitting the harness into an immutable <strong><code>harness/core/</code> Micro-Kernel</strong> (<code>P = 1.0</code> FSM, <code>plugin_loader.py</code>, <code>validate_contract.py</code>, <code>outer_fence.py</code>, SQLite state/locks) and self-contained <strong><code>harness/plugins/</code></strong> (<code>dev-pipeline</code>, <code>odoo-stack</code>, <code>doc-pipeline</code>, <code>deploy-harden</code>, <code>paseo-slp</code>, and <code>verifiers/</code>), governed by invariants <code>PLUG-001..006</code>.
+      </p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Scaling Concept</th>
+            <th>Single-Agent Baseline (S1+S2)</th>
+            <th>Multi-Agent S3 Architecture (<code>AADR-09</code> + Graph SE)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Execution Bracket</strong></td>
+            <td>Python orchestrator calls one worker CLI step by step inside <code>AADR-04</code>.</td>
+            <td><strong><code>paseo-slp</code> Thin Layer:</strong> deterministic <code>bootstrap_worktree.py</code> (<code>P = 1.0</code>) spawns isolated worktree &rarr; Paseo Agent executes &rarr; <code>post_check.py</code> (<code>P = 1.0</code>) verifies fence &amp; contract.</td>
+          </tr>
+          <tr>
+            <td><strong>Writer Isolation</strong></td>
+            <td>One SQLite scope lock on the active feature module.</td>
+            <td><strong>1 Writer / 1 Scope</strong> (<code>arXiv:2608.11965</code>): parallel branches only run across disjoint scopes; serial <code>AADR06_MERGE_MAIN</code> orders landing onto <code>main</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>Graph Separation</strong></td>
+            <td>DAG tracks module dependencies and AC order locally.</td>
+            <td><strong>Execution Graph vs. Knowledge Graph</strong> (Andrew Ng Playbook): workflow nodes (<code>STAGE_A..D</code>) stay deterministic while codebase/ADR retrieval lives in <code>facts.json</code> / SQLite FTS5 &amp; <code>doc-pipeline</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="quiz-section">
+      <h2>3. Retrieval Practice</h2>
+      <p>Answer each question directly to verify your mental model of the pipeline and S3 scaling rules.</p>
+
+      <div
+        class="quiz-card"
+        data-answer="2"
+        data-explain-ok="Correct: running static, DOCS-*, and pure domain tests in under 1.5s fails trivial bugs fast without paying container or Playwright overhead."
+        data-explain-bad="Not quite. Look at why AADR-05 separates Fast Tier (< 1.5s) from Full Tier containers: compute cost and signal density before heavy integration checks."
+      >
+        <h3>Question 1</h3>
+        <p>In Stage C (<code>AADR-05</code>), why does the Fast Tier (<code>&lt; 1.5s</code>) always run before <code>PLUG-004</code> Pre-Check and Full Tier container tests?</p>
+        <div class="quiz-options">
+          <button type="button" class="quiz-option">It collects UI screenshots first before running domain unit tests.</button>
+          <button type="button" class="quiz-option">It merges feature branches directly into main before worker commits.</button>
+          <button type="button" class="quiz-option">It catches fast static and domain defects without container overhead.</button>
+          <button type="button" class="quiz-option">It signs human release locks automatically before starting any edits.</button>
+        </div>
+        <div class="quiz-feedback" aria-live="polite"></div>
+      </div>
+
+      <div
+        class="quiz-card"
+        data-answer="0"
+        data-explain-ok="Correct: HITL-4 approves the feature branch, AADR06_MERGE_MAIN lands it serially onto main, and HITL-5 only runs release docs and tagging on main."
+        data-explain-bad="Check the Stage C -> Stage D boundary in 02_end_to_end_pipeline.mmd: release docs and tagging only happen on main after the serial merge."
+      >
+        <h3>Question 2</h3>
+        <p>In <code>02_end_to_end_pipeline.mmd</code>, what occurs strictly between <code>HITL-4:acceptance</code> (<code>APPROVED</code>) and <code>HITL-5:release</code>?</p>
+        <div class="quiz-options">
+          <button type="button" class="quiz-option">A serial merge lands on main before release tagging starts.</button>
+          <button type="button" class="quiz-option">Ansible deploys straight to production before main receives any merge.</button>
+          <button type="button" class="quiz-option">Playwright captures fresh UI evidence before domain tests run locally.</button>
+          <button type="button" class="quiz-option">Formal verifiers scaffold specs before raw inputs enter stage one.</button>
+        </div>
+        <div class="quiz-feedback" aria-live="polite"></div>
+      </div>
+
+      <div
+        class="quiz-card"
+        data-answer="1"
+        data-explain-ok="Correct: under AADR-09, Paseo runs as an autonomous S3 driver bracketed by P = 1.0 scripts (bootstrap_worktree.py before and post_check.py after)."
+        data-explain-bad="Not quite. In AADR-09 / ADR-0010, core verifiers stay deterministic and untouchable while paseo-slp wraps Paseo between two P = 1.0 scripts."
+      >
+        <h3>Question 3</h3>
+        <p>Under <code>AADR-09</code> (<code>ADR-0010</code>), how does <code>paseo-slp</code> keep multi-agent S3 execution reliable without rewriting core gates?</p>
+        <div class="quiz-options">
+          <button type="button" class="quiz-option">Paseo agents modify core verifier rules directly inside shared branches.</button>
+          <button type="button" class="quiz-option">Deterministic scripts prepare worktrees beforehand and run post checks afterward.</button>
+          <button type="button" class="quiz-option">Autonomous workers approve specs themselves without waiting for human gates.</button>
+          <button type="button" class="quiz-option">Multiple writers edit identical modules simultaneously without holding scope locks.</button>
+        </div>
+        <div class="quiz-feedback" aria-live="polite"></div>
+      </div>
+
+      <p class="quiz-summary">Progress: 0/3 answered.</p>
+    </section>
+
+    <section>
+      <h2>4. Primary Sources &amp; Cross-Links</h2>
+      <ul>
+        <li><a href="../docs/05_workflows/agentic_arch/02_end_to_end_pipeline.mmd"><code>docs/05_workflows/agentic_arch/02_end_to_end_pipeline.mmd</code></a> &mdash; Canonical <code>Stage 0</code> + <code>Stage A..D</code> pipeline diagram.</li>
+        <li><a href="../docs/03_adr/ADR-0010-aadr-09-micro-kernel-pluggable-architecture.md"><code>docs/03_adr/ADR-0010-aadr-09-micro-kernel-pluggable-architecture.md</code></a> &amp; <a href="../docs/04_plans/active/aadr-09-micro-kernel-plugins.md"><code>aadr-09-micro-kernel-plugins.md</code></a> &mdash; Micro-Kernel + Plugin refactor &amp; S3 <code>paseo-slp</code> Thin Layer.</li>
+        <li><a href="../docs/04_plans/active/aadr-00-phase0-formal-verifier-plugins.md"><code>docs/04_plans/active/aadr-00-phase0-formal-verifier-plugins.md</code></a> &mdash; Phase 0 Formal Verifier Plugins (<code>P-TLA</code>, <code>P-CEDAR</code>, <code>P-Z3</code>, <code>P-LEAN</code>).</li>
+        <li><a href="https://arxiv.org/abs/2608.11965" target="_blank" rel="noopener">Multi-Agent Software Engineering (arXiv:2608.11965)</a> &amp; <em>Graph Engineering for Multi-Agentic Systems: The Andrew Ng Playbook</em> (<a href="../RESOURCES.md"><code>RESOURCES.md</code></a>).</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="doc-footer">
+    <p>
+      <strong>Curriculum complete (Lessons 0001&ndash;0005):</strong> You can revisit any concept via <a href="0004-jargon-synthesis-agentic-arch-and-ai.html">Lesson 0004</a> or the <a href="../reference/04-agentic-arch-jargon.html">Agentic Arch Glossary</a> &amp; <a href="../reference/05-agentic-ai-engineering-jargon.html">Agentic AI Glossary</a>.
+    </p>
+    <p>
+      Have questions about any node in <code>02_end_to_end_pipeline.mmd</code>, <code>paseo-slp</code>, or want to discuss your quiz answers? Ask right in chat!
+    </p>
+  </footer>
+
+  <script src="../assets/quiz.js"></script>
+</body>
+</html>

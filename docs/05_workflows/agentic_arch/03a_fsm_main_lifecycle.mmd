@@ -1,0 +1,45 @@
+---
+config:
+  theme: base
+  look: classic
+  layout: dagre
+  htmlLabels: true
+  useMaxWidth: false
+  themeVariables:
+    lineColor: "#475569"
+    edgeLabelBackground: "#ffffff"
+  state:
+    nodeSpacing: 32
+    rankSpacing: 46
+    padding: 14
+    dividerMargin: 10
+---
+stateDiagram-v2
+    accTitle: Orchestrator FSM Main Lifecycle
+    accDescr: L2 split showing normal progression from INIT to DONE and execution retries.
+    %% SSOT: harness/aadr_pipeline_contracts.yaml | Role: split | Parent: 03_orchestrator_fsm.mmd | Level: L2
+    direction TB
+
+    [*] --> INIT : start
+    INIT --> AADR01_WAIT_APPROVAL : guards pass
+    AADR01_WAIT_APPROVAL --> AADR02_DESIGN_GATE : HITL-1 locked
+    AADR02_DESIGN_GATE --> AADR03_DEP_GATE : pass or skip
+    AADR03_DEP_GATE --> AADR04_DEBUG_GATE : bugfix
+    AADR03_DEP_GATE --> AADR04_EXEC_LOOP : other work
+    AADR04_DEBUG_GATE --> AADR04_EXEC_LOOP : repro ready
+    AADR04_EXEC_LOOP --> AADR05_KERNEL_PROOF : AC pass + W
+    AADR05_KERNEL_PROOF --> AADR06_WAIT_REVIEW : proved + QA pass
+    AADR06_WAIT_REVIEW --> AADR08_MERGE_RELEASE : approved + signed
+    AADR08_MERGE_RELEASE --> AADR07_DEPLOY : merged + validated
+    AADR07_DEPLOY --> DONE : deployed + verified
+    DONE --> [*]
+
+    AADR05_KERNEL_PROOF --> AADR04_EXEC_LOOP : proof or QA fail
+    AADR06_WAIT_REVIEW --> AADR04_EXEC_LOOP : rejected
+
+    classDef control fill:#e8f1fb,stroke:#2b5d8f,color:#102a43
+    classDef active fill:#fff4d6,stroke:#9a6209,color:#4a2f00
+    classDef done fill:#e6f4ea,stroke:#236b32,color:#14281d
+    class INIT,AADR01_WAIT_APPROVAL,AADR02_DESIGN_GATE,AADR03_DEP_GATE control
+    class AADR04_DEBUG_GATE,AADR04_EXEC_LOOP,AADR05_KERNEL_PROOF,AADR06_WAIT_REVIEW,AADR08_MERGE_RELEASE,AADR07_DEPLOY active
+    class DONE done

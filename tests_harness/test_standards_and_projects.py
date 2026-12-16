@@ -7,6 +7,12 @@ from pathlib import Path
 
 import yaml
 
+from harness.checks.odoo19_index import (
+    build_core_index,
+    core_index_rel,
+    load_combined_index,
+    resolve_core_index_path,
+)
 from harness.checks.odoo19_structural import check_single_addon
 from harness.cli import build_parser
 from harness.installer import InstallOptions, install_or_update
@@ -17,9 +23,12 @@ from harness.projects import (
     sync_projects,
     unregister_project,
 )
+from harness.runner import _gate_pylint_odoo, _GateContext, run_runtime_gate
+from harness.scaffold import scaffold_module
 from harness.standards import (
     SyncOptions,
     detect_project_odoo_version,
+    get_effective_odoo_version,
     list_available_versions,
     probe_base_capabilities,
     sync_standards,
@@ -367,3 +376,146 @@ def test_cli_standards_and_project_subcommands(tmp_path: Path) -> None:
         parser.parse_args(["install", str(tmp_path), "--version", "17.0"]).version
         == "17.0"
     )
+
+
+def _setup_fake_base(root: Path, ver: str, extra_addon: str) -> None:
+    rel_dir = root / "01_base" / "community" / "odoo"
+    rel_dir.mkdir(parents=True, exist_ok=True)
+    (rel_dir / "release.py").write_text(f"serie = '{ver}'\n", encoding="utf-8")
+    base_mod = root / "01_base" / "community" / "odoo" / "addons" / "base"
+    base_mod.mkdir(parents=True, exist_ok=True)
+    (base_mod / "__manifest__.py").write_text(
+        f"{{'name': 'Base', 'version': '{ver}.1.0.0'}}\n", encoding="utf-8"
+    )
+    for mod_name in ("web", extra_addon):
+        addon_dir = root / "01_base" / "community" / "addons" / mod_name
+        addon_dir.mkdir(parents=True, exist_ok=True)
+        (addon_dir / "__manifest__.py").write_text(
+            f"{{'name': '{mod_name}', 'version': '{ver}.1.0.0', 'depends': ['base']}}\n",
+            encoding="utf-8",
+        )
+
+
+def test_generic_config_index_and_scaffold_follow_base(tmp_path: Path) -> None:
+    """Auto config, versioned core index, and scaffold adapt to 01_base version."""
+    shutil.copytree(
+        REPO_ROOT / "harness" / "standards" / "versions",
+        tmp_path / "harness" / "standards" / "versions",
+    )
+    (tmp_path / "harness" / "config.yaml").write_text(
+        "odoo:\n  version: 'auto'\n", encoding="utf-8"
+    )
+    _setup_fake_base(tmp_path, "17.0", "legacy_17_mod")
+    assert get_effective_odoo_version(tmp_path) == "17.0"
+
+    # Build versioned index for 17.0 and verify it resolves without picking 19.0
+    out_idx, count = build_core_index(tmp_path)
+    assert out_idx == (tmp_path / core_index_rel("17.0")).resolve()
+    assert count == 3
+    assert resolve_core_index_path(tmp_path, "17.0") == out_idx
+    combined = load_combined_index(tmp_path)
+    assert combined is not None and "legacy_17_mod" in combined
+
+    # Scaffold under 17.0 produces _sql_constraints, <tree>, tree,form, and QUnit
+    (tmp_path / "02_modules" / "custom").mkdir(parents=True)
+    mod17 = scaffold_module(
+        "demo_v17", tier="custom", repo_root=tmp_path, with_owl=True
+    )
+    assert '"version": "17.0.1.0.0"' in (mod17 / "__manifest__.py").read_text(
+        encoding="utf-8"
+    )
+    assert "_sql_constraints" in (mod17 / "models" / "demo_v17.py").read_text(
+        encoding="utf-8"
+    )
+    views17 = (mod17 / "views" / "demo_v17_views.xml").read_text(encoding="utf-8")
+    assert "<tree>" in views17 and "<field name=\"view_mode\">tree,form</field>" in views17
+    assert "QUnit.test" in (
+        mod17 / "static" / "tests" / "demo_v17_logic.test.js"
+    ).read_text(encoding="utf-8")
+    assert check_single_addon(mod17, repo_root=tmp_path) == []
+
+    # Switching 01_base to 18.0 produces _sql_constraints + <list> + @odoo/hoot
+    (tmp_path / "01_base" / "community" / "odoo" / "release.py").write_text(
+        "serie = '18.0'\n", encoding="utf-8"
+    )
+    assert get_effective_odoo_version(tmp_path) == "18.0"
+    mod18 = scaffold_module(
+        "demo_v18", tier="custom", repo_root=tmp_path, with_owl=True
+    )
+    assert "_sql_constraints" in (mod18 / "models" / "demo_v18.py").read_text(
+        encoding="utf-8"
+    )
+    views18 = (mod18 / "views" / "demo_v18_views.xml").read_text(encoding="utf-8")
+    assert "<list>" in views18 and "<field name=\"view_mode\">list,form</field>" in views18
+    assert "@odoo/hoot" in (
+        mod18 / "static" / "tests" / "demo_v18_logic.test.js"
+    ).read_text(encoding="utf-8")
+    assert check_single_addon(mod18, repo_root=tmp_path) == []
+
+
+def test_runner_and_hooks_pass_detected_odoo_version(monkeypatch, tmp_path: Path) -> None:
+    """Runner and PostToolUse pass detected 01_base Odoo version to tools."""
+    from harness.hooks.post_edit_lint import evaluate_post_tool
+
+    (tmp_path / "harness").mkdir(parents=True)
+    (tmp_path / "harness" / "config.yaml").write_text(
+        "odoo:\n  version: 'auto'\n", encoding="utf-8"
+    )
+    _setup_fake_base(tmp_path, "17.0", "demo_base")
+    addon = tmp_path / "02_modules" / "custom" / "demo_js"
+    (addon / "static" / "src").mkdir(parents=True)
+    (addon / "__manifest__.py").write_text("{'name': 'Demo JS'}\n", encoding="utf-8")
+    js_file = addon / "static" / "src" / "a.js"
+    js_file.write_text("export const x = 1;\n", encoding="utf-8")
+
+    # 1. pylint gate receives --valid-odoo-versions=17.0
+    seen_pylint: list[list[str]] = []
+
+    def fake_run_cmd(cmd: list[str], **_kw: object) -> tuple[int, float, str, str]:
+        seen_pylint.append(cmd)
+        return 0, 0.01, "", ""
+
+    monkeypatch.setattr("harness.runner._run_cmd", fake_run_cmd)
+    ctx = _GateContext(
+        root=tmp_path,
+        addon_dirs=[addon],
+        addon_args=[str(addon)],
+        fix=False,
+        python_exe="python",
+    )
+    _gate_pylint_odoo(ctx)
+    assert "--valid-odoo-versions=17.0" in seen_pylint[0]
+
+    # 2. runtime gate passes ODOO_BASE_IMAGE=odoo:17.0 and --without-demo=all
+    seen_rt: list[tuple[list[str], dict[str, str] | None]] = []
+
+    def fake_rt_cmd(
+        cmd: list[str], *, extra_env: dict[str, str] | None = None, **_kw: object
+    ) -> tuple[int, float, str, str]:
+        seen_rt.append((cmd, extra_env))
+        if "odoo-test" in cmd and "run" in cmd:
+            return 0, 0.01, "1 tests in 0.10s", ""
+        return 0, 0.01, "", ""
+
+    monkeypatch.setattr("harness.runner.check_docker_daemon", lambda _r: (True, "27.0"))
+    monkeypatch.setattr("harness.runner._run_cmd", fake_rt_cmd)
+    monkeypatch.delenv("ODOO_BASE_IMAGE", raising=False)
+    run_runtime_gate("demo_js", upgrade=False, repo_root=tmp_path)
+    run_calls = [c for c in seen_rt if "run" in c[0]]
+    assert run_calls
+    assert run_calls[0][1] == {"ODOO_BASE_IMAGE": "odoo:17.0"}
+    assert "--without-demo=all" in run_calls[0][0]
+
+    # 3. PostToolUse eslint receives ODOO_VERSION=17.0
+    seen_hook_env: list[dict[str, str]] = []
+
+    def fake_hook_sub(cmd: list[str], **kw: object) -> object:
+        seen_hook_env.append(dict(kw.get("env") or {}))
+        return type("P", (), {"returncode": 0, "stdout": "", "stderr": ""})()
+
+    monkeypatch.setattr("harness.hooks.post_edit_lint.subprocess.run", fake_hook_sub)
+    evaluate_post_tool(
+        {"toolCall": {"name": "write_file", "args": {"Path": str(js_file)}}},
+        repo_root=tmp_path,
+    )
+    assert seen_hook_env and seen_hook_env[0].get("ODOO_VERSION") == "17.0"

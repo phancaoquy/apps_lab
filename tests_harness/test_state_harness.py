@@ -144,6 +144,31 @@ def test_task_blockers_cycles_and_verify_gate(tmp_path: Path) -> None:
     assert "STATE-TASK-004" in _rule_ids(root)
 
 
+def test_accepts_suffixed_task_ids_and_rejects_malformed(tmp_path: Path) -> None:
+    root = _init_project_root(tmp_path)
+    save_tasks(
+        root,
+        {
+            "schema_version": 1,
+            "tasks": [
+                {"id": "T-020a", "title": "Split A", "status": "done", "blocked_by": []},
+                {
+                    "id": "T-020b",
+                    "title": "Split B",
+                    "status": "todo",
+                    "blocked_by": ["T-020a"],
+                },
+            ],
+        },
+    )
+    assert check_project_state(root) == []
+
+    bad = load_tasks(root)
+    bad["tasks"].append({"id": "T-bad", "title": "Invalid", "status": "todo"})
+    save_tasks(root, bad)
+    assert "STATE-TASK-001" in _rule_ids(root)
+
+
 def test_rejects_bad_timeline_entries(tmp_path: Path) -> None:
     root = _init_project_root(tmp_path)
     tl = timeline_path(root)

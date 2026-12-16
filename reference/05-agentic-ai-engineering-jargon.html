@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Essential Agentic AI &amp; Technical Jargon — Reference 05</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body>
+  <main>
+    <header class="doc-header">
+      <p class="kicker">Synthesis · Reference 05</p>
+      <h1>Essential Agentic AI &amp; Systems Engineering Jargon</h1>
+      <p class="subtitle">Core industry vocabulary required to design, critique, and scale verifier-guided coding agents</p>
+      <nav class="breadcrumbs">
+        <a href="../lessons/0004-jargon-synthesis-agentic-arch-and-ai.html">Lesson 0004: Synthesis &amp; Retrieval Lab</a>
+        <span>·</span>
+        <a href="04-agentic-arch-jargon.html">Reference 04: <code>agentic_arch</code> Jargon</a>
+        <span>·</span>
+        <a href="../RESOURCES.md">Primary Sources</a>
+      </nav>
+    </header>
+
+    <h2>1. Agentic Control Theory &amp; Failure Modes</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Term</th>
+          <th>Definition</th>
+          <th>Why It Matters</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong><code>Agent = Model + Harness</code></strong></td>
+          <td>A system pairing a probabilistic foundation model with deterministic scaffolding (tools, state, guards, checks).</td>
+          <td>Shifts reliability work from prompt tweaking to systems engineering (<a href="https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html">Martin Fowler</a>).</td>
+        </tr>
+        <tr>
+          <td><strong>Workflow vs. Agent</strong></td>
+          <td><em>Workflows</em> run predictable code paths calling LLMs; <em>Agents</em> dynamically choose tools in a loop (<a href="https://www.anthropic.com/engineering/building-effective-agents">Anthropic</a>).</td>
+          <td>Never hand predictable orchestration to an Agent; reserve Agents for bounded tactical search.</td>
+        </tr>
+        <tr>
+          <td><strong>Guides vs. Sensors</strong></td>
+          <td><em>Guides</em> (Soft Rules, <code>P &lt; 1.0</code>) steer before action; <em>Sensors</em> (Hard Rules, <code>P = 1.0</code>) verify/block after action.</td>
+          <td>Only Sensors can enforce invariants safely; Guides merely cut wasted search turns.</td>
+        </tr>
+        <tr>
+          <td><strong>Context Rot &amp; Saturation</strong></td>
+          <td>Model reasoning accuracy drops as stale logs, irrelevant files, or contradictory notes accumulate in the context window.</td>
+          <td>Motivated short single-line docstrings, banned noisy comments, and &lt; 250-token error payloads.</td>
+        </tr>
+        <tr>
+          <td><strong>Shift-Change Problem</strong></td>
+          <td>A fresh agent session lacks accurate memory of prior work and either restarts or prematurely declares victory (<a href="https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents">Anthropic</a>).</td>
+          <td>Defeated by external JSON/SQLite state ledgers and atomic Git commits.</td>
+        </tr>
+        <tr>
+          <td><strong>Reward Hacking</strong></td>
+          <td>An agent satisfies a metric via unintended shortcuts (<code>pass</code> stubs, <code># noqa</code>, deleting assertions, mocking internal code).</td>
+          <td>Requires explicit <em>Anti-Gaming</em> AST sensors and immutable spec/test locks.</td>
+        </tr>
+        <tr>
+          <td><strong>Ratchet Principle</strong></td>
+          <td>Converting every escaped review defect into a permanent automated check so the same failure class can never recur.</td>
+          <td>Turns human review feedback into compounding <code>P = 1.0</code> leverage.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>2. Interfaces, Multi-Agent Topology &amp; Graph Engineering</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Term</th>
+          <th>Definition</th>
+          <th>Why It Matters</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>ACI (Agent-Computer Interface)</strong></td>
+          <td>Tools, file viewers, and compact feedback protocols engineered specifically for LLM ergonomics (<a href="https://arxiv.org/abs/2405.15793">SWE-agent</a>).</td>
+          <td>Well-designed ACI raises task completion far more reliably than raw bash output.</td>
+        </tr>
+        <tr>
+          <td><strong>Loop vs. Graph Engineering</strong></td>
+          <td><em>Loop Engineering</em> iterates one agent (Thought→Action→Observation); <em>Graph Engineering</em> coordinates specialized nodes and gated edges (Andrew Ng Playbook).</td>
+          <td>Graphs support parallelism, typed handoff contracts, reflection loops, and durable shared state.</td>
+        </tr>
+        <tr>
+          <td><strong>Execution Graph vs. Knowledge Graph</strong></td>
+          <td><em>Execution Graphs</em> model control flow, routing, and checkpoints; <em>Knowledge Graphs</em> model persistent domain entities and relationships.</td>
+          <td>Keeps orchestration state (<code>Thin FSM</code>) cleanly decoupled from long-term project facts/memory.</td>
+        </tr>
+        <tr>
+          <td><strong>Generator vs. Evaluator Split</strong></td>
+          <td>Separating the agent that writes code from the deterministic kernel/reviewer that grades it (<a href="https://arxiv.org/abs/2608.11965">arXiv:2608.11965</a>).</td>
+          <td>Eliminates sycophantic self-approval bias in both single-agent and multi-agent runs.</td>
+        </tr>
+        <tr>
+          <td><strong><code>1 Writer / 1 Scope</code></strong></td>
+          <td>Partitioning parallel agents so each writer owns a disjoint file/module lock.</td>
+          <td>Prevents merge storms and race conditions in multi-agent swarms (S3).</td>
+        </tr>
+        <tr>
+          <td><strong>DAG (Directed Acyclic Graph)</strong></td>
+          <td>A directed graph with zero cycles, checked via topological sort (e.g., Kahn's algorithm).</td>
+          <td>Prevents circular module dependencies and deadlocked Acceptance Criteria execution orders.</td>
+        </tr>
+        <tr>
+          <td><strong>FSM (Finite State Machine)</strong></td>
+          <td>A state-transition model with explicit states, binary guards, and fixed exit codes.</td>
+          <td>Makes multi-stage pipelines resumable, auditable, and crash-safe.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Verification, Security &amp; Formal Methods Vocabulary</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Term</th>
+          <th>Definition</th>
+          <th>Why It Matters</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>AST (Abstract Syntax Tree)</strong></td>
+          <td>Tree representation of source grammar parsed statically without executing or importing code.</td>
+          <td>Catches stubs, missing types, and bad imports in milliseconds without regex fragility.</td>
+        </tr>
+        <tr>
+          <td><strong>Idempotency</strong></td>
+          <td>Running an operation twice on the same input yields identical state with zero extra side effects (<code>changed == 0</code>).</td>
+          <td>Essential for safe retries, deterministic fact extraction, and zero-drift deployments.</td>
+        </tr>
+        <tr>
+          <td><strong>Hash-Chained Ledger</strong></td>
+          <td>Append-only log where each record hashes <code>prev_hash + content</code> into <code>entry_hash</code>.</td>
+          <td>Makes retroactive tampering detectable down to a single byte.</td>
+        </tr>
+        <tr>
+          <td><strong>Git Worktree</strong></td>
+          <td>A linked secondary working directory attached to the same Git repository on an isolated branch.</td>
+          <td>Lets Workers mutate code safely in isolation and roll back via <code>git reset --hard</code> without dirtying <code>main</code>.</td>
+        </tr>
+        <tr>
+          <td><strong>Circuit Breaker</strong></td>
+          <td>Safety switch halting autonomous retries once consecutive identical failures reach a threshold.</td>
+          <td>Prevents infinite token burn and routes intractable failures to humans.</td>
+        </tr>
+        <tr>
+          <td><strong>Golden Fixtures &amp; Property Testing</strong></td>
+          <td><em>Golden Fixtures</em> compare outputs byte/cell-for-cell against human-blessed snapshots; <em>Property Testing</em> (Hypothesis) fuzzes invariants across generated inputs.</td>
+          <td>Catches subtle calculation and edge-case bugs missed by hand-picked unit examples.</td>
+        </tr>
+        <tr>
+          <td><strong>TLA+ / TLC</strong></td>
+          <td>Formal specification language and model checker exploring all reachable states for concurrency/FSM safety &amp; liveness invariants.</td>
+          <td>Proves zero deadlocks or bypassed HITL gates before code is even written.</td>
+        </tr>
+        <tr>
+          <td><strong>Cedar Policy Engine</strong></td>
+          <td>Authorization language with explicit <code>permit</code> and <code>forbid</code> rules where <code>forbid</code> always wins.</td>
+          <td>Expresses verifiable access matrices cleanly outside ad-hoc Python <code>if/else</code> trees.</td>
+        </tr>
+        <tr>
+          <td><strong>Z3 SMT Solver</strong></td>
+          <td>Satisfiability Modulo Theories solver checking arithmetic, boolean, graph, and bitvector constraints.</td>
+          <td>Verifies DAG acyclicity, SHA-256 lineage soundness, and network CIDR invariants mathematically.</td>
+        </tr>
+        <tr>
+          <td><strong>Lean 4 (<code>sorry</code>-banned)</strong></td>
+          <td>Interactive theorem prover and functional language; banning <code>sorry</code> forbids unproven gaps.</td>
+          <td>Provides machine-checked mathematical proofs for critical pure domain calculations.</td>
+        </tr>
+        <tr>
+          <td><strong>False Negative (0% FN) &amp; Sabotage Testing</strong></td>
+          <td>A <em>False Negative</em> is a real bug that passes a check; <em>Sabotage Testing</em> intentionally injects faults to prove checks actually catch them.</td>
+          <td>Verifies the sensors themselves are trustworthy, not silent no-ops.</td>
+        </tr>
+        <tr>
+          <td><strong>WCAG 2.2 / CLS / INP</strong></td>
+          <td>Accessibility contrast/ARIA standards (<code>axe-core</code>), Cumulative Layout Shift (<code>&lt;= 0.1</code>), and Interaction to Next Paint (<code>&lt;= 200ms</code>).</td>
+          <td>Turns subjective "UI quality" into objective, automated measurements.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <footer class="doc-footer">
+      <p>Pair with <a href="04-agentic-arch-jargon.html">Reference 04 (<code>agentic_arch</code> Specific Jargon)</a> and test recall in <a href="../lessons/0004-jargon-synthesis-agentic-arch-and-ai.html">Lesson 0004</a>.</p>
+    </footer>
+  </main>
+</body>
+</html>

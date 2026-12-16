@@ -1,0 +1,85 @@
+---
+config:
+  theme: base
+  look: classic
+  layout: dagre
+  htmlLabels: true
+  useMaxWidth: false
+  themeVariables:
+    lineColor: "#475569"
+    edgeLabelBackground: "#ffffff"
+  state:
+    nodeSpacing: 20
+    rankSpacing: 38
+    padding: 10
+    dividerMargin: 8
+---
+stateDiagram-v2
+    accTitle: Orchestrator FSM Complete Lifecycle
+    accDescr: Complete L1 state machine combining main execution, retry, circuit breaker, unlock routing, tamper containment, and abort.
+    %% SSOT: harness/aadr_pipeline_contracts.yaml | Role: complete | Level: L1
+    direction TB
+
+    [*] --> ACTIVE_PIPELINE : start
+
+    state ACTIVE_PIPELINE {
+        direction TB
+        [*] --> INIT : start
+        INIT --> AADR01_WAIT_APPROVAL : guards pass
+        AADR01_WAIT_APPROVAL --> AADR02_DESIGN_GATE : HITL-1 locked
+        AADR02_DESIGN_GATE --> AADR03_DEP_GATE : pass or skip
+        AADR03_DEP_GATE --> AADR04_DEBUG_GATE : bugfix
+        AADR03_DEP_GATE --> AADR04_EXEC_LOOP : other work
+        AADR04_DEBUG_GATE --> AADR04_EXEC_LOOP : repro ready
+        AADR04_EXEC_LOOP --> AADR05_KERNEL_PROOF : AC pass + W
+        AADR05_KERNEL_PROOF --> AADR06_WAIT_REVIEW : proved + QA pass
+        AADR06_WAIT_REVIEW --> AADR08_MERGE_RELEASE : approved + signed
+        AADR08_MERGE_RELEASE --> AADR07_DEPLOY : merged + validated
+
+        AADR05_KERNEL_PROOF --> AADR04_EXEC_LOOP : proof or QA fail
+        AADR06_WAIT_REVIEW --> AADR04_EXEC_LOOP : rejected
+    }
+
+    AADR07_DEPLOY --> DONE : deployed + verified
+    DONE --> [*]
+
+    INIT --> CIRCUIT_OPEN : init_fail
+    AADR01_WAIT_APPROVAL --> CIRCUIT_OPEN : spec
+    AADR02_DESIGN_GATE --> CIRCUIT_OPEN : design
+    AADR03_DEP_GATE --> CIRCUIT_OPEN : dep
+    AADR04_DEBUG_GATE --> CIRCUIT_OPEN : repro
+    AADR04_EXEC_LOOP --> CIRCUIT_OPEN : budget
+    AADR05_KERNEL_PROOF --> CIRCUIT_OPEN : proof
+    AADR06_WAIT_REVIEW --> CIRCUIT_OPEN : reject
+    AADR08_MERGE_RELEASE --> CIRCUIT_OPEN : merge
+    AADR07_DEPLOY --> CIRCUIT_OPEN : deploy
+
+    state RESUME_ROUTER <<choice>>
+    CIRCUIT_OPEN --> RESUME_ROUTER : unlock < 3
+    RESUME_ROUTER --> INIT : init
+    RESUME_ROUTER --> AADR01_WAIT_APPROVAL : spec
+    RESUME_ROUTER --> AADR02_DESIGN_GATE : design
+    RESUME_ROUTER --> AADR08_MERGE_RELEASE : merge
+    RESUME_ROUTER --> AADR03_DEP_GATE : dep
+    RESUME_ROUTER --> AADR04_DEBUG_GATE : repro
+    RESUME_ROUTER --> AADR04_EXEC_LOOP : exec
+    RESUME_ROUTER --> AADR05_KERNEL_PROOF : proof
+    RESUME_ROUTER --> AADR07_DEPLOY : deploy
+
+    ACTIVE_PIPELINE --> TAMPER_ABORT : guard/fence (exit 30)
+    CIRCUIT_OPEN --> TAMPER_ABORT : tamper
+    ACTIVE_PIPELINE --> ABORTED : fsm abort
+    CIRCUIT_OPEN --> ABORTED : abort/cap
+    TAMPER_ABORT --> ABORTED : cleanup
+    ABORTED --> [*]
+
+    classDef control fill:#e8f1fb,stroke:#2b5d8f,color:#102a43
+    classDef active fill:#fff4d6,stroke:#9a6209,color:#4a2f00
+    classDef warn fill:#fde8e8,stroke:#b02a2a,color:#5c1010
+    classDef muted fill:#f1f3f5,stroke:#5b6470,color:#1f2937
+    classDef done fill:#e6f4ea,stroke:#236b32,color:#14281d
+    class INIT,AADR01_WAIT_APPROVAL,AADR02_DESIGN_GATE,AADR03_DEP_GATE control
+    class AADR04_DEBUG_GATE,AADR04_EXEC_LOOP,AADR05_KERNEL_PROOF,AADR06_WAIT_REVIEW,AADR08_MERGE_RELEASE,AADR07_DEPLOY,RESUME_ROUTER active
+    class CIRCUIT_OPEN,TAMPER_ABORT warn
+    class ABORTED muted
+    class DONE done

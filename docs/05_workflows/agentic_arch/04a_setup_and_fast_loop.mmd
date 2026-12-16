@@ -1,0 +1,46 @@
+---
+config:
+  theme: base
+  look: classic
+  layout: dagre
+  htmlLabels: true
+  useMaxWidth: false
+  themeVariables:
+    lineColor: "#475569"
+  sequence:
+    actorMargin: 50
+    messageMargin: 38
+    boxMargin: 12
+    rightAngles: true
+    mirrorActors: true
+---
+sequenceDiagram
+    accTitle: Inner Loop - Setup, Dispatch, and Fast Tier
+    accDescr: L2 split showing Thin FSM setup, worker dispatch, and per-AC Fast Tier retry loop.
+    %% SSOT: docs/04_plans/active/aadr-04-atomic-exec-loop-hooks-static.md | Role: split | Parent: 04_inner_loop_sequence.mmd | Level: L2
+    autonumber
+
+    participant FSM as Thin FSM
+    participant Lock as Freeze and Fence
+    participant Worker as Worker
+    participant Kernel as Verifier Kernel
+
+    FSM->>Lock : guard-freeze + skill projection
+    Lock-->>FSM : exit 0
+    FSM->>Kernel : QAReview pre_tdd (AADR01_WAIT_APPROVAL)
+    Kernel-->>FSM : PASS -> HITL-1 locked
+    FSM->>Lock : design gate + verify deps + baseline B
+    opt work_kind == bugfix (AADR04_DEBUG_GATE)
+        Worker->>Kernel : write repro + debug repro
+        Kernel-->>FSM : RED -> READY_TO_FIX -> re-project skills
+    end
+    FSM->>Worker : delta prompt (active goal)
+
+    loop Per AC - Fast Tier
+        Worker->>Kernel : Stop hook - VerifyFast AC
+        alt FAIL
+            Kernel-->>Worker : exit 1 + delta JSON
+        else PASS
+            Kernel-->>FSM : AC Fast Tier PASS
+        end
+    end

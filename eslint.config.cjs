@@ -10,7 +10,7 @@ const srcRestrictedSyntax = [
                   selector:
                       "CallExpression[callee.name='useService'][arguments.0.value='rpc']",
                   message:
-                      "[AGENT-FIX] useService('rpc') was removed in Odoo 18/19; use import {rpc} from '@web/core/network/rpc' inside static/src/services/ or static/src/primitives/.",
+                      "[AGENT-FIX] useService('rpc') was removed in Odoo 18+; use import {rpc} from '@web/core/network/rpc' inside static/src/services/ or static/src/primitives/.",
               },
           ]
         : []),
@@ -427,7 +427,7 @@ const config = [
                               selector:
                                   "CallExpression[callee.name='useService'][arguments.0.value='rpc']",
                               message:
-                                  "[AGENT-FIX] useService('rpc') was removed in Odoo 18/19; use import {rpc} from '@web/core/network/rpc' inside static/src/services/ or static/src/primitives/.",
+                                  "[AGENT-FIX] useService('rpc') was removed in Odoo 18+; use import {rpc} from '@web/core/network/rpc' inside static/src/services/ or static/src/primitives/.",
                           },
                       ]
                     : []),
@@ -447,7 +447,7 @@ const config = [
                     selector:
                         "CallExpression[callee.object.name='document'][callee.property.name='write']",
                     message:
-                        "[AGENT-FIX] document.write() is forbidden in OWL/Odoo 19.",
+                        "[AGENT-FIX] document.write() is forbidden in OWL/Odoo.",
                 },
                 {
                     selector:
@@ -497,7 +497,7 @@ const config = [
                               selector:
                                   "CallExpression[callee.object.name='QUnit'][callee.property.name=/^(module|test)$/]",
                               message:
-                                  "[AGENT-FIX] QUnit is removed in Odoo 18/19; use @odoo/hoot (describe, test, expect).",
+                                  "[AGENT-FIX] QUnit is removed in Odoo 18+; use @odoo/hoot (describe, test, expect).",
                           },
                       ]
                     : "off",

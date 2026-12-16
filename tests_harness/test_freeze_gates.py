@@ -7,7 +7,11 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from harness.checks.ba_diagram_gate import check_ba_gate, compute_approved_lock_entries
+from harness.checks.ba_diagram_gate import (
+    check_ba_gate,
+    compute_approved_lock_entries,
+    validate_mermaid_file,
+)
 from harness.checks.freeze_lock import check_harness_write_lock, verify_harness_lock_file
 from harness.checks.odoo19_structural import check_addons
 from harness.cli import main as cli_main
@@ -128,4 +132,28 @@ def test_t1_3_freeze_write_lock_and_sha256_check(tmp_path: Path) -> None:
     target.write_text("x = 2\n", encoding="utf-8", newline="\n")
     hash_viols = verify_harness_lock_file(tmp_path)
     assert any(v.rule_id == "FREEZE-HASH-001" for v in hash_viols)
+
+
+def test_t2_ba_diagram_gate_accepts_frontmatter_and_accessibility_metadata(tmp_path: Path) -> None:
+    root = get_repo_root()
+    tpl_dir = root / "docs" / "02_specs" / "templates"
+    for kind in ("flow.mmd", "state.mmd", "erd.mmd"):
+        assert validate_mermaid_file(tpl_dir / kind, kind, root) == []
+
+    arch_dir = root / "docs" / "05_workflows" / "agentic_arch"
+    for fname, kind in (
+        ("01_system_architecture.mmd", "flow.mmd"),
+        ("03_orchestrator_fsm.mmd", "state.mmd"),
+        ("05_contract_lineage_erd.mmd", "erd.mmd"),
+    ):
+        assert validate_mermaid_file(arch_dir / fname, kind, root) == []
+
+    bad_fm = tmp_path / "flow.mmd"
+    bad_fm.write_text(
+        "---\nconfig:\n  theme: base\nflowchart TD\n    A --> B\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    viols = validate_mermaid_file(bad_fm, "flow.mmd", tmp_path)
+    assert any(v.rule_id == "BA-DIAG-002" and "frontmatter" in v.message.lower() for v in viols)
     shutil.rmtree(tmp_path / ".git", ignore_errors=True)

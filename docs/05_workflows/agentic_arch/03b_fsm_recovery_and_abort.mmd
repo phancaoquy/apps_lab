@@ -1,0 +1,51 @@
+---
+config:
+  theme: base
+  look: classic
+  layout: dagre
+  htmlLabels: true
+  useMaxWidth: false
+  themeVariables:
+    lineColor: "#475569"
+    edgeLabelBackground: "#ffffff"
+  state:
+    nodeSpacing: 32
+    rankSpacing: 46
+    padding: 14
+    dividerMargin: 10
+---
+stateDiagram-v2
+    accTitle: Orchestrator FSM Circuit Recovery
+    accDescr: L2 split showing circuit-breaker trips and HITL-3 unlock routing (TAMPER_ABORT and ABORTED live in 03c_fsm_tamper_containment.mmd).
+    %% SSOT: harness/aadr_pipeline_contracts.yaml | Role: split | Parent: 03_orchestrator_fsm.mmd | Level: L2
+    direction LR
+
+    INIT --> CIRCUIT_OPEN : init_fail
+    AADR01_WAIT_APPROVAL --> CIRCUIT_OPEN : spec
+    AADR02_DESIGN_GATE --> CIRCUIT_OPEN : design
+    AADR03_DEP_GATE --> CIRCUIT_OPEN : dep
+    AADR04_DEBUG_GATE --> CIRCUIT_OPEN : repro
+    AADR04_EXEC_LOOP --> CIRCUIT_OPEN : budget
+    AADR05_KERNEL_PROOF --> CIRCUIT_OPEN : proof
+    AADR06_WAIT_REVIEW --> CIRCUIT_OPEN : reject
+    AADR08_MERGE_RELEASE --> CIRCUIT_OPEN : merge
+    AADR07_DEPLOY --> CIRCUIT_OPEN : deploy
+
+    state RESUME_ROUTER <<choice>>
+    CIRCUIT_OPEN --> RESUME_ROUTER : unlock < 3
+    RESUME_ROUTER --> INIT : init
+    RESUME_ROUTER --> AADR01_WAIT_APPROVAL : spec
+    RESUME_ROUTER --> AADR02_DESIGN_GATE : design
+    RESUME_ROUTER --> AADR08_MERGE_RELEASE : merge
+    RESUME_ROUTER --> AADR03_DEP_GATE : dep
+    RESUME_ROUTER --> AADR04_DEBUG_GATE : repro
+    RESUME_ROUTER --> AADR04_EXEC_LOOP : exec
+    RESUME_ROUTER --> AADR05_KERNEL_PROOF : proof
+    RESUME_ROUTER --> AADR07_DEPLOY : deploy
+
+    classDef control fill:#e8f1fb,stroke:#2b5d8f,color:#102a43
+    classDef active fill:#fff4d6,stroke:#9a6209,color:#4a2f00
+    classDef warn fill:#fde8e8,stroke:#b02a2a,color:#5c1010
+    class INIT,AADR01_WAIT_APPROVAL,AADR02_DESIGN_GATE,AADR03_DEP_GATE control
+    class AADR04_DEBUG_GATE,AADR04_EXEC_LOOP,AADR05_KERNEL_PROOF,AADR06_WAIT_REVIEW,AADR08_MERGE_RELEASE,AADR07_DEPLOY,RESUME_ROUTER active
+    class CIRCUIT_OPEN warn

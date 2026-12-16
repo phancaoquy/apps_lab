@@ -1,4 +1,24 @@
+---
+config:
+  theme: base
+  look: classic
+  layout: dagre
+  htmlLabels: true
+  useMaxWidth: false
+  themeVariables:
+    lineColor: "#475569"
+    edgeLabelBackground: "#ffffff"
+  flowchart:
+    curve: basis
+    diagramPadding: 18
+    nodeSpacing: 55
+    rankSpacing: 65
+    padding: 20
+    wrappingWidth: 320
+---
 flowchart TD
+    accTitle: Core Workflow Flow
+    accDescr: Standard business process flow from input initiation through validation to completion or rejection.
     %% Actor: Business User / Reviewer
     Start(["Start: Request Initiated"]) --> Validate{"Valid Input?"}
     Validate -->|Yes| Process["Execute Core Workflow"]

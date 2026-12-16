@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Core Glossary — Agentic Harness (apps_lab)</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body>
+  <main>
+    <header class="doc-header">
+      <p class="kicker">Quick Reference · Reference 01</p>
+      <h1>Agentic Harness Architecture Glossary</h1>
+      <p class="subtitle">From foundational concepts to concrete mappings in <code>apps_lab</code></p>
+      <nav class="breadcrumbs">
+        <a href="../lessons/0001-tai-sao-can-agentic-harness.html">Lesson 0001: Why an Agentic Harness?</a>
+        <span>·</span>
+        <a href="../MISSION.md">Mission</a>
+        <span>·</span>
+        <a href="../RESOURCES.md">Resources</a>
+      </nav>
+    </header>
+
+    <h2>1. Foundational Concepts</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Term</th>
+          <th>Core Meaning</th>
+          <th>Operational Role</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Agent = Model + Harness</strong></td>
+          <td>A coding agent always pairs a probabilistic LLM with an outer control infrastructure.</td>
+          <td>Reliability depends as much on harness discipline as on raw model capability.</td>
+        </tr>
+        <tr>
+          <td><strong>Guides (Feedforward)</strong></td>
+          <td>Pre-execution natural-language instructions or specs narrowing the search space.</td>
+          <td>Also called <em>Soft Rules</em> (<code>P &lt; 1.0</code>); e.g., <code>AGENTS.md</code>, <code>SKILL.md</code>.</td>
+        </tr>
+        <tr>
+          <td><strong>Sensors (Feedback)</strong></td>
+          <td>Post-execution deterministic checks written as executable code (linters, AST, tests, hooks).</td>
+          <td>Also called <em>Hard Rules</em> (<code>P = 1.0</code>); failures emit <code>exit_code != 0</code>.</td>
+        </tr>
+        <tr>
+          <td><strong>Deterministics</strong></td>
+          <td>Given identical input <code>x</code> and state <code>S</code>, <code>f(x, S)</code> yields the exact output <code>y</code> with <code>P = 1.0</code>.</td>
+          <td>Only deterministic code holds authority to return <code>PASS</code>/<code>FAIL</code>, never an LLM.</td>
+        </tr>
+        <tr>
+          <td><strong>Shift-Change Problem</strong></td>
+          <td>Fresh sessions lose track of progress or falsely declare unfinished tasks done on context reset.</td>
+          <td>Solved by externalizing state to JSON, SQLite, and Git history instead of chat logs.</td>
+        </tr>
+        <tr>
+          <td><strong>ACI (Agent-Computer Interface)</strong></td>
+          <td>Tooling and compressed feedback designed specifically for LLM consumption rather than raw shells.</td>
+          <td>Reduces wasted context tokens; in <code>apps_lab</code>, <code>--format=goal</code> (&lt; 250 tokens).</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>2. Diagram Symbols &amp; <code>apps_lab</code> Mappings</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Symbol / Term</th>
+          <th>Diagram Meaning</th>
+          <th>Enforcement in <code>apps_lab</code></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>RO (Read-Only)</strong></td>
+          <td>Read-only zone; Workers are strictly forbidden from modifying a single byte.</td>
+          <td><code>01_base/{community,enterprise}/</code> and <code>docs/00_raw_inputs/</code>; enforced by <code>pre_tool_guard.py</code> and <code>AADR-03</code> checksums.</td>
+        </tr>
+        <tr>
+          <td><strong>IMMUTABLE</strong></td>
+          <td>Immutable to running Workers; mutated only by Human operators or Trusted Kernel gates.</td>
+          <td><code>harness/</code>, <code>docs/02_specs/</code>, <code>tests/ac/</code>, <code>tests/golden/</code>, <code>module_releases.jsonl</code>.</td>
+        </tr>
+        <tr>
+          <td><strong>Scope Lock</strong></td>
+          <td>Exclusive write lock on a single addon scope (<code>1 writer / 1 scope</code>).</td>
+          <td><code>SQLITE_SCOPE_LOCKS</code> table in Thin FSM + path enforcement in <code>PreToolUse</code>.</td>
+        </tr>
+        <tr>
+          <td><strong>Thin FSM</strong></td>
+          <td>Zero-LLM deterministic state machine orchestrating Worker turns step by step.</td>
+          <td><code>odoo-harness fsm</code> (Layer 2); exits cleanly with <code>0</code> DONE, <code>10</code> PAUSED_HITL, <code>20</code> CIRCUIT_OPEN, <code>30</code> TAMPER_ABORT.</td>
+        </tr>
+        <tr>
+          <td><strong>HITL</strong></td>
+          <td><em>Human-in-the-Loop</em> — mandatory pause requiring human inspection and sign-off.</td>
+          <td><code>HITL-1</code> (approve spec), <code>HITL-4 / AADR-06</code> (acceptance), <code>HITL-5</code> (release &amp; freeze lock).</td>
+        </tr>
+        <tr>
+          <td><strong>AADR-01..08</strong></td>
+          <td>Eight architectural branches from Post-BPMN intake through Deploy &amp; Technical Docs.</td>
+          <td><code>docs/01_requirements/agentic-harness-requirements.md</code> and <code>aadr-08-module-technical-docs.md</code>.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <footer class="doc-footer">
+      <p>Tip: Print this sheet or keep it open alongside the 5 diagrams in <code>docs/05_workflows/agentic_arch/</code>. Ask in chat if any term needs deeper clarification.</p>
+    </footer>
+  </main>
+</body>
+</html>

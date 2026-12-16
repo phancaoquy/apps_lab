@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agentic Arch Specific Jargon — Reference 04</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body>
+  <main>
+    <header class="doc-header">
+      <p class="kicker">Synthesis · Reference 04</p>
+      <h1><code>docs/05_workflows/agentic_arch/</code> Specific Jargon</h1>
+      <p class="subtitle">Complete lexicon of every layer, plugin, gate, state, contract, and invariant across diagrams <code>01</code>–<code>05</code></p>
+      <nav class="breadcrumbs">
+        <a href="../lessons/0004-jargon-synthesis-agentic-arch-and-ai.html">Lesson 0004: Synthesis &amp; Retrieval Lab</a>
+        <span>·</span>
+        <a href="05-agentic-ai-engineering-jargon.html">Reference 05: Agentic AI Jargon</a>
+        <span>·</span>
+        <a href="../MISSION.md">Mission</a>
+      </nav>
+    </header>
+
+    <h2>1. Control Planes, Micro-Kernel &amp; Formal Plugins (<code>01</code>, <code>02</code>, <code>AADR-00/09</code>)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Jargon / Node</th>
+          <th>Diagram(s)</th>
+          <th>Exact Meaning in <code>apps_lab</code></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Layer 0: Human Control Plane</strong></td>
+          <td><code>01</code></td>
+          <td>Ground-truth human authority: post-BPMN input, <code>HITL-1..5</code> approvals, and <code>HARNESS_LOCK.sha256</code> sealing.</td>
+        </tr>
+        <tr>
+          <td><strong>Layer 1: Micro-Kernel &amp; Plugins</strong></td>
+          <td><code>01</code></td>
+          <td>Zero-token deterministic runtime split into stack-agnostic <code>harness/core/</code> and domain <code>harness/plugins/</code> (<code>plugin.v1.json</code>).</td>
+        </tr>
+        <tr>
+          <td><strong>Layer 2: Thin Orchestrator FSM</strong></td>
+          <td><code>01</code>, <code>03</code></td>
+          <td>Deterministic zero-LLM state machine (<code>odoo-harness fsm</code>) routed by <code>aadr_pipeline_contracts.yaml</code> over SQLite <code>StateStore</code>.</td>
+        </tr>
+        <tr>
+          <td><strong>Untrusted Tactic Generator</strong></td>
+          <td><code>01</code>, <code>04</code></td>
+          <td>The LLM coding worker (<code>agy</code> / Claude Code / S3 <code>Paseo+SLP</code>) confined to a single Git Worktree with zero lock/approval authority.</td>
+        </tr>
+        <tr>
+          <td><strong><code>IVerifierPlugin</code> (Phase 0 / <code>AADR-00</code>)</strong></td>
+          <td><code>01</code>, <code>02</code>, <code>04</code>, <code>05</code></td>
+          <td>Isolated zero-token formal verifier layer frozen before Phase C: <code>P-TLA</code> (FSM temporal safety/liveness), <code>P-CEDAR</code> (forbid-wins policy), <code>P-Z3</code> (SMT DAG/lineage/CIDR solver), <code>P-LEAN</code> (Lean 4 <code>sorry</code>-banned math/FFI).</td>
+        </tr>
+        <tr>
+          <td><strong><code>0% FN Sabotage Gate</code></strong></td>
+          <td><code>02</code>, <code>05</code></td>
+          <td>Phase 0 requirement proving each verifier plugin catches 100% of injected counterexamples (0% False Negatives) before sealing <code>HARNESS_LOCK.sha256</code>.</td>
+        </tr>
+        <tr>
+          <td><strong><code>forbid-wins</code> Access Matrix</strong></td>
+          <td><code>01</code>, <code>04</code></td>
+          <td><code>P-CEDAR</code> policy semantics in <code>PreToolUse</code>: any explicit <code>forbid</code> rule (<code>RO</code>, <code>IMMUTABLE</code>, HITL cmd) overrides every <code>permit</code>.</td>
+        </tr>
+        <tr>
+          <td><strong><code>Swappable Adapters</code></strong></td>
+          <td><code>01</code></td>
+          <td>Read-only JSON interfaces decoupling engine backends: <code>ICodeSearch</code> (SQLite FTS5 + <code>rg</code>) and <code>IMemoryStore</code> (module-scoped <code>decisions.jsonl</code>).</td>
+        </tr>
+        <tr>
+          <td><strong><code>aadr_pipeline_contracts.yaml</code></strong></td>
+          <td><code>01</code>, <code>05</code></td>
+          <td>Frozen declarative stage-and-gate routing table loaded by Thin FSM so pipeline transitions stay data-driven.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>2. Stage A–C Gates, Hooks &amp; Execution Controls (<code>02</code>, <code>04</code>)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Jargon / Node</th>
+          <th>Diagram(s)</th>
+          <th>Exact Meaning in <code>apps_lab</code></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Post-BPMN Boundary</strong></td>
+          <td><code>01</code>, <code>02</code></td>
+          <td>Intake starts strictly from finalized To-Be artifacts in <code>docs/00_raw_inputs/</code> (<code>RO</code>); agents never run open-ended BPMN discovery.</td>
+        </tr>
+        <tr>
+          <td><strong><code>work_kind</code> &amp; <code>tinker</code></strong></td>
+          <td><code>02</code>, <code>04</code>, <code>05</code></td>
+          <td>Task classification (<code>workflow</code>, <code>data_only</code>, <code>small_feature</code>, <code>bugfix</code>, <code>tinker</code>); <code>tinker</code> skips <code>.mmd</code> regeneration when flow is unchanged.</td>
+        </tr>
+        <tr>
+          <td><strong><code>ui_tier</code> (3-Tier UI)</strong></td>
+          <td><code>01</code>–<code>05</code></td>
+          <td><code>owl_scss</code> (Base SCSS + OpenDesign + <code>SCSS-STD-001..005</code>), <code>xml_only</code> (pure XML + <code>XML-LAYOUT-001..010</code>, 0 CSS/OWL), or <code>none</code> (backend only).</td>
+        </tr>
+        <tr>
+          <td><strong><code>PLUG-003</code> Adversarial QA Gate</strong></td>
+          <td><code>02</code>, <code>04</code>, <code>05</code></td>
+          <td><code>dev-pipeline</code> pre-freeze gate checking edge cases and sealing <code>qa_edge_cases_checked == true</code> in <code>ac_contract.json</code> before <code>HITL-1</code>.</td>
+        </tr>
+        <tr>
+          <td><strong><code>jq Task Pick &amp; Bootstrapper P=1.0</code></strong></td>
+          <td><code>02</code></td>
+          <td>Deterministic <code>jq</code> filter selects the next unblocked task and bootstraps TDD test-first scaffolding before the Worker writes implementation code.</td>
+        </tr>
+        <tr>
+          <td><strong><code>debug_gate</code> (<code>AADR04_DEBUG_GATE</code>)</strong></td>
+          <td><code>02</code>, <code>03</code>, <code>04</code></td>
+          <td>Mandatory bugfix precondition: <code>OPEN → RED_CONFIRMED</code> (failing repro) → <code>READY_TO_FIX</code> before production edits are unlocked.</td>
+        </tr>
+        <tr>
+          <td><strong><code>Outer Tree-Diff Fence</code></strong></td>
+          <td><code>01</code>–<code>04</code></td>
+          <td>Post-Worker check verifying via <code>git status</code>/<code>diff</code> that every mutated file lies strictly inside <code>write_scope.allowed_paths</code> and <code>01_base/</code> is clean; escape triggers <code>TAMPER_ABORT (30)</code>.</td>
+        </tr>
+        <tr>
+          <td><strong><code>Fast Tier (&lt; 1.5s)</code> vs. <code>Full Tier</code></strong></td>
+          <td><code>02</code>, <code>03</code>, <code>04</code></td>
+          <td>Two-tier short-circuit in <code>AADR-05</code>: fast static/AST/<code>DOCS-*</code>/<code>domain/</code> pytest fails in &lt; 1.5s before spinning up Docker Template DB, <code>@odoo/hoot</code>, Golden Fixtures, and 2x Idempotency.</td>
+        </tr>
+        <tr>
+          <td><strong><code>PLUG-004</code> Pre-Check &amp; <code>PLUG-005</code> Evidence</strong></td>
+          <td><code>02</code>–<code>05</code></td>
+          <td><code>PLUG-004</code> verifies HTTP 200, auth, 0 RPC errors, and seeded DB prior to Full Tier; <code>PLUG-005</code> captures Playwright media <code>.harness/evidence/&lt;TID&gt;/&lt;AC&gt;.{png,webm}</code>.</td>
+        </tr>
+        <tr>
+          <td><strong><code>UI-SEL-001</code></strong></td>
+          <td><code>05</code> (spec)</td>
+          <td>Bans brittle positional selectors (<code>:nth-child</code>, <code>[2]</code>); requires semantic <code>[name="..."]</code> or <code>.o_*</code> selectors.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Stage D Merge, Docs Release &amp; Lineage Contracts (<code>02</code>, <code>03</code>, <code>05</code>)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Jargon / Node</th>
+          <th>Diagram(s)</th>
+          <th>Exact Meaning in <code>apps_lab</code></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong><code>AADR06_MERGE_MAIN</code></strong></td>
+          <td><code>02</code>, <code>03</code></td>
+          <td>Serialized <code>git merge --no-ff</code> from approved worktree into <code>main</code> after <code>HITL-4</code>, producing <code>source_commit_sha</code> on <code>main</code> (conflict → <code>CIRCUIT_OPEN</code>).</td>
+        </tr>
+        <tr>
+          <td><strong><code>Module Initiate Grace</code></strong></td>
+          <td><code>02</code>, <code>04</code></td>
+          <td>On a module's very first git commit (<code>commit_count == 0</code>), <code>DOCS-001/002/004/005</code> downgrade to <code>WARN</code> once; commit #2+ enforces strict <code>ERROR</code>.</td>
+        </tr>
+        <tr>
+          <td><strong>Dual Baseline (<code>DOCS-008</code>)</strong></td>
+          <td><code>01</code>–<code>03</code>, <code>05</code></td>
+          <td>Strict 1-to-1 match across hash-chained <code>module_releases.jsonl</code>, immutable <code>&lt;ver&gt;.facts.json</code> snapshot, and annotated git tag <code>&lt;mod&gt;-&lt;ver&gt;</code>.</td>
+        </tr>
+        <tr>
+          <td><strong><code>Release Commit Bridge</code></strong></td>
+          <td><code>02</code>, <code>03</code>, <code>05</code></td>
+          <td><code>validate-contract</code> invariant proving <code>parent(deployed_commit_sha) == source_commit_sha</code> and the diff between them touches only the release-packaging allowlist (zero unreviewed code).</td>
+        </tr>
+        <tr>
+          <td><strong><code>Immutable-Tag Rollback</code></strong></td>
+          <td><code>02</code>, <code>03</code></td>
+          <td>On failed deploy/smoke/<code>changed != 0</code>, restores <code>prev_version</code>, keeps the faulty annotated tag untouched, and appends <code>event: "rollback"</code> to the ledger.</td>
+        </tr>
+        <tr>
+          <td><strong><code>P-Z3 CIDR</code></strong></td>
+          <td><code>02</code>, <code>03</code></td>
+          <td>Z3 SMT solver check verifying `#Harden` deployment network/CIDR firewall rules contain zero unintended exposure.</td>
+        </tr>
+        <tr>
+          <td><strong><code>doc-pipeline</code> (<code>AADR-09</code>)</strong></td>
+          <td><code>02</code>, <code>03</code></td>
+          <td>Post-deploy documentation plugin: deterministic <code>Diff+Contract P=1.0 → tech-writer → Renderer P=1.0 → user-writer</code>.</td>
+        </tr>
+        <tr>
+          <td><strong><code>paseo-slp</code></strong></td>
+          <td><code>01</code>, <code>04</code></td>
+          <td>S3 multi-agent orchestrator plugin (<code>Thin Bootstrapper P=1.0 → Paseo Agent → Post-Check P=1.0</code>).</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>4. FSM States, Exit Codes &amp; HITL Gates (<code>01</code>, <code>03</code>, <code>05</code>)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Symbol</th>
+          <th>Meaning &amp; Trigger</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>0 DONE</code></td>
+          <td>Deploy succeeded, <code>changed == 0</code>, probes + CIDR passed, <code>doc-pipeline</code> ran, and <code>SQLITE_SCOPE_LOCKS</code> released.</td>
+        </tr>
+        <tr>
+          <td><code>2 LOCK_CONFLICT</code></td>
+          <td><code>fsm start</code> targeted an addon already locked in <code>SQLITE_SCOPE_LOCKS</code> by another active task.</td>
+        </tr>
+        <tr>
+          <td><code>10 PAUSED_HITL</code></td>
+          <td>Clean pause awaiting human sign-off at <code>HITL-1:spec</code>, <code>HITL-4:acceptance</code>, or <code>HITL-5:release</code>.</td>
+        </tr>
+        <tr>
+          <td><code>20 CIRCUIT_OPEN / TIMEOUT</code></td>
+          <td>Exhausted retry/review budget, dependency/design error, merge conflict, deploy failure, or formal verifier timeout; recovered by human <code>HITL-3 fsm unlock</code> or <code>fsm abort</code>.</td>
+        </tr>
+        <tr>
+          <td><code>30 TAMPER_ABORT / TAMPER_DETECTED</code></td>
+          <td><code>guard-freeze</code>, Outer Diff Fence, or Verifier checksum failure; triggers worktree <code>git reset --hard</code> until human <code>fsm abort</code>.</td>
+        </tr>
+        <tr>
+          <td><code>ABORTED</code></td>
+          <td>Terminal state after human <code>fsm abort</code>: discards worktree and cleanly releases <code>SQLITE_SCOPE_LOCKS</code>.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <footer class="doc-footer">
+      <p>Grounded directly in <a href="../docs/05_workflows/agentic_arch/README.md"><code>docs/05_workflows/agentic_arch/</code></a> (<code>01</code>–<code>05</code>) and active plans <code>aadr-00</code>–<code>aadr-09</code>.</p>
+    </footer>
+  </main>
+</body>
+</html>

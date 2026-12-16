@@ -1,12 +1,15 @@
 ---
 name: pr
-description: "Use when writing a PR body."
+description: Use when writing a PR body.
 metadata:
   credits:
     skill: show-me
     author: Dex Horthy
     organisation: Humanlayer
-    url: "https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md"
+    url: https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md
+  owner_layer: dev-pipeline
+  portability: generic+agy
+  language: en
 ---
 
 Use this template for writing the PR body:

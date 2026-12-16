@@ -7,10 +7,10 @@
    ```bash
    cp docker/.env.example docker/.env
    ```
-3. Pin `ODOO_BASE_IMAGE` in `docker/.env` to a verified digest:
+3. Pin `ODOO_BASE_IMAGE` in `docker/.env` to a verified digest matching the detected `01_base` version (e.g. `19.0`):
    ```bash
-   docker pull odoo:19.0
-   docker inspect --format='{{index .RepoDigests 0}}' odoo:19.0
+   docker pull odoo:<odoo_version>
+   docker inspect --format='{{index .RepoDigests 0}}' odoo:<odoo_version>
    ```
 4. Generate a strong `POSTGRES_PASSWORD` and PBKDF2-SHA512 `ODOO_ADMIN_PASSWD`.
 5. Configure your reverse proxy (Caddy/Nginx/Traefik) to terminate TLS and forward traffic to `127.0.0.1:8069` with `X-Forwarded-Proto` / `X-Forwarded-Host` (`proxy_mode = True` is enabled in `odoo.prod.conf.template`).

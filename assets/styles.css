@@ -1,0 +1,348 @@
+/* Tufte-inspired clean course stylesheet for Agentic Harness lessons & references */
+:root {
+  --bg: #fffff8;
+  --surface: #f7f6ef;
+  --surface-alt: #f0eee3;
+  --ink: #111111;
+  --muted: #555550;
+  --border: #d8d5c8;
+  --accent: #a00000;
+  --accent-soft: #f9ecec;
+  --ok: #1b6b3a;
+  --ok-soft: #eaf5ee;
+  --bad: #a00000;
+  --bad-soft: #fbeaea;
+  --code-bg: #f3f1e8;
+  --font-serif: "Newsreader", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 17px;
+}
+
+body {
+  margin: 0;
+  padding: 2.2rem 1.5rem 4rem;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  line-height: 1.65;
+}
+
+main {
+  max-width: 780px;
+  margin: 0 auto;
+}
+
+header.doc-header {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 1.2rem;
+  margin-bottom: 2rem;
+}
+
+.kicker {
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 600;
+  margin: 0 0 0.4rem;
+}
+
+h1 {
+  font-size: 2.05rem;
+  line-height: 1.2;
+  font-weight: 500;
+  margin: 0 0 0.5rem;
+}
+
+.subtitle {
+  font-style: italic;
+  color: var(--muted);
+  margin: 0 0 0.9rem;
+  font-size: 1.05rem;
+}
+
+nav.breadcrumbs {
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+nav.breadcrumbs a {
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 1px solid var(--border);
+}
+
+nav.breadcrumbs a:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+h2 {
+  font-size: 1.45rem;
+  font-weight: 500;
+  margin: 2.2rem 0 0.75rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+h3 {
+  font-size: 1.12rem;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  margin: 1.5rem 0 0.5rem;
+}
+
+p {
+  margin: 0 0 1rem;
+}
+
+ul, ol {
+  margin: 0 0 1.1rem;
+  padding-left: 1.4rem;
+}
+
+li {
+  margin-bottom: 0.4rem;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--code-bg);
+  padding: 0.12rem 0.35rem;
+  border-radius: 3px;
+}
+
+pre {
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  line-height: 1.5;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--muted);
+  padding: 0.9rem 1.1rem;
+  overflow-x: auto;
+  margin: 1rem 0 1.4rem;
+}
+
+blockquote, .callout {
+  background: var(--surface);
+  border-left: 3px solid var(--accent);
+  padding: 0.9rem 1.1rem;
+  margin: 1.25rem 0;
+}
+
+.callout-title {
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+  margin: 0 0 0.35rem;
+}
+
+.equation {
+  font-family: var(--font-sans);
+  font-size: 1.15rem;
+  font-weight: 600;
+  text-align: center;
+  padding: 0.9rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  margin: 1.2rem 0;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.2rem 0 1.6rem;
+  font-size: 0.93rem;
+}
+
+th, td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.55rem 0.7rem;
+  border-bottom: 1px solid var(--border);
+}
+
+th {
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  border-bottom: 2px solid var(--ink);
+}
+
+.diagram-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 1rem 1.2rem;
+  margin: 1.2rem 0 1.5rem;
+  font-family: var(--font-sans);
+}
+
+.diagram-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.85rem;
+  margin-top: 0.6rem;
+}
+
+.diagram-node {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 0.75rem 0.9rem;
+}
+
+.diagram-node strong {
+  display: block;
+  font-size: 0.92rem;
+  margin-bottom: 0.25rem;
+}
+
+.diagram-node span {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+/* Interactive Quiz Widget */
+.quiz-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 1.25rem 1.35rem;
+  margin: 2rem 0;
+  font-family: var(--font-sans);
+}
+
+.quiz-section h2 {
+  margin-top: 0;
+  border-top: none;
+  padding-top: 0;
+  font-family: var(--font-serif);
+}
+
+.quiz-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 1rem 1.1rem;
+  margin-bottom: 1rem;
+}
+
+.quiz-question {
+  font-weight: 600;
+  font-size: 0.97rem;
+  margin: 0 0 0.75rem;
+}
+
+.quiz-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.quiz-option {
+  text-align: left;
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  padding: 0.6rem 0.8rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.quiz-option:hover:not(:disabled) {
+  background: var(--surface-alt);
+  border-color: var(--ink);
+}
+
+.quiz-option:disabled {
+  cursor: default;
+}
+
+.quiz-option.is-correct {
+  background: var(--ok-soft);
+  border-color: var(--ok);
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.quiz-option.is-wrong {
+  background: var(--bad-soft);
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.quiz-feedback {
+  margin-top: 0.65rem;
+  font-size: 0.88rem;
+  padding: 0.55rem 0.75rem;
+  display: none;
+}
+
+.quiz-feedback.visible {
+  display: block;
+}
+
+.quiz-feedback.ok {
+  background: var(--ok-soft);
+  border-left: 3px solid var(--ok);
+}
+
+.quiz-feedback.bad {
+  background: var(--bad-soft);
+  border-left: 3px solid var(--bad);
+}
+
+.quiz-summary {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-top: 0.5rem;
+}
+
+footer.doc-footer {
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+footer.doc-footer a {
+  color: var(--ink);
+}
+
+@media print {
+  body {
+    padding: 0;
+    background: #ffffff;
+    font-size: 11pt;
+  }
+  .quiz-option {
+    border: 1px solid #999;
+  }
+  a {
+    text-decoration: underline;
+    color: #000;
+  }
+}

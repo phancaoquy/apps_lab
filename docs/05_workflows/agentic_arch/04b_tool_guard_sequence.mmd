@@ -1,0 +1,41 @@
+---
+config:
+  theme: base
+  look: classic
+  layout: dagre
+  htmlLabels: true
+  useMaxWidth: false
+  themeVariables:
+    lineColor: "#475569"
+  sequence:
+    actorMargin: 50
+    messageMargin: 38
+    boxMargin: 12
+    rightAngles: true
+    mirrorActors: true
+    bottomMarginAdj: 1
+---
+sequenceDiagram
+    accTitle: Inner Loop - Tool Guard and Post-Edit Checks
+    accDescr: L2 split showing worker tool calls through PreToolUse P-CEDAR guard, worktree writes, PostToolUse VerifyFast, and ICodeSearch.
+    %% SSOT: docs/04_plans/active/aadr-04-atomic-exec-loop-hooks-static.md | Role: split | Parent: 04_inner_loop_sequence.mmd | Level: L2
+    autonumber
+
+    participant Worker as Worker
+    participant Guard as PreToolUse P-CEDAR
+    participant WT as Worktree
+    participant Kernel as Verifier Kernel
+
+    opt Read-only search
+        Worker->>Kernel : ICodeSearch
+        Kernel-->>Worker : AST + stripped code
+    end
+
+    Worker->>Guard : tool call (edit/read/shell)
+    alt DENY
+        Guard-->>Worker : DENY
+    else ALLOW inside write scope
+        Guard->>WT : allow write
+        WT->>Kernel : edit trigger (PostToolUse)
+        Kernel-->>Worker : static_gate post_edit
+    end

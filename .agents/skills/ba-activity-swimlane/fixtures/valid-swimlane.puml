@@ -1,26 +1,27 @@
 @startuml
-|Khách|
+!theme plain
+title Order Refund Approval Flow (Swimlane)
+
+|Customer|
 start
-:Gửi yêu cầu hoàn tiền;
-|Hệ thống|
-:Kiểm tra đơn hàng;
-if (Đơn còn trong hạn hoàn?) then (còn hạn)
-  |Nhân viên CSKH|
-  :Xem xét yêu cầu;
-  if (Chấp nhận?) then (đồng ý)
-    |Hệ thống|
-    :Hoàn tiền về ví;
-    |Khách|
-    :Nhận thông báo hoàn tiền;
+:Submit refund request;
+|System|
+:Validate invoice & eligibility;
+if (Amount > threshold?) then (yes)
+  |Finance Controller|
+  :Review & decide refund;
+  if (Approved?) then (yes)
+    |System|
+    :Execute reversal & notify;
     stop
-  else (từ chối)
-    |Khách|
-    :Nhận lý do từ chối;
+  else (no)
+    |System|
+    :Send rejection reason;
     stop
   endif
-else (quá hạn)
-  |Khách|
-  :Nhận thông báo quá hạn;
+else (no)
+  |System|
+  :Auto-approve & queue payout;
   stop
 endif
 @enduml

@@ -1,4 +1,4 @@
-"""CLI entry point for the deterministic Odoo 19.0 OCA harness."""
+"""CLI entry point for the deterministic Odoo / OCA harness."""
 
 from __future__ import annotations
 
@@ -33,16 +33,11 @@ from harness.runner import (
 from harness.scaffold import scaffold_module
 
 CURATED_SKILLS = [
-    "odoo",
-    "odoo-19.0",
-    "odoo-code-review",
-    "odoo-code-tracer",
-    "odoo-owl",
-    "odoo-report-design",
-    "odoo-test-writer",
-    "odoo-web-security",
-    "odoo-web-testing",
     "odoo-auto-develop",
+    "odoo-ui-design",
+    "odoo-testing",
+    "odoo-security-review",
+    "odoo-report-design",
 ]
 
 
@@ -87,30 +82,44 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         )
     )
 
+    git_bin = shutil.which("git")
+    checks.append(("git", "OK" if git_bin else "FAIL", git_bin or "missing"))
+    rg_bin = shutil.which("rg")
+    checks.append(
+        (
+            "rg",
+            "OK" if rg_bin else "INFO",
+            rg_bin or "optional fast search not installed",
+        )
+    )
+
     for node_tool in ("prettier", "eslint"):
         resolved = find_node_bin(node_tool, root)
         exists = _tool_exists(resolved)
         checks.append((node_tool, "OK" if exists else "FAIL", resolved if exists else "missing"))
 
-    index_file = root / "harness" / "data" / "odoo19_core_index.json.gz"
-    index_ok = index_file.is_file()
+    from harness.checks.odoo19_index import resolve_core_index_path
+
+    index_file = resolve_core_index_path(root, odoo_ver)
+    index_ok = index_file is not None
     checks.append(
         (
-            "odoo19 core index",
+            f"odoo {odoo_ver} core index",
             "OK" if index_ok else "FAIL",
-            str(index_file) if index_ok else "missing (run: uv run odoo-harness build-index)",
+            str(index_file) if index_file is not None else "missing (run: uv run odoo-harness build-index)",
         )
     )
 
     base_dir = get_base_dir(root, cfg)
     release_file = base_dir / "odoo" / "release.py"
     base_present = release_file.is_file()
+    base_label = f"01_base/community (Odoo {odoo_ver})"
     if base_present:
-        checks.append(("01_base/community (Odoo 19)", "OK", "present"))
+        checks.append((base_label, "OK", "present"))
     elif index_ok:
-        checks.append(("01_base/community (Odoo 19)", "INFO", "absent (using compressed odoo19 core index)"))
+        checks.append((base_label, "INFO", f"absent (using compressed odoo {odoo_ver} core index)"))
     else:
-        checks.append(("01_base/community (Odoo 19)", "FAIL", "missing (and core index missing)"))
+        checks.append((base_label, "FAIL", "missing (and core index missing)"))
 
     ent_dir = get_enterprise_dir(root, cfg)
     if ent_dir.is_dir():
@@ -122,11 +131,16 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 
     skills_root = root / ".agents" / "skills"
     missing_skills = [s for s in CURATED_SKILLS if not (skills_root / s / "SKILL.md").is_file()]
+    skills_detail = (
+        f"all {len(CURATED_SKILLS)} consolidated odoo skills present (version-generic {odoo_ver})"
+        if not missing_skills
+        else f"missing: {', '.join(missing_skills)}"
+    )
     checks.append(
         (
             "odoo skills",
             "OK" if not missing_skills else "FAIL",
-            "all 10 present" if not missing_skills else f"missing: {', '.join(missing_skills)}",
+            skills_detail,
         )
     )
 
@@ -136,6 +150,17 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             "antigravity hooks",
             "OK" if hooks_file.is_file() else "FAIL",
             "present" if hooks_file.is_file() else "missing",
+        )
+    )
+
+    ste_skill_ok = (skills_root / "ste80-humanizer" / "SKILL.md").is_file()
+    checks.append(
+        (
+            "english (ste80-humanizer)",
+            "OK" if ste_skill_ok else "WARN",
+            "guide-only (P < 1.0), SKILL.md present"
+            if ste_skill_ok
+            else "missing ste80-humanizer SKILL.md",
         )
     )
 
@@ -257,7 +282,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         )
         return 1 if hard_fail else 0
 
-    print("Odoo 19.0 Deterministic Harness Doctor")
+    print(f"Odoo {odoo_ver} Deterministic Harness Doctor")
     print("=" * 60)
     for label, status, detail in checks:
         print(f"  [{status:4s}] {label:<24s} {detail}")
@@ -265,10 +290,12 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 
 
 def _cmd_scaffold(args: argparse.Namespace) -> int:
-    """Scaffold a new OCA 19.0 module under 02_modules/<tier>/<name> (requires BA gate)."""
+    """Scaffold a new OCA module under 02_modules/<tier>/<name> (requires BA gate)."""
     from harness.checks.ba_diagram_gate import check_ba_gate
+    from harness.standards import get_effective_odoo_version
 
     root = get_repo_root()
+    odoo_ver = get_effective_odoo_version(root)
     kind = getattr(args, "kind", None)
     ba_violations = check_ba_gate(args.name, root, require_lock=True, kind=kind)
     if any(v.severity == "ERROR" for v in ba_violations):
@@ -278,7 +305,7 @@ def _cmd_scaffold(args: argparse.Namespace) -> int:
 
     if getattr(args, "dry_run", False):
         target_dir = root / "02_modules" / args.tier / args.name
-        print(f"[DRY-RUN] BA gate passed; would scaffold OCA 19.0 module at: {target_dir}")
+        print(f"[DRY-RUN] BA gate passed; would scaffold OCA {odoo_ver} module at: {target_dir}")
         return 0
 
     depends = tuple(d.strip() for d in args.depends.split(",") if d.strip())
@@ -293,7 +320,7 @@ def _cmd_scaffold(args: argparse.Namespace) -> int:
         register_state=True,
         with_owl=bool(getattr(args, "with_owl", False)),
     )
-    print(f"Scaffolded OCA 19.0 module at: {module_dir}")
+    print(f"Scaffolded OCA {odoo_ver} module at: {module_dir}")
     return 0
 
 
@@ -344,7 +371,7 @@ def _cmd_lint(args: argparse.Namespace) -> int:
 
 
 def _cmd_test(args: argparse.Namespace) -> int:
-    """Run Stage 2 Docker Odoo 19 runtime tests for a module."""
+    """Run Stage 2 Docker Odoo runtime tests for a module."""
     root = get_repo_root()
     if resolve_module_dir(args.module_name, root) is None:
         print(f"Module {args.module_name!r} not found under 02_modules/apps or 02_modules/custom.", file=sys.stderr)
@@ -367,9 +394,28 @@ def _verify_single_module(
     *,
     with_runtime: bool,
     root: Path,
+    fail_fast: bool = False,
+    scoped: bool = False,
+    ac_id: str | None = None,
+    output_format: str = "text",
 ) -> int:
     """Verify one addon module and persist its evidence bundle."""
-    all_results = run_static_gates([module_dir], fix=False, repo_root=root)
+    from harness.checks.circuit_breaker import build_proof_state, record_goal_outcome
+    from harness.checks.impact_graph import ImpactOptions, analyze_impact
+
+    only_gates: set[str] | None = None
+    if scoped:
+        impact = analyze_impact(root, ImpactOptions(module=module_name))
+        if impact.changed_files:
+            only_gates = set(impact.required_gates)
+
+    all_results = run_static_gates(
+        [module_dir],
+        fix=False,
+        repo_root=root,
+        fail_fast=fail_fast,
+        only_gates=only_gates,
+    )
     static_ok = all(g.passed for g in all_results)
     exit_code = 0
 
@@ -398,9 +444,39 @@ def _verify_single_module(
             )
         )
 
-    _print_gate_results(all_results)
     json_path, md_path = write_evidence(module_name, all_results, repo_root=root)
-    print(f"Evidence written to: {md_path} ({json_path.name})")
+    if output_format == "goal":
+        first_fail = next((g for g in all_results if not g.passed), None)
+        goal_key = first_fail.name if first_fail else ""
+        circuit = record_goal_outcome(
+            root,
+            scope_key=module_name,
+            passed=(exit_code == 0),
+            goal_key=goal_key,
+        )
+        proof = build_proof_state(
+            all_results,
+            scope_key=module_name,
+            circuit=circuit,
+            ac_id=ac_id,
+        )
+        print(json.dumps(proof))
+    elif output_format == "json":
+        print(
+            json.dumps(
+                {
+                    "module": module_name,
+                    "passed": exit_code == 0,
+                    "gates": [g.to_dict() for g in all_results],
+                    "evidence_md": str(md_path),
+                    "evidence_json": str(json_path),
+                },
+                indent=2,
+            )
+        )
+    else:
+        _print_gate_results(all_results)
+        print(f"Evidence written to: {md_path} ({json_path.name})")
 
     from harness.state import extract_spec_ac_ids, features_path, record_verification_result
 
@@ -434,6 +510,10 @@ def _verify_single_module(
 def _cmd_verify(args: argparse.Namespace) -> int:
     """Run Stage 1 + Stage 2 verification and persist an evidence bundle."""
     root = get_repo_root()
+    fmt = getattr(args, "output_format", "text")
+    fail_fast = bool(getattr(args, "fail_fast", False)) or fmt == "goal"
+    scoped = bool(getattr(args, "scoped", False))
+    ac_id = getattr(args, "ac_id", None)
     if args.all:
         addon_dirs = discover_addon_dirs([], repo_root=root)
         if not addon_dirs:
@@ -446,6 +526,10 @@ def _cmd_verify(args: argparse.Namespace) -> int:
                 addon_dir,
                 with_runtime=args.with_runtime,
                 root=root,
+                fail_fast=fail_fast,
+                scoped=scoped,
+                ac_id=ac_id,
+                output_format=fmt,
             )
             if rc != 0:
                 worst_rc = rc if worst_rc == 0 else worst_rc
@@ -464,19 +548,25 @@ def _cmd_verify(args: argparse.Namespace) -> int:
         module_dir,
         with_runtime=args.with_runtime,
         root=root,
+        fail_fast=fail_fast,
+        scoped=scoped,
+        ac_id=ac_id,
+        output_format=fmt,
     )
 
 
 def _cmd_build_index(args: argparse.Namespace) -> int:
-    """Build compressed Odoo 19.0 core reference index and SQLite FTS5 search index."""
+    """Build compressed Odoo core reference index and SQLite FTS5 search index."""
     from harness.checks.odoo19_index import build_core_index
     from harness.search_index import sync_all_index, sync_workspace_index
+    from harness.standards import get_effective_odoo_version
 
     root = get_repo_root()
     if not getattr(args, "workspace_only", False):
         out_path, count = build_core_index(root)
+        odoo_ver = get_effective_odoo_version(root)
         size_kb = out_path.stat().st_size / 1024
-        print(f"Built Odoo 19 core index ({count} modules, {size_kb:.1f} KiB): {out_path}")
+        print(f"Built Odoo {odoo_ver} core index ({count} modules, {size_kb:.1f} KiB): {out_path}")
 
     if not getattr(args, "no_search", False):
         stats = (
@@ -493,7 +583,7 @@ def _cmd_build_index(args: argparse.Namespace) -> int:
 
 
 def _cmd_search(args: argparse.Namespace) -> int:
-    """Query SQLite FTS5 + B-Tree symbol index across Odoo 19 & workspace files."""
+    """Query SQLite FTS5 + B-Tree symbol index across Odoo core & workspace files."""
     from harness.search_index import SearchQueryOptions, search_index
 
     root = get_repo_root()
@@ -681,6 +771,72 @@ def _cmd_guard_freeze(args: argparse.Namespace) -> int:
         return 1
     print("[PASS] harness-freeze-guard (write-lock clean)")
     return 0
+
+
+def _cmd_check_acceptance(args: argparse.Namespace) -> int:
+    """Validate golden JSON diffs, xml_id feature maps, or run CDP UI smoke."""
+    from harness.checks.runtime_acceptance import (
+        CdpSmokeOptions,
+        compare_golden_json_files,
+        run_cdp_smoke,
+        validate_feature_map,
+    )
+
+    if getattr(args, "golden", None):
+        exp_path, act_path = (Path(p) for p in args.golden)
+        diffs = compare_golden_json_files(exp_path, act_path)
+        ok = not diffs
+        if getattr(args, "json_output", False):
+            print(json.dumps({"passed": ok, "diffs": diffs}, indent=2))
+        else:
+            for item in diffs:
+                print(f"[DIFF] {item}")
+            if ok:
+                print("[PASS] golden-fixture comparison (0 diffs)")
+        return 0 if ok else 1
+
+    if getattr(args, "feature_map", None):
+        fmap_path = Path(args.feature_map)
+        viols = validate_feature_map(fmap_path)
+        if viols:
+            if getattr(args, "json_output", False):
+                print(
+                    json.dumps(
+                        {"passed": False, "violations": [v.to_dict() for v in viols]},
+                        indent=2,
+                    )
+                )
+            else:
+                for item in viols:
+                    print(item.format_line())
+            return 1
+        if getattr(args, "run_cdp", False):
+            out_dir = Path(args.out_dir) if getattr(args, "out_dir", None) else None
+            report = run_cdp_smoke(
+                fmap_path,
+                CdpSmokeOptions(
+                    odoo_url=args.odoo_url,
+                    db_name=args.db_name,
+                    chrome_port=int(args.chrome_port),
+                    out_dir=out_dir,
+                ),
+            )
+            ok = bool(report["rendered"]) and not (
+                report["console_errors"] or report["exceptions"] or report["network_failures"]
+            )
+            if getattr(args, "json_output", False):
+                print(json.dumps({"passed": ok, "report": report}, indent=2))
+            else:
+                print(f"[{'PASS' if ok else 'FAIL'}] cdp-smoke -> {report['url']}")
+            return 0 if ok else 1
+        if getattr(args, "json_output", False):
+            print(json.dumps({"passed": True, "feature_map": str(fmap_path)}, indent=2))
+        else:
+            print(f"[PASS] feature-map schema valid: {fmap_path}")
+        return 0
+
+    print("Specify --golden EXPECTED ACTUAL or --feature-map PATH.", file=sys.stderr)
+    return 1
 
 
 def _cmd_check_spec(args: argparse.Namespace) -> int:
@@ -884,6 +1040,9 @@ def _cmd_verify_changed(args: argparse.Namespace) -> int:
     state_viols = [v for v in check_project_state(root) if v.severity == "ERROR"]
     failures.extend(v.format_line() for v in state_viols)
 
+    fmt = getattr(args, "output_format", "text")
+    fail_fast = bool(getattr(args, "fail_fast", False)) or fmt == "goal"
+    scoped = bool(getattr(args, "scoped", False))
     specs_root = get_specs_dir(root)
     verified_mods: list[str] = []
     for addon_dir in changed_addons:
@@ -897,12 +1056,31 @@ def _cmd_verify_changed(args: argparse.Namespace) -> int:
             for v in check_ba_gate(mod, root, require_lock=True):
                 if v.severity == "ERROR":
                     failures.append(v.format_line())
-        rc = _verify_single_module(mod, addon_dir, with_runtime=with_runtime, root=root)
+        rc = _verify_single_module(
+            mod,
+            addon_dir,
+            with_runtime=with_runtime,
+            root=root,
+            fail_fast=fail_fast,
+            scoped=scoped,
+            output_format=fmt if fmt != "goal" else "text",
+        )
         if rc != 0:
             failures.append(f"{mod}: verify failed with exit code {rc}")
 
     passed = len(failures) == 0
-    if getattr(args, "json_output", False):
+    if fmt == "goal":
+        print(
+            json.dumps(
+                {
+                    "status": "PASS" if passed else "FAIL",
+                    "verified_modules": verified_mods,
+                    "remaining_goals": len(failures),
+                    "active_goal": failures[0] if failures else None,
+                }
+            )
+        )
+    elif getattr(args, "json_output", False) or fmt == "json":
         print(
             json.dumps(
                 {
@@ -960,6 +1138,7 @@ def _cmd_task(args: argparse.Namespace) -> int:
         complete_task,
         load_tasks,
         next_unblocked_tasks,
+        split_module_tasks,
         start_task,
     )
 
@@ -1013,10 +1192,107 @@ def _cmd_task(args: argparse.Namespace) -> int:
             )
             print(f"Completed {rec['id']}: {rec['title']}")
             return 0
+        if args.task_action == "split":
+            created = split_module_tasks(
+                root,
+                args.module,
+                with_owl=bool(getattr(args, "with_owl", False)),
+                dry_run=bool(getattr(args, "dry_run", False)),
+            )
+            if getattr(args, "json_output", False):
+                print(json.dumps({"module": args.module, "created": created}, indent=2))
+            else:
+                for rec in created:
+                    scopes = ",".join(rec.get("scope_paths", []))
+                    print(f"[{rec['id']}] {rec.get('slice_key')} scopes=[{scopes}] :: {rec['title']}")
+                if not created:
+                    print(f"All slices already exist for module {args.module!r}.")
+            return 0
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
     return 1
+
+
+def _cmd_impact(args: argparse.Namespace) -> int:
+    """Analyze git diff or module dependencies and emit scoped impact chain."""
+    from harness.checks.impact_graph import ImpactOptions, analyze_impact
+
+    root = get_repo_root()
+    report = analyze_impact(
+        root,
+        ImpactOptions(
+            module=getattr(args, "module_name", None),
+            base_ref=getattr(args, "base", None),
+        ),
+    )
+    if getattr(args, "json_output", False):
+        print(json.dumps(report.to_dict(), indent=2))
+    elif getattr(args, "mermaid", False):
+        print(report.to_mermaid(), end="")
+    else:
+        mods = ", ".join(report.affected_modules) or "<none>"
+        kinds = ", ".join(report.change_kinds) or "<none>"
+        gates = ", ".join(report.required_gates)
+        print(f"ScopeTier={report.scope_tier} | Kinds=[{kinds}] | Modules=[{mods}]")
+        print(f"Gates    : {gates}")
+        print(
+            f"Flags    : upgrade={report.requires_db_upgrade} "
+            f"runtime={report.requires_runtime} view_render={report.view_render_hint}"
+        )
+    return 0
+
+
+def _cmd_debug(args: argparse.Namespace) -> int:
+    """Manage AC-mapped RED->FIX->GREEN debug sessions."""
+    from harness.checks.debug_gate import (
+        debug_propose,
+        debug_repro,
+        debug_start,
+        debug_verify,
+        list_debug_sessions,
+    )
+
+    root = get_repo_root()
+    try:
+        if args.debug_action == "start":
+            acs = [a.strip() for a in args.ac.split(",") if a.strip()]
+            res = debug_start(
+                root,
+                args.bug_id,
+                module=args.module,
+                details=(acs, args.symptom),
+            )
+        elif args.debug_action == "repro":
+            res = debug_repro(root, args.bug_id, cmd=args.cmd)
+        elif args.debug_action == "propose":
+            res = debug_propose(
+                root,
+                args.bug_id,
+                root_cause=args.root_cause,
+                fix_plan=args.fix_plan,
+            )
+        elif args.debug_action == "verify":
+            res = debug_verify(root, args.bug_id)
+        else:
+            items = list_debug_sessions(root, active_only=bool(getattr(args, "active", False)))
+            if getattr(args, "json_output", False):
+                print(json.dumps({"sessions": items}, indent=2))
+            elif not items:
+                print("No debug sessions recorded.")
+            else:
+                for it in items:
+                    print(f"[{it['status']}] {it['bug_id']} ({it['module']}): {it['symptom']}")
+            return 0
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if getattr(args, "json_output", False):
+        print(json.dumps(res, indent=2))
+    else:
+        print(f"[{res['status']}] debug:{res['bug_id']} module={res['module']}")
+    return 0
 
 
 def _cmd_adr(args: argparse.Namespace) -> int:
@@ -1069,7 +1345,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_doc.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_doc.set_defaults(func=_cmd_doctor)
 
-    p_scaf = sub.add_parser("scaffold", help="Scaffold an OCA 19.0 module")
+    p_scaf = sub.add_parser("scaffold", help="Scaffold a version-appropriate OCA module")
     p_scaf.add_argument("name", help="Snake_case module technical name")
     p_scaf.add_argument("--tier", choices=["apps", "custom"], default="custom")
     p_scaf.add_argument("--summary", default="")
@@ -1090,13 +1366,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_scaf.set_defaults(func=_cmd_scaffold)
 
-    p_lint = sub.add_parser("lint", help="Run Stage 1 static OCA 19.0 gates")
+    p_lint = sub.add_parser("lint", help="Run Stage 1 static Odoo / OCA gates")
     p_lint.add_argument("paths", nargs="*", help="Module or file paths to check")
     p_lint.add_argument("--fix", action="store_true", help="Auto-fix formatting/lint issues")
     p_lint.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_lint.set_defaults(func=_cmd_lint)
 
-    p_test = sub.add_parser("test", help="Run Stage 2 Docker Odoo 19 runtime tests")
+    p_test = sub.add_parser("test", help="Run Stage 2 Docker Odoo runtime tests")
     p_test.add_argument("module_name", help="Addon technical name")
     p_test.add_argument("--no-upgrade", action="store_true", help="Skip -u upgrade check")
     p_test.add_argument("--keep-db", action="store_true", help="Keep ephemeral test DB")
@@ -1111,13 +1387,23 @@ def build_parser() -> argparse.ArgumentParser:
     p_verify.add_argument(
         "--with-runtime",
         action="store_true",
-        help="Also run Stage 2 Docker Odoo 19 runtime tests (CI/deploy server)",
+        help="Also run Stage 2 Docker Odoo runtime tests (CI/deploy server)",
+    )
+    p_verify.add_argument("--fail-fast", action="store_true", help="Short-circuit on first failing gate")
+    p_verify.add_argument("--scoped", action="store_true", help="Scope static gates using impact_graph")
+    p_verify.add_argument("--ac", dest="ac_id", default=None, help="Target AC-XX identifier for Proof State")
+    p_verify.add_argument(
+        "--format",
+        dest="output_format",
+        choices=["text", "json", "goal"],
+        default="text",
+        help="Output format (text, json, or Lean Proof State goal)",
     )
     p_verify.set_defaults(func=_cmd_verify)
 
     p_idx = sub.add_parser(
         "build-index",
-        help="Build Odoo 19 core index & SQLite FTS5 search DB",
+        help="Build Odoo core index & SQLite FTS5 search DB",
     )
     p_idx.add_argument(
         "--workspace-only",
@@ -1138,7 +1424,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_search.add_argument("query", help="Model name, XML ID, symbol, or keywords")
     p_search.add_argument(
         "--scope",
-        choices=["all", "base", "enterprise", "modules", "docs"],
+        choices=["all", "base", "enterprise", "modules", "docs", "standards"],
         default="all",
     )
     p_search.add_argument(
@@ -1247,6 +1533,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_frz.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_frz.set_defaults(func=_cmd_guard_freeze)
 
+    p_acc = sub.add_parser(
+        "check-acceptance",
+        help="Validate golden-sample JSON diffs, xml_id feature maps, or CDP UI smoke",
+    )
+    p_acc.add_argument(
+        "--golden",
+        nargs=2,
+        metavar=("EXPECTED", "ACTUAL"),
+        help="Compare two JSON files with field-level diff output",
+    )
+    p_acc.add_argument("--feature-map", default=None, help="Path to feature_map.json")
+    p_acc.add_argument("--run-cdp", action="store_true", help="Execute CDP UI smoke check")
+    p_acc.add_argument("--odoo-url", default="http://127.0.0.1:8069", help="Odoo base URL")
+    p_acc.add_argument("--db", dest="db_name", default="odoo_test", help="Odoo test database name")
+    p_acc.add_argument("--chrome-port", type=int, default=9222, help="Headless Chrome CDP port")
+    p_acc.add_argument("--out-dir", default=None, help="Optional directory to save CDP PNG")
+    p_acc.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_acc.set_defaults(func=_cmd_check_acceptance)
+
     p_state = sub.add_parser("check-state", help="Validate project features, tasks, timeline, and ADRs")
     p_state.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_state.set_defaults(func=_cmd_check_state)
@@ -1261,6 +1566,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_vc = sub.add_parser("verify-changed", help="Verify changed/staged modules under 02_modules/")
     p_vc.add_argument("--with-runtime", action="store_true", help="Also run Stage 2 Docker tests")
     p_vc.add_argument("--dry-run", action="store_true", help="Show changed modules without executing")
+    p_vc.add_argument("--fail-fast", action="store_true", help="Short-circuit on first failing gate")
+    p_vc.add_argument("--scoped", action="store_true", help="Scope static gates using impact_graph")
+    p_vc.add_argument(
+        "--format",
+        dest="output_format",
+        choices=["text", "json", "goal"],
+        default="text",
+        help="Output format (text, json, or goal)",
+    )
     p_vc.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_vc.set_defaults(func=_cmd_verify_changed)
 
@@ -1309,6 +1623,55 @@ def build_parser() -> argparse.ArgumentParser:
     p_t_done.add_argument("task_id", help="Task ID (e.g. T-001)")
     p_t_done.add_argument("--no-require-verified", action="store_true")
     p_t_done.set_defaults(func=_cmd_task)
+    p_t_split = task_sub.add_parser(
+        "split",
+        help="Deterministically split module spec into 1-writer-per-scope tasks",
+    )
+    p_t_split.add_argument("module", help="Addon technical name")
+    p_t_split.add_argument("--with-owl", action="store_true", help="Include OWL UI slice")
+    p_t_split.add_argument("--dry-run", action="store_true", help="Preview slices without writing tasks.json")
+    p_t_split.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_t_split.set_defaults(func=_cmd_task)
+
+    p_imp = sub.add_parser("impact", help="Analyze change impact chain and minimal verification scope")
+    p_imp.add_argument("module_name", nargs="?", default=None, help="Optional addon technical name")
+    p_imp.add_argument("--base", default=None, help="Base git ref for diff analysis")
+    p_imp.add_argument("--mermaid", action="store_true", help="Emit Mermaid impact flowchart")
+    p_imp.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_imp.set_defaults(func=_cmd_impact)
+
+    p_dbg = sub.add_parser("debug", help="AC-mapped bug diagnosis gate (start->repro RED->propose->verify)")
+    dbg_sub = p_dbg.add_subparsers(dest="debug_action", required=True)
+    p_ds = dbg_sub.add_parser("start", help="Open a new debug session")
+    p_ds.add_argument("bug_id", help="Unique bug identifier (e.g. BUG-001)")
+    p_ds.add_argument("--module", required=True, help="Target addon module name")
+    p_ds.add_argument("--ac", required=True, help="Comma-separated AC-XX IDs")
+    p_ds.add_argument("--symptom", required=True, help="Observable bug symptom")
+    p_ds.add_argument("--json", dest="json_output", action="store_true")
+    p_ds.set_defaults(func=_cmd_debug)
+
+    p_dr = dbg_sub.add_parser("repro", help="Run minimal reproduction command (must fail RED)")
+    p_dr.add_argument("bug_id", help="Bug identifier")
+    p_dr.add_argument("--cmd", required=True, help="Minimal CLI/test command confirming bug fails")
+    p_dr.add_argument("--json", dest="json_output", action="store_true")
+    p_dr.set_defaults(func=_cmd_debug)
+
+    p_dp = dbg_sub.add_parser("propose", help="Record root cause & AC-aligned fix plan (unlocks code edits)")
+    p_dp.add_argument("bug_id", help="Bug identifier")
+    p_dp.add_argument("--root-cause", required=True, help="Confirmed root cause")
+    p_dp.add_argument("--fix-plan", required=True, help="AC-aligned fix plan")
+    p_dp.add_argument("--json", dest="json_output", action="store_true")
+    p_dp.set_defaults(func=_cmd_debug)
+
+    p_dv = dbg_sub.add_parser("verify", help="Verify repro command passes GREEN")
+    p_dv.add_argument("bug_id", help="Bug identifier")
+    p_dv.add_argument("--json", dest="json_output", action="store_true")
+    p_dv.set_defaults(func=_cmd_debug)
+
+    p_dst = dbg_sub.add_parser("status", help="List tracked debug sessions")
+    p_dst.add_argument("--active", action="store_true", help="Only unresolved sessions")
+    p_dst.add_argument("--json", dest="json_output", action="store_true")
+    p_dst.set_defaults(func=_cmd_debug)
 
     p_adr = sub.add_parser("adr", help="Manage docs/03_adr/ decision records")
     adr_sub = p_adr.add_subparsers(dest="adr_action", required=True)

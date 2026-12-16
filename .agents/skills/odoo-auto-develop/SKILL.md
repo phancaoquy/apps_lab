@@ -1,83 +1,60 @@
 ---
 name: odoo-auto-develop
-description: "Autonomous deterministic loop for building greenfield Odoo 19 Community modules following OCA standards: Ground in 01_base -> Scaffold -> Implement + Tests -> Harness Verify Loop -> Cold Two-Axis Review -> Ratchet."
+description: 'Autonomous version-generic Odoo module lifecycle (16.0-20.0) under OCA standards: ground via ICodeSearch and profile.yaml, check BA contracts, scaffold, implement Pure Core + Thin ORM, verify Stage 1/2, review via adversarial-review + odoo-security-review, and ratchet invariants.'
+metadata:
+  owner_layer: odoo-stack
+  portability: generic+agy
+  language: en
 ---
 
-# Odoo 19 Autonomous Development Workflow (OCA Standard)
+# Odoo Autonomous Development Workflow (Version-Generic, OCA Standard)
 
-Follow this closed-loop workflow for every greenfield module under `02_modules/apps/` or `02_modules/custom/`. Never claim a task is complete based on reading diffs alone—only trust deterministic gate outputs and runtime evidence.
+Follow this closed-loop workflow for every addon under `02_modules/apps/` (`deps` only on core/OCA/`apps`) or `02_modules/custom/`. Trust only deterministic gate outputs and runtime evidence, never diff inspection alone.
 
-## Phase 1: Ground in Truth & BA Handoff (Never Guess Odoo 19 APIs)
+## Phase 1: Ground in Truth & Contract Boundary
 
-1. Pull compact deterministic context & next unblocked work via `uv run odoo-harness context <module_name>`, `uv run odoo-harness status`, `uv run odoo-harness task next`, and `harness/config.yaml` (edition: `community` or `enterprise`).
-2. Read human inputs in `docs/00_raw_inputs/` (read-only) or the user request. If requirements or domain boundaries are ambiguous, clarify upfront (`ba-brd`, `ba-gap`, `ba-ask`, `ba-activity-swimlane`, or `grilling`) and record non-trivial architectural choices via `uv run odoo-harness adr new "<title>"`.
-3. Confirm the module spec at `docs/02_specs/<module_name>.md` (following `docs/02_specs/README.md` with numbered `AC-XX` acceptance criteria) has **0 unresolved `[OQ]` / `TBD` items** (`BA-OQ-001`), verified by `uv run odoo-harness check-ba <module_name>` when BA artifacts exist, and track vertical slices in `docs/06_project/tasks.json` (`uv run odoo-harness task add ...` + `task start <id>`).
-4. Before writing any model, field, view inheritance, security group, or controller, query `uv run odoo-harness search "<model_or_xml_id>" --scope base --json` (SQLite FTS5 BM25 + exact symbol lookup) and inspect only the top relevant file ranges in `01_base/community/` (and `01_base/enterprise/` when edition is `enterprise`):
-   - Models & fields: `01_base/community/addons/<module>/models/` and `01_base/community/odoo/addons/base/models/`
-   - Views & XML IDs: `01_base/community/addons/<module>/views/`
-   - Security groups: `01_base/community/addons/<module>/security/`
-5. Load relevant `odoo-19.0` reference guides (and `odoo-owl` / `odoo-report-design` / `odoo-web-security` when applicable).
+1. Run `uv run odoo-harness detect-version`, `uv run odoo-harness context <module>`, `uv run odoo-harness status`, and `uv run odoo-harness task next`, and inspect `harness/config.yaml` (`edition: community | enterprise`).
+2. Confirm `docs/02_specs/<module>/ac_contract.json` (and `docs/02_specs/<module>.md` with numbered `AC-XX` items) has **0 unresolved `[OQ]` / `TBD`** via `uv run odoo-harness check-ba <module>`. If business rules or `[OQ]` items are open, halt immediately with `BA-OQ-001` back to the `ba-pipeline` layer—never invoke BA skills from `odoo-stack`.
+3. **Comment-Blind Base Lookup (`READ-AST-001`):** Never raw-read `01_base/**/*.{py,xml,js,scss}` directly when running under Worker policy. Query models, fields, views, XML IDs, and OWL exports exclusively via:
+   - `uv run odoo-harness search "<model_or_xml_id>" --scope base --json` (and `--scope enterprise` when active)
+   - `uv run odoo-harness search "<topic>" --scope standards --json`
+4. Load `CODING_STANDARDS.md` and `harness/standards/versions/<series>/profile.yaml` for the active series. Compose specialized domains: `odoo-ui-design` (views/OWL/SCSS), `odoo-testing` (Python/Hoot/Playwright), `odoo-report-design` (QWeb/PDF), `odoo-security-review` (controllers/ORM security). Run `uv run odoo-harness impact <module>` when modifying inherited models or `02_modules/apps/`.
 
-## Phase 2: OCA 19.0 Scaffold
+## Phase 2: Trace & Scaffold
 
-Create the initial compliant module structure using the deterministic scaffolder:
+1. Before overriding an existing flow (`action_*`, `write`, `create`, controllers, crons), trace the call chain via `uv run odoo-harness search` (entrypoints, `super()` returns, `@api.depends`, constraints, ACLs, company domains) so overrides preserve side effects.
+2. Scaffold new modules deterministically:
 
 ```powershell
 uv run odoo-harness scaffold <module_name> --tier <apps|custom> --summary "<one-line summary>" --depends base,... [--with-owl]
 ```
 
-## Phase 3: Implement + Write Tests
+## Phase 3: Implement (Pure Core / Thin ORM)
 
-1. **Architecture (Pure Core / Thin Orchestrator)**:
-   - Keep pure Python rules/calculations in `domain/` (0 `odoo`/I/O/wall-clock imports) and pure JS helpers in `static/src/domain/` (0 `@odoo/owl`/DOM/`fetch`/`Date.now()`).
-   - Keep `models/`, `controllers/`, `static/src/components/`, and `static/src/views/` thin (`<= 60` SLOC/function, complexity `<= 10`, depth `<= 3`, business params `<= 3`, `<= 300` SLOC/class); wrap privileged SQL/`.sudo()` or `rpc`/`fetch` inside `primitives/` or `static/src/services/`.
-2. **Models & Constraints**:
-   - Use Odoo 19 `models.Constraint` instead of deprecated `_sql_constraints`.
-   - Use `group_ids` (not `groups_id`), `self.env.cr` (not `self._cr`), `_compute_display_name` (not `name_get`), `odoo.tools.SQL` / `odoo.fields.Domain` (never `odoo.osv`), `_read_group()` / `formatted_read_group()` (never `read_group()`), `check_access()` / `has_access()` (never `check_access_rights()`), and `@http.route(..., type="jsonrpc")` (never `type="json"`).
-   - For multi-company models (`company_id`), set `_check_company_auto = True`, `check_company=True` on company-dependent relational fields, and an `ir.rule` filtering on `company_ids`.
-   - Any `.sudo()` call in runtime code MUST include `# sudo: <reason>`; public/none routes require `# auth-review: <reason>`; `csrf=False` requires `# csrf-review: <reason>`.
-   - If `external_dependencies.python` is declared in `__manifest__.py`, pin the PyPI package in `docker/requirements.txt`.
-2. **Views, QWeb & OWL Frontend**:
-   - Use `<list>` (never `<tree>`), direct Python expressions for `invisible` / `readonly` / `required` (never `attrs=` / `states=`), and `t-out` (never `t-raw`).
-   - In OWL (`static/src/components/`), define `static template`, keep 1 Component per file, never mutate `this.props`, never use removed `useService("rpc")` (use `import {rpc} from "@web/core/network/rpc"` inside `static/src/services/`).
-3. **Security & Data**:
-   - Register every concrete `models.Model` and `models.TransientModel` in `security/ir.model.access.csv` with explicit `group_id:id`, and list security group XML -> `security/ir.model.access.csv` -> views in `__manifest__.py` load order.
-   - Add record rules (`ir.rule`) whenever ownership or multi-company isolation applies.
-4. **Automated Tests** (load `odoo-test-writer`):
-   - Write `TransactionCase` (and `HttpCase` for routes/controllers) tests in `tests/test_<feature>.py` imported in `tests/__init__.py` (plus fast pure-Python `domain/` unit tests and Hoot `static/tests/*.test.js` for OWL logic, keeping `Test SLOC / Source SLOC >= 0.8`).
-   - Reference every `AC-XX` from `docs/02_specs/<module_name>.md` in the corresponding test docstring or comment (`SPEC-TRACE-001`).
-   - Test happy paths, constraints, access rights / record rules with `with_user(...)`, and edge cases.
+- **Layer separation:** Put pure domain math/rules in `domain/` (0 `odoo`/I/O/wall-clock imports) and pure frontend logic in `static/src/domain/` (0 `@odoo/owl`/DOM/`fetch`/`Date.now()`). Keep `models/`, `controllers/`, and `static/src/components/` thin (`<= 60` SLOC/func, `<= 300` SLOC/class, complexity `<= 10`, depth `<= 3`, explicit type hints on `domain/` and public helpers).
+- **Series-pinned ORM & SQL (`profile.yaml`):** On `19.0+`, use `models.Constraint`, `models.Index`, `group_ids`, `self.env.cr`, `odoo.fields.Domain`, `formatted_read_group()`/`_read_group()`, `Command.*`, `odoo.tools.SQL`, and `type="jsonrpc"`. On `16.0-17.0`, match the active `profile.yaml`. Never mix raw list-concat domains (`+`) or f-string SQL.
+- **Multi-company & security:** Set `_check_company_auto = True`, `check_company=True` on company-dependent relational fields, and add `ir.rule` filtering `company_ids`. Register every concrete/transient model in `security/ir.model.access.csv` in load-safe `__manifest__.py` order (`groups -> access CSV -> data -> views`).
+- **Comments & docstrings (`CODE-COMMENT-001` / `CODE-DOCSTRING-001`):** Zero `#` comments in `02_modules/` except lines 1-10 OCA license headers and active waivers `# WAIVER(<kind>): DEC-YYYY-NNN` (`sudo`, `auth-review`, `csrf-review`, `sql-review`, `multi-company-exempt`, `check-company-exempt`; bare `# sudo:` is forbidden). Docstrings are optional single-line (`<= 100` chars) summaries without control-flow leakage; explain "why" via unit test names or `decisions.jsonl`.
+- **Views, reports & tests:** Delegate UI layout to `odoo-ui-design`, QWeb print templates to `odoo-report-design`, and tests (`AC-XX` traced in test names/docstrings, `Test/Source >= 0.8`) to `odoo-testing`. Run `blast-radius` before touching shared `apps/` interfaces.
 
-5. Run `blast-radius` before changing shared/base interfaces (`02_modules/apps/`, core hooks, or widely inherited models).
+## Phase 4: Deterministic Verify, Bugfix & Review
 
-## Phase 4: Deterministic Verify Loop (Max 5 Self-Healing Iterations)
-
-Run local verification (Stage 1 OCA 19.0 static/AST/XML/PO/spec/BA gates + Evidence Bundle):
+1. For bugfixes/CRs, run `uv run odoo-harness debug start|repro|propose` (`RED` reproduction before any production edit).
+2. Execute the deterministic Stage 1 verification loop:
 
 ```powershell
 uv run odoo-harness check-spec <module_name>
 uv run odoo-harness check-ba <module_name>
-uv run odoo-harness verify <module_name>
+uv run odoo-harness verify <module_name> --scoped --fail-fast --format goal
 uv run odoo-harness check-loc --mode feature --target <module_name>
 uv run odoo-harness check-state
 uv run odoo-harness guard-freeze
 ```
 
-- Locally this runs **Stage 1** (Ruff, Pylint-Odoo mandatory OCA 19.0, `oca-checks-odoo-module`, `oca-checks-po`, `odoo19_structural` including edition/arch/slop checks, Prettier, ESLint, `spec-traceability`), deterministically updates `docs/06_project/features.json` + `docs/06_project/timeline.jsonl`, and writes `.harness/evidence/latest-<module_name>.md`. Once passing, mark active tasks done with `uv run odoo-harness task done <T-NNN>`.
-- Use `uv run odoo-harness verify-changed` (auto-run by pre-commit) to quickly re-verify all modified modules in git before committing.
-- If a gate fails, fix the root cause (run `uv run odoo-harness lint 02_modules/... --fix` for formatting), and re-run `verify` up to 5 iterations.
-- On **GitHub Actions** (`ci-stage2-runtime.yml`, `workflow_dispatch`) and on the **deploy server**, Stage 2 (`odoo:19.0` clean DB install + `--test-enable` + `-u` upgrade) runs via:
+3. Use `uv run odoo-harness lint 02_modules/<tier>/<module_name> --fix` for formatting fixes and `uv run odoo-harness verify-changed` before committing. Stop and escalate after 3 consecutive failures on the same `active_goal` (`CIRCUIT_OPEN`).
+4. On CI/deploy server, Stage 2 clean DB install/upgrade + tests runs via `uv run odoo-harness verify <module_name> --with-runtime`.
+5. Once verified, run `adversarial-review` paired with `odoo-security-review` (focused strictly on architecture, security, N+1/batch ORM, multi-company, and AC coverage—never duplicating deterministic linters).
 
-```powershell
-uv run odoo-harness verify <module_name> --with-runtime
-```
+## Phase 5: Ratchet
 
-## Phase 5: Cold Two-Axis Review
-
-Once `verify` is green, run `code-review` against `CODING_STANDARDS.md` and `odoo-code-review` (plus `thermo-nuclear-review` / `dyl-review` for high-risk PRs or branches):
-- **Standards axis**: Architecture, security boundaries, N+1/batch ORM performance, multi-company isolation, and test depth (skipping formatting/syntax already enforced by Stage 1).
-- **Spec axis**: Requirements coverage against the spec and `.harness/evidence/latest-<module_name>.md`.
-
-## Phase 6: Ratchet
-
-Whenever Phase 4 or Phase 5 catches a repeatable defect or deprecated Odoo 19 pattern not yet caught statically, add a deterministic rule to `harness/checks/odoo19_structural.py` and a negative test case in `tests_harness/test_harness.py` so the mistake can never recur.
+Whenever verification or review catches a repeatable bug or deprecated pattern not caught statically, use `encode-invariant` (when explicitly requested) or add a deterministic rule in `harness/checks/` plus a negative test in `tests_harness/`.

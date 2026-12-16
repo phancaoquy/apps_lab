@@ -30,7 +30,7 @@ TIMELINE_EVENTS = (
 ADR_STATUSES = ("Proposed", "Accepted", "Deprecated", "Superseded")
 VALID_TIERS = ("apps", "custom")
 MODULE_NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
-TASK_ID_RE = re.compile(r"^T-(\d{3,})$")
+TASK_ID_RE = re.compile(r"^T-(\d{3,})[a-z]?$")
 ADR_FILE_RE = re.compile(r"^ADR-(\d{4})-[a-z0-9-]+\.md$")
 AC_DEF_RE = re.compile(r"\b(AC-\d+)\b")
 
@@ -354,6 +354,8 @@ def add_task(
     issue_ref: str | None = None,
     work_kind: str | None = None,
     hitl_tier: str | None = None,
+    scope_paths: Iterable[str] = (),
+    slice_key: str | None = None,
 ) -> dict[str, Any]:
     """Add a new task T-NNN to tasks.json with deterministic ID & dedup validation."""
     clean_title = title.strip()
@@ -407,9 +409,149 @@ def add_task(
         record["work_kind"] = work_kind
     if hitl_tier is not None:
         record["hitl_tier"] = hitl_tier
+    cleaned_scopes = [s.strip() for s in scope_paths if s.strip()]
+    if cleaned_scopes:
+        record["scope_paths"] = cleaned_scopes
+    if slice_key is not None:
+        record["slice_key"] = slice_key
     tasks.append(record)
     save_tasks(repo_root, data)
     return record
+
+
+def _route_acs_to_slices(spec_file: Path, *, has_owl: bool) -> dict[str, list[str]]:
+    routed: dict[str, list[str]] = {
+        "slice:domain": [],
+        "slice:models_security": [],
+        "slice:views_actions": [],
+        "slice:owl": [],
+        "slice:integration": [],
+    }
+    if not spec_file.is_file():
+        return routed
+    sec_kw = re.compile(r"\b(?:acl|ir\.rule|security|group|accesserror|company)\b", re.I)
+    owl_kw = re.compile(r"\b(?:owl|component|hoot|frontend|client action)\b", re.I)
+    view_kw = re.compile(r"\b(?:view|form|list|kanban|menu|action|wizard|report)\b", re.I)
+    for line in spec_file.read_text(encoding="utf-8", errors="replace").splitlines():
+        m = AC_DEF_RE.search(line)
+        if not m:
+            continue
+        ac_id = m.group(1)
+        if sec_kw.search(line):
+            routed["slice:models_security"].append(ac_id)
+        elif has_owl and owl_kw.search(line):
+            routed["slice:owl"].append(ac_id)
+        elif view_kw.search(line):
+            routed["slice:views_actions"].append(ac_id)
+        else:
+            routed["slice:domain"].append(ac_id)
+        if ac_id not in routed["slice:integration"]:
+            routed["slice:integration"].append(ac_id)
+    return routed
+
+
+def _module_has_owl(repo_root: Path, module: str) -> bool:
+    for tier in ("apps", "custom"):
+        mod_dir = repo_root / "02_modules" / tier / module
+        if (mod_dir / "static" / "src").is_dir():
+            return True
+    return False
+
+
+def split_module_tasks(
+    repo_root: Path,
+    module: str,
+    *,
+    with_owl: bool = False,
+    dry_run: bool = False,
+) -> list[dict[str, Any]]:
+    """Deterministically split a module spec into 1-writer-per-scope DAG tasks."""
+    spec_file = get_specs_dir(repo_root) / f"{module}.md"
+    owl_enabled = with_owl or _module_has_owl(repo_root, module)
+    routed = _route_acs_to_slices(spec_file, has_owl=owl_enabled)
+
+    existing = [
+        t
+        for t in load_tasks(repo_root).get("tasks", [])
+        if t.get("module") == module and t.get("slice_key")
+    ]
+    by_slice: dict[str, str] = {
+        str(t["slice_key"]): str(t["id"]) for t in existing if t.get("id")
+    }
+
+    specs: list[tuple[str, str, list[str], list[str]]] = [
+        (
+            "slice:domain",
+            f"[{module}] Pure domain core & property tests",
+            ["domain/**", "tests/test_*domain*"],
+            [],
+        ),
+        (
+            "slice:models_security",
+            f"[{module}] Models, ACLs, record rules & manifest",
+            ["__manifest__.py", "__init__.py", "models/**", "security/**"],
+            ["slice:domain"],
+        ),
+        (
+            "slice:views_actions",
+            f"[{module}] Views, actions, menus & reports",
+            ["views/**", "data/**", "report/**"],
+            ["slice:models_security"],
+        ),
+    ]
+    if owl_enabled:
+        specs.append(
+            (
+                "slice:owl",
+                f"[{module}] OWL components & Hoot tests",
+                ["static/src/**", "static/tests/**"],
+                ["slice:models_security"],
+            )
+        )
+    integ_deps = (
+        ["slice:views_actions", "slice:owl"] if owl_enabled else ["slice:views_actions"]
+    )
+    specs.append(
+        (
+            "slice:integration",
+            f"[{module}] Integration, AC & golden fixture tests",
+            ["tests/**"],
+            integ_deps,
+        )
+    )
+
+    created: list[dict[str, Any]] = []
+    for s_key, title, scopes, dep_keys in specs:
+        if s_key in by_slice:
+            continue
+        blocker_ids = [by_slice[dk] for dk in dep_keys if dk in by_slice]
+        if dry_run:
+            preview_id = f"DRY-{len(created) + 1:02d}"
+            by_slice[s_key] = preview_id
+            created.append(
+                {
+                    "id": preview_id,
+                    "module": module,
+                    "title": title,
+                    "slice_key": s_key,
+                    "scope_paths": scopes,
+                    "ac_ids": routed.get(s_key, []),
+                    "blocked_by": blocker_ids,
+                }
+            )
+        else:
+            rec = add_task(
+                repo_root,
+                title=title,
+                module=module,
+                ac_ids=routed.get(s_key, []),
+                blocked_by=blocker_ids,
+                slice_key=s_key,
+                scope_paths=scopes,
+            )
+            by_slice[s_key] = str(rec["id"])
+            created.append(rec)
+    return created
 
 
 def start_task(repo_root: Path, task_id: str) -> dict[str, Any]:

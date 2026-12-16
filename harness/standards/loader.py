@@ -102,7 +102,7 @@ def get_effective_odoo_version(
 
     root = (repo_root or Path.cwd()).resolve()
     loaded = cfg if cfg is not None else load_harness_config(root)
-    cfg_ver = str(loaded.get("odoo", {}).get("version", DEFAULT_ODOO_VERSION)).strip()
+    cfg_ver = str(loaded.get("odoo", {}).get("version", "auto")).strip()
     if cfg_ver.lower() == "auto":
         from harness.standards.detector import detect_project_odoo_version
 
@@ -150,7 +150,7 @@ def load_standards_profile(
     if exact_file.is_file():
         raw = yaml.safe_load(exact_file.read_text(encoding="utf-8"))
         if isinstance(raw, dict):
-            return _deep_merge(DEFAULT_STANDARDS_PROFILE, raw)
+            return _deep_merge(_apply_version_defaults(DEFAULT_STANDARDS_PROFILE, effective_ver), raw)
         return _apply_version_defaults(DEFAULT_STANDARDS_PROFILE, effective_ver)
 
     nearest = _select_nearest_version(effective_ver, list_available_versions(root))

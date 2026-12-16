@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lesson 0002: Three Trust Layers &amp; Thin FSM — apps_lab</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body>
+  <main>
+    <header class="doc-header">
+      <p class="kicker">Agentic Harness Architecture · Lesson 0002</p>
+      <h1>Three Trust Layers &amp; Thin FSM</h1>
+      <p class="subtitle">Why orchestration never belongs to the LLM, separating Generator from Evaluator, and the 4-zone trust model in <code>01_system_architecture.mmd</code></p>
+      <nav class="breadcrumbs">
+        <a href="0001-tai-sao-can-agentic-harness.html">← Lesson 0001</a>
+        <span>·</span>
+        <a href="../reference/02-three-layer-architecture.html">Reference 02: 3 Layers &amp; FSM</a>
+        <span>·</span>
+        <a href="../MISSION.md">Mission</a>
+      </nav>
+    </header>
+
+    <section>
+      <p>In <a href="0001-tai-sao-can-agentic-harness.html">Lesson 0001</a>, we wrapped a coding agent with <em>Guides + Sensors</em>. When a workflow spans multiple stages (BA spec → code → verification → review → release → deploy), a deeper architectural rule from <a href="https://www.anthropic.com/engineering/building-effective-agents">Anthropic — <em>Building Effective Agents</em></a> applies:</p>
+      <div class="callout">
+        <p class="callout-title">Workflow vs. Agent Separation</p>
+        <p style="margin-bottom:0;"><strong>Predictable orchestration (Workflows)</strong> must stay in deterministic code; the <strong>Agent (LLM)</strong> should only run inside bounded tactical steps where flexible search is needed — and must <strong>never</strong> grade its own work.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>1. Three Trust Layers + Untrusted Worker</h2>
+      <p>In <a href="../docs/05_workflows/agentic_arch/01_system_architecture.mmd">01_system_architecture.mmd</a>, authority is strictly tiered around the untrusted Worker:</p>
+
+      <div class="diagram-box">
+        <strong>Control Topology in <code>apps_lab</code></strong>
+        <div class="diagram-grid">
+          <div class="diagram-node">
+            <strong>Layer 0 — Human Control Plane</strong>
+            <span>Holds <em>Ground Truth</em>: approves specs (<code>HITL-1</code>), signs manual acceptance (<code>HITL-4</code>), triggers releases (<code>HITL-5</code>), seals <code>HARNESS_LOCK.sha256</code>.</span>
+          </div>
+          <div class="diagram-node">
+            <strong>Layer 2 — Thin FSM (0 LLM)</strong>
+            <span><code>odoo-harness fsm</code> + SQLite (<code>tasks</code>, <code>scope_locks</code>, <code>transitions</code>). Calls Layer 1 gates first, then dispatches a single <code>active_goal</code> (&lt; 250 tokens).</span>
+          </div>
+          <div class="diagram-node">
+            <strong>Layer 1 — Trusted Kernel (0 Token)</strong>
+            <span><code>harness/</code>: runs <code>guard-freeze</code>, schema validators, <code>PreToolUse</code>/<code>PostToolUse</code>/<code>Stop</code> hooks, and renders one-way reports from JSON.</span>
+          </div>
+          <div class="diagram-node">
+            <strong>Worker — Untrusted Generator</strong>
+            <span>Runs inside an isolated Git Worktree. Writes strictly inside <code>write_scope</code>; reads core/memory only through <code>ICodeSearch</code> and <code>IMemoryStore</code>.</span>
+          </div>
+        </div>
+      </div>
+
+      <p><strong>Why keep <code>Thin FSM</code> in Layer 2 separate from Layer 1 and the Worker?</strong> Layer 1 tools are stateless validators, whereas Workers lose context across turns. <code>Thin FSM</code> holds durable transition state in SQLite so a Worker cannot even touch code before <code>AADR-01..03</code> pass, and any tamper trips exit code <code>30</code> (<code>TAMPER_ABORT</code>).</p>
+    </section>
+
+    <section>
+      <h2>2. Four Deterministic Thin FSM Exit Codes</h2>
+      <p>When an orchestration run ends, <code>odoo-harness fsm</code> (<a href="../docs/05_workflows/agentic_arch/03_orchestrator_fsm.mmd">03_orchestrator_fsm.mmd</a>) terminates with one of four binary exit codes — never an ambiguous "probably done":</p>
+      <ul>
+        <li><code>0 (DONE)</code> — Idempotent deploy succeeded, smoke probes 100%, <code>SQLITE_SCOPE_LOCKS</code> released.</li>
+        <li><code>10 (PAUSED_HITL)</code> — Paused cleanly awaiting Human sign-off (<code>AADR-01</code>, <code>AADR-06</code>, or <code>HITL-5 release</code>).</li>
+        <li><code>20 (CIRCUIT_OPEN)</code> — Halted after exceeding retry limits (<code>max_retries</code>) or encountering structural/deploy errors; handed off to Human diagnosis.</li>
+        <li><code>30 (TAMPER_ABORT)</code> — Detected unauthorized modification of frozen assets (<code>guard-freeze</code> FAIL); worktree discarded via <code>git reset --hard</code>.</li>
+      </ul>
+      <p>Meanwhile, two <strong>Swappable Adapters</strong> (<code>ICodeSearch</code> over SQLite FTS5 + <code>rg</code>, and <code>IMemoryStore</code> filtering <code>decisions.jsonl</code> per module) expose uniform read-only JSON interfaces so underlying search/memory engines can evolve without rewriting <code>AADR-01..08</code>.</p>
+    </section>
+
+    <section class="quiz-section" aria-label="Quick Check Lesson 0002">
+      <h2>3. Retrieval Practice</h2>
+      <p style="font-size:0.9rem; color:var(--muted); margin-bottom:1rem;">Test your understanding of the trust boundaries before clicking.</p>
+
+      <div class="quiz-card"
+           data-answer="0"
+           data-explain-ok="Correct. Separating deterministic orchestration (Thin FSM + SQLite) from the probabilistic Worker preserves durable state across turns."
+           data-explain-bad="Not quite. The untrusted Worker LLM never mutates state databases directly or skips verification gates.">
+        <p class="quiz-question">Q1: What is the core purpose of separating <code>Thin FSM</code> (Layer 2) from the <code>Worker</code> (LLM)?</p>
+        <div class="quiz-options">
+          <button type="button" class="quiz-option">Isolate deterministic orchestration from probabilistic generation to preserve reliable state</button>
+          <button type="button" class="quiz-option">Let the model mutate database records directly without human approval</button>
+          <button type="button" class="quiz-option">Allow workers to advance pipeline stages without running any checks</button>
+        </div>
+        <div class="quiz-feedback" role="status"></div>
+      </div>
+
+      <div class="quiz-card"
+           data-answer="2"
+           data-explain-ok="Right. PreToolUse denies edits to IMMUTABLE paths upfront, and any tamper caught by guard-freeze halts immediately with exit 30 (TAMPER_ABORT)."
+           data-explain-bad="Not quite. Attempts to touch IMMUTABLE paths are never downgraded to warnings or re-signed by the Worker.">
+        <p class="quiz-question">Q2: How does the harness respond if a Worker attempts to modify an <code>IMMUTABLE</code> path (like <code>harness/</code> or locked <code>tests/ac/</code>)?</p>
+        <div class="quiz-options">
+          <button type="button" class="quiz-option">Downgrade the alert to a warning and merge the changes</button>
+          <button type="button" class="quiz-option">Ask the worker to regenerate a brand-new hash lock file</button>
+          <button type="button" class="quiz-option">Deny the edit upfront and abort immediately with exit thirty</button>
+        </div>
+        <div class="quiz-feedback" role="status"></div>
+      </div>
+
+      <div class="quiz-card"
+           data-answer="1"
+           data-explain-ok="Correct. ICodeSearch and IMemoryStore standardize read-only JSON contracts so storage/search backends can be swapped cleanly."
+           data-explain-bad="Not quite. These adapters provide scoped read-only lookup only; they never replace human gates or grant write access.">
+        <p class="quiz-question">Q3: What architectural role do the two Swappable Adapters (<code>ICodeSearch</code> and <code>IMemoryStore</code>) play?</p>
+        <div class="quiz-options">
+          <button type="button" class="quiz-option">Replace human review authority completely across every pipeline approval gate</button>
+          <button type="button" class="quiz-option">Decouple read-only lookup interfaces so underlying engines swap without friction</button>
+          <button type="button" class="quiz-option">Grant workers direct write access to rebuild search index files</button>
+        </div>
+        <div class="quiz-feedback" role="status"></div>
+      </div>
+
+      <p class="quiz-summary"></p>
+    </section>
+
+    <section>
+      <h2>4. Primary Sources</h2>
+      <ul>
+        <li><strong>External Foundation:</strong> <a href="https://www.anthropic.com/engineering/building-effective-agents">Anthropic — <em>Building Effective Agents</em></a> (see <em>Workflows vs. Agents</em>).</li>
+        <li><strong>Repo Diagrams:</strong> <a href="../docs/05_workflows/agentic_arch/01_system_architecture.mmd"><code>01_system_architecture.mmd</code></a> &amp; <a href="../docs/05_workflows/agentic_arch/03_orchestrator_fsm.mmd"><code>03_orchestrator_fsm.mmd</code></a>.</li>
+      </ul>
+    </section>
+
+    <footer class="doc-footer">
+      <p><strong>Next Step:</strong> Ask any questions in chat! Next up is <a href="0003-vong-lap-trong-va-chuoi-khoa-bam.html">Lesson 0003: Inner Loop Hooks &amp; SHA-256 Lineage Chain</a>.</p>
+    </footer>
+  </main>
+  <script src="../assets/quiz.js"></script>
+</body>
+</html>

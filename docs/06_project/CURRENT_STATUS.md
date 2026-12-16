@@ -5,18 +5,22 @@
 ## Summary
 
 - Tracked features: **0**
-- Tasks completed: **0/0**
-- Architecture Decision Records: **1**
+- Tasks completed: **1/31**
+- Architecture Decision Records: **12**
 
 ## Active & Ready Tasks
 
-- _No active or unblocked ready tasks._
+- `[READY]` **T-000** (`-`): AADR-09/07 S1: Build Core layout, plugin_loader ABI, cli.py, contracts YAML, and 12 Core + 1 verifiers schemas
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-07T09:38:00` **[milestone]** (1dbcba5): Initialized OCA 19.0 deterministic harness and Project State & Memory baseline.
 - `2026-12-08T04:15:14` **[approval]** (4608463): Approved harness:harness v1 by @phancaoquy (a947935c4a5f)
 - `2026-12-08T04:26:05` **[approval]** (4608463): Approved harness:harness v2 by @phancaoquy (447c2e3a70fb)
 - `2026-12-08T04:26:06` **[approval]** (4608463): Approved adr:ADR-0001-deterministic-oca19-harness v1 by @phancaoquy (0216ac08bc83)
 - `2026-12-08T05:19:20` **[approval]** (4608463): Approved harness:harness v3 by @phancaoquy (d0108f175282)
 - `2026-12-08T06:05:29` **[approval]** (4608463): Approved harness:harness v4 by @phancaoquy (b4d58d6d6877)
+- `2026-12-08T07:45:17` **[approval]** (4608463): Approved adr:ADR-0001-deterministic-oca19-harness v2 by @phancaoquy (1549c5f79d6d)
+- `2026-12-08T07:45:18` **[approval]** (4608463): Approved harness:harness v5 by @phancaoquy (b77811613a4a)
+- `2026-12-08T07:52:45` **[approval]** (4608463): Approved harness:harness v6 by @phancaoquy (69bb869203d5)
+- `2026-12-08T09:09:06` **[approval]** (fb610ee): Approved harness:harness v7 by @phancaoquy (35abd413bc7e)
+- `2026-12-10T10:15:40` **[task_done]** (827b650): Completed T-015: AADR-10 Step 1: Review, prune 38 non-official skills, English-translate BA skills and port 34 curated skills + adversarial-review to generic/agy

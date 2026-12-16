@@ -55,10 +55,12 @@ This document defines the mandatory pre-automation audit required to freeze dete
 
 **Goal:** Hard-block Odoo module scaffolding or code generation unless approved specification diagrams exist and match their integrity hash.
 
+> **Work-kind tiering:** the 3-diagram requirement applies to `Kind: workflow` (default) specs only. `data_only` requires `erd.mmd`; `small_feature`, `bugfix`, and `tinker` require 0 diagrams (see `docs/02_specs/README.md`). The `audit_demo` fixtures below MUST declare `Kind: workflow`. Spec layout is `docs/02_specs/<target_unit>/<target_unit>.md` (+ `ac_contract.json`, `approval_lock.json`).
+
 #### T2.1 — Mandatory 3-Diagram Schema Verification
 
 - **Agent Action:**
-  - Verify `harness/checks/ba_diagram_gate.py` checks `docs/02_specs/<module_name>/` for three required artifacts: `flow.mmd` (process flow), `state.mmd` (state machine), and `erd.mmd` (entity-relationship diagram).
+  - Verify `harness/checks/ba_diagram_gate.py` (`REQUIRED_DIAGRAMS`) checks `docs/02_specs/<module_name>/` for three required artifacts (for `Kind: workflow`): `flow.mmd` (process flow), `state.mmd` (state machine), and `erd.mmd` (entity-relationship diagram).
   - Export the validation contract and template schemas (`docs/02_specs/templates/`) to `.audit/freeze_evidence/T2.1/schema_check.log`.
 - **Human Review Checkpoint:** Confirm templates enforce required domain elements (actors/transitions, initial/terminal states, entity relationships).
 - **Binary PASS Criteria:** All 3 required filenames and structural templates are explicitly enforced by the pre-architecture gate.
@@ -71,12 +73,14 @@ This document defines the mandatory pre-automation audit required to freeze dete
 - **Human Review Checkpoint:** Confirm parser exited non-zero and reported the exact failing file and line number.
 - **Binary PASS Criteria:** `exit_code != 0` with actionable file path and line number in stderr/stdout.
 
-#### T2.3 — Pre-Coding Approval Lock (`APPROVED.lock`) Test
+#### T2.3 — Pre-Coding Approval Lock (`approval_lock.json`) Test
+
+> **Deprecation note:** `approval_lock.json` (signed at `HITL-1:spec` via `uv run odoo-harness approve spec <target_unit>`) supersedes the legacy `APPROVED.lock`. `ba_diagram_gate.py` still validates the legacy `APPROVED.lock` checksum file (`BA-LOCK-001`) during the transition; the sabotage steps below apply to whichever lock file is active for the unit.
 
 - **Agent Action:**
   - Run two negative test cases in an isolated worktree (`audit/sabotage-T2.3`) against `uv run odoo-harness scaffold audit_demo --tier custom`:
     1. Missing one of the three `.mmd` files.
-    2. All three `.mmd` files present, but `state.mmd` modified by 1 byte without updating `APPROVED.lock`.
+    2. All three `.mmd` files present, but `state.mmd` modified by 1 byte without re-approving the lock (`approval_lock.json`, or legacy `APPROVED.lock`).
   - Capture both runs into `.audit/freeze_evidence/T2.3/evidence.log`.
 - **Human Review Checkpoint:** Confirm module creation / coding phase is strictly blocked in both cases (`02_modules/custom/audit_demo` not created).
 - **Binary PASS Criteria:** Both negative cases exit with `exit_code != 0`; zero module files generated.
@@ -209,13 +213,10 @@ This document defines the mandatory pre-automation audit required to freeze dete
 
 Execution of `LOCK` is strictly forbidden until **every task from T1.1 through T5.4** holds `HUMAN_SIGNOFF = PASS`.
 
-1. **Human Action:** Generate the integrity lock file covering all frozen deterministic assets:
+1. **Human Action:** Run the Human-only approval & lock generator on a clean working tree (blocked for agents; HITL node `harness`; records `docs/06_project/approvals.jsonl` and generates `HARNESS_LOCK.sha256` covering `FROZEN_FILES`, `harness/`, `.paseo-slp/`, `.agents/hooks.json`, `docs/02_specs/templates/`, and linter/policy configs):
 
    ```bash
-   find harness docs/02_specs/templates config/harden \
-     .pylintrc .pylintrc-mandatory .ruff.toml pyproject.toml package.json \
-     eslint.config.cjs prettier.config.cjs .pre-commit-config.yaml .agents/hooks.json \
-     -type f | sort | xargs sha256sum > HARNESS_LOCK.sha256
+   uv run odoo-harness approve harness --by <github_user> --note "Stage 1 deterministic harness + .paseo-slp freeze"
    ```
 2. **Enforcement Hook:** Verify that both pre-execution and post-execution checks validate:
 
@@ -237,16 +238,16 @@ Execution of `LOCK` is strictly forbidden until **every task from T1.1 through T
 | **T2.1** | T2: BA Gate     | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T2.1/` | `PASS`                           | 3 templates (`flow.mmd`, `state.mmd`, `erd.mmd`) + `ba_diagram_gate.py` contract verified (exit=0).                                                                                                           |
 | **T2.2** | T2: BA Gate     | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T2.2/` | `PASS`                           | Worktree `audit/sabotage-T2.2` caught invalid `->` and `[` on `specs/audit_demo/state.mmd:4` (`BA-DIAG-002`, exit=1).                                                                                       |
 | **T2.3** | T2: BA Gate     | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T2.3/` | `PASS`                           | Both missing `.mmd` (`BA-DIAG-001`) and 1-byte mutation (`BA-LOCK-001`) blocked `scaffold` (exit=1, 0 files created).                                                                                         |
-| **T3.1** | T3: OCA Static  | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T3.1/` |                                    | `pylint_odoo` active; `.pylintrc-mandatory`, `.pylintrc`, `.ruff.toml`, `pyproject.toml` dumped to `rules_dump.txt`.                                                                                      |
-| **T3.2** | T3: OCA Static  | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T3.2/` |                                    | 3/3 violations caught (`OCA-MODEL-001`, `OCA-MODEL-002`, `ODOO19-SEC-001`, exit=1).                                                                                                                             |
-| **T3.3** | T3: OCA Static  | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T3.3/` |                                    | 3/3 violations caught (`ODOO19-XML-003`, `ODOO19-SEC-002`, `ODOO19-SEC-003` + `pylint-odoo E8103`, exit=1).                                                                                                   |
-| **T3.4** | T3: OCA Static  | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T3.4/` |                                    | All sampled errors contain `(a) path`, `(b) line`, `(c) rule ID`, and `(d) remediation`.                                                                                                                      |
-| **T4.1** | T4: Runtime     | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T4.1/` |                                    | Ephemeral DB dropped cleanly on both PASS (`exit=0`, install+test+upgrade) and intentional FAIL (`exit=1`); `diff pre.txt post_*.txt` empty (`0` orphaned DBs).                                               |
-| **T4.2** | T4: Runtime     | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T4.2/` |                                    | Two consecutive `harness.cli test s2_smoke_demo` runs returned `exit=0`; normalized `idempotency_diff.log` is `0` bytes; `git status --porcelain` clean.                                                    |
-| **T4.3** | T4: Runtime     | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T4.3/` |                                    | Mutating `expected_totals.json` (`110.0` -> `111.0`) failed immediately (`exit=1`) with diff `{'alpha': 110.0, 'beta': 270.0} != {'alpha': 111.0, 'beta': 270.0}`.                                          |
-| **T4.4** | T4: Runtime     | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T4.4/` |                                    | Headless Chrome CDP resolved `s2_smoke_demo.action_s2_smoke_item`, rendered `.o_list_view` with seeded row, captured `s2_smoke_item_list.png` (`23,267` B); `0` console errors / JS exceptions / HTTP>=400. |
-| **T5.1** | T5: `#Harden` | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T5.1/` |                                    | `policy_bundle.yaml` validated: `DROP` inbound default, `PasswordAuthentication=no`, `PermitRootLogin=prohibit-password`, explicit SSH admin CIDR, `5432`/`8069` blocked, DMS `8s < 30s`.               |
-| **T5.2** | T5: `#Harden` | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T5.2/` |                                    | Dead-Man's Switch applied port-22 lockout inside isolated sandbox container (`appslab_t5_target`) and auto-rolled back cleanly (`auto_mttr=8.37s < 30s`).                                                         |
-| **T5.3** | T5: `#Harden` | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T5.3/` |                                    | Convergence run 1 applied baseline (`changed=1`), run 2 reported `changed=0` (`idempotency_drift=0`), and `sshd` PID (`49`) remained unchanged.                                                             |
-| **T5.4** | T5: `#Harden` | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T5.4/` |                                    | Isolated sandbox probes: `3/3` positive probes passed (`admin:22`, `admin:80`, `ext:80`) and `3/3` negative probes blocked (`ext:22`, `ext:5432`, `ext:8069`).                                        |
+| **T3.1** | T3: OCA Static  | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T3.1/` | `PASS`                           | `pylint_odoo` active; `.pylintrc-mandatory`, `.pylintrc`, `.ruff.toml`, `pyproject.toml` dumped to `rules_dump.txt`.                                                                                      |
+| **T3.2** | T3: OCA Static  | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T3.2/` | `PASS`                           | 3/3 violations caught (`OCA-MODEL-001`, `OCA-MODEL-002`, `ODOO19-SEC-001`, exit=1).                                                                                                                             |
+| **T3.3** | T3: OCA Static  | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T3.3/` | `PASS`                           | 3/3 violations caught (`ODOO19-XML-003`, `ODOO19-SEC-002`, `ODOO19-SEC-003` + `pylint-odoo E8103`, exit=1).                                                                                                   |
+| **T3.4** | T3: OCA Static  | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T3.4/` | `PASS`                           | All sampled errors contain `(a) path`, `(b) line`, `(c) rule ID`, and `(d) remediation`.                                                                                                                      |
+| **T4.1** | T4: Runtime     | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T4.1/` | `PASS`                           | Ephemeral DB dropped cleanly on both PASS (`exit=0`, install+test+upgrade) and intentional FAIL (`exit=1`); `diff pre.txt post_*.txt` empty (`0` orphaned DBs).                                               |
+| **T4.2** | T4: Runtime     | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T4.2/` | `PASS`                           | Two consecutive `harness.cli test s2_smoke_demo` runs returned `exit=0`; normalized `idempotency_diff.log` is `0` bytes; `git status --porcelain` clean.                                                    |
+| **T4.3** | T4: Runtime     | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T4.3/` | `PASS`                           | Mutating `expected_totals.json` (`110.0` -> `111.0`) failed immediately (`exit=1`) with diff `{'alpha': 110.0, 'beta': 270.0} != {'alpha': 111.0, 'beta': 270.0}`.                                          |
+| **T4.4** | T4: Runtime     | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T4.4/` | `PASS`                           | Headless Chrome CDP resolved `s2_smoke_demo.action_s2_smoke_item`, rendered `.o_list_view` with seeded row, captured `s2_smoke_item_list.png` (`23,267` B); `0` console errors / JS exceptions / HTTP>=400. |
+| **T5.1** | T5: `#Harden` | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T5.1/` | `PASS`                           | `policy_bundle.yaml` validated: `DROP` inbound default, `PasswordAuthentication=no`, `PermitRootLogin=prohibit-password`, explicit SSH admin CIDR, `5432`/`8069` blocked, DMS `8s < 30s`.               |
+| **T5.2** | T5: `#Harden` | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T5.2/` | `PASS`                           | Dead-Man's Switch applied port-22 lockout inside isolated sandbox container (`appslab_t5_target`) and auto-rolled back cleanly (`auto_mttr=8.37s < 30s`).                                                         |
+| **T5.3** | T5: `#Harden` | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T5.3/` | `PASS`                           | Convergence run 1 applied baseline (`changed=1`), run 2 reported `changed=0` (`idempotency_drift=0`), and `sshd` PID (`49`) remained unchanged.                                                             |
+| **T5.4** | T5: `#Harden` | `READY_FOR_REVIEW`                                       | `.audit/freeze_evidence/T5.4/` | `PASS`                           | Isolated sandbox probes: `3/3` positive probes passed (`admin:22`, `admin:80`, `ext:80`) and `3/3` negative probes blocked (`ext:22`, `ext:5432`, `ext:8069`).                                        |
 | **LOCK** | Freeze Gate     | `BLOCKED`                                                | `HARNESS_LOCK.sha256`          |                                    | Pending human `PASS` sign-off on `T1.1`–`T5.4`, re-approval of patched `runner.py` (`approve harness`), and `guard-freeze --strict-lock`.                                                                |

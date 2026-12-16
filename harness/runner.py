@@ -12,12 +12,14 @@ import time
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterable
+from typing import Any, Iterable
 
+from harness.checks.anti_gaming import check_anti_gaming
+from harness.checks.naming_conventions import check_naming_conventions
 from harness.checks.odoo19_structural import check_addons, discover_addon_dirs
 from harness.checks.spec_check import check_spec_for_addon
 from harness.config import get_specs_dir
-from harness.standards import get_effective_odoo_version
+from harness.standards import get_effective_odoo_version, version_tuple
 
 PRETTIER_EXTENSIONS = {
     ".css",
@@ -236,13 +238,257 @@ def _run_chunked_cmd(
     return worst_rc, round(total_dur, 3), "\n".join(outs), "\n".join(errs)
 
 
+@dataclass(frozen=True)
+class _GateContext:
+    root: Path
+    addon_dirs: list[Path]
+    addon_args: list[str]
+    fix: bool
+    python_exe: str
+
+
+def _run_violation_gate(
+    name: str,
+    cmd: list[str],
+    violations: list[Any],
+) -> GateResult:
+    start = time.monotonic()
+    dur = round(time.monotonic() - start, 3)
+    formatted = "\n".join(v.format_line() for v in violations)
+    has_errors = any(v.severity == "ERROR" for v in violations)
+    return GateResult(
+        name=name,
+        passed=not has_errors,
+        duration_s=dur,
+        command=cmd,
+        stdout=formatted,
+        details={
+            "violation_count": len(violations),
+            "violations": [v.to_dict() for v in violations],
+        },
+    )
+
+
+def _gate_ruff_check(ctx: _GateContext) -> GateResult:
+    cmd = [_venv_bin("ruff", ctx.root), "check", "--config", str(ctx.root / ".ruff.toml")]
+    if ctx.fix:
+        cmd.append("--fix")
+    cmd.extend(ctx.addon_args)
+    rc, dur, out, err = _run_cmd(cmd, cwd=ctx.root)
+    return GateResult(name="ruff-check", passed=(rc == 0), duration_s=dur, command=cmd, stdout=out, stderr=err)
+
+
+def _gate_naming_conventions(ctx: _GateContext) -> GateResult:
+    start = time.monotonic()
+    violations = check_naming_conventions(ctx.addon_dirs, repo_root=ctx.root)
+    gate = _run_violation_gate(
+        "naming-conventions",
+        [ctx.python_exe, "-m", "harness.checks.naming_conventions", *ctx.addon_args],
+        violations,
+    )
+    gate.duration_s = round(time.monotonic() - start, 3)
+    return gate
+
+
+def _gate_anti_gaming(ctx: _GateContext) -> GateResult:
+    start = time.monotonic()
+    violations = check_anti_gaming(ctx.addon_dirs, repo_root=ctx.root)
+    gate = _run_violation_gate(
+        "anti-gaming",
+        [ctx.python_exe, "-m", "harness.checks.anti_gaming", *ctx.addon_args],
+        violations,
+    )
+    gate.duration_s = round(time.monotonic() - start, 3)
+    return gate
+
+
+def _gate_structural(ctx: _GateContext) -> GateResult:
+    start = time.monotonic()
+    violations = check_addons(ctx.addon_dirs, repo_root=ctx.root)
+    gate = _run_violation_gate(
+        "odoo19-structural",
+        [ctx.python_exe, "-m", "harness.checks.odoo19_structural", *ctx.addon_args],
+        violations,
+    )
+    gate.duration_s = round(time.monotonic() - start, 3)
+    return gate
+
+
+def _gate_ruff_format(ctx: _GateContext) -> GateResult:
+    cmd = [_venv_bin("ruff", ctx.root), "format", "--config", str(ctx.root / ".ruff.toml")]
+    if not ctx.fix:
+        cmd.append("--check")
+    cmd.extend(ctx.addon_args)
+    rc, dur, out, err = _run_cmd(cmd, cwd=ctx.root)
+    return GateResult(name="ruff-format", passed=(rc == 0), duration_s=dur, command=cmd, stdout=out, stderr=err)
+
+
+def _gate_oca_po(ctx: _GateContext) -> GateResult:
+    po_files = _collect_files(ctx.addon_dirs, {".po", ".pot"})
+    if not po_files:
+        return GateResult(
+            name="oca-checks-po",
+            passed=True,
+            skipped=True,
+            duration_s=0.0,
+            command=[],
+            stdout="No .po/.pot files in targets.",
+        )
+    po_base = [_venv_bin("oca-checks-po", ctx.root), *(["--fix"] if ctx.fix else [])]
+    rc, dur, out, err = _run_chunked_cmd(po_base, po_files, cwd=ctx.root)
+    return GateResult(
+        name="oca-checks-po",
+        passed=(rc == 0),
+        duration_s=dur,
+        command=[*po_base, f"<{len(po_files)} files>"],
+        stdout=out,
+        stderr=err,
+    )
+
+
+def _gate_oca_module(ctx: _GateContext) -> GateResult:
+    oca_env = {"FIXIT_ODOO_VERSION": get_effective_odoo_version(ctx.root)}
+    cmd = [_venv_bin("oca-checks-odoo-module", ctx.root), *ctx.addon_args]
+    rc, dur, out, err = _run_cmd(cmd, cwd=ctx.root, extra_env=oca_env)
+    return GateResult(
+        name="oca-checks-odoo-module",
+        passed=(rc == 0),
+        duration_s=dur,
+        command=cmd,
+        stdout=out,
+        stderr=err,
+    )
+
+
+def _gate_pylint_odoo(ctx: _GateContext) -> GateResult:
+    odoo_ver = get_effective_odoo_version(ctx.root)
+    cmd = [
+        ctx.python_exe,
+        "-m",
+        "pylint",
+        "--rcfile",
+        str(ctx.root / ".pylintrc-mandatory"),
+        f"--valid-odoo-versions={odoo_ver}",
+        *ctx.addon_args,
+    ]
+    rc, dur, out, err = _run_cmd(cmd, cwd=ctx.root)
+    return GateResult(name="pylint-odoo", passed=(rc == 0), duration_s=dur, command=cmd, stdout=out, stderr=err)
+
+
+def _gate_prettier(ctx: _GateContext) -> GateResult:
+    prettier_files = _collect_files(ctx.addon_dirs, PRETTIER_EXTENSIONS)
+    if not prettier_files:
+        return GateResult(
+            name="prettier",
+            passed=True,
+            skipped=True,
+            duration_s=0.0,
+            command=[],
+            stdout="No XML/JS/CSS/JSON/YAML files in targets.",
+        )
+    base = [
+        _node_bin("prettier", ctx.root),
+        "--config",
+        str(ctx.root / "prettier.config.cjs"),
+        "--write" if ctx.fix else "--check",
+        "--ignore-unknown",
+    ]
+    rc, dur, out, err = _run_chunked_cmd(base, prettier_files, cwd=ctx.root)
+    return GateResult(
+        name="prettier",
+        passed=(rc == 0),
+        duration_s=dur,
+        command=[*base, f"<{len(prettier_files)} files>"],
+        stdout=out,
+        stderr=err,
+    )
+
+
+def _gate_eslint(ctx: _GateContext) -> GateResult:
+    js_files = _collect_files(ctx.addon_dirs, {".js"})
+    if not js_files:
+        return GateResult(
+            name="eslint",
+            passed=True,
+            skipped=True,
+            duration_s=0.0,
+            command=[],
+            stdout="No JS files in targets.",
+        )
+    odoo_version = get_effective_odoo_version(ctx.root)
+    base = [
+        _node_bin("eslint", ctx.root),
+        "--config",
+        str(ctx.root / "eslint.config.cjs"),
+        *(["--fix"] if ctx.fix else []),
+    ]
+    rc, dur, out, err = _run_chunked_cmd(
+        base,
+        js_files,
+        cwd=ctx.root,
+        extra_env={"ODOO_VERSION": odoo_version},
+    )
+    return GateResult(
+        name="eslint",
+        passed=(rc == 0),
+        duration_s=dur,
+        command=[*base, f"<{len(js_files)} files>"],
+        stdout=out,
+        stderr=err,
+    )
+
+
+def _gate_spec_traceability(ctx: _GateContext) -> GateResult:
+    specs_root = get_specs_dir(ctx.root)
+    spec_addons = [d for d in ctx.addon_dirs if (specs_root / f"{d.name}.md").is_file()]
+    if not spec_addons:
+        return GateResult(
+            name="spec-traceability",
+            passed=True,
+            skipped=True,
+            duration_s=0.0,
+            command=[],
+            stdout="No matching module specs found.",
+        )
+    start = time.monotonic()
+    spec_violations = []
+    for d in spec_addons:
+        spec_violations.extend(check_spec_for_addon(d.name, d, repo_root=ctx.root))
+    dur = round(time.monotonic() - start, 3)
+    return GateResult(
+        name="spec-traceability",
+        passed=not any(v.severity == "ERROR" for v in spec_violations),
+        duration_s=dur,
+        command=[ctx.python_exe, "-m", "harness.cli", "check-spec"],
+        stdout="\n".join(v.format_line() for v in spec_violations),
+        details={"violation_count": len(spec_violations)},
+    )
+
+
+ORDERED_STATIC_GATES = (
+    ("ruff-check", _gate_ruff_check),
+    ("naming-conventions", _gate_naming_conventions),
+    ("anti-gaming", _gate_anti_gaming),
+    ("odoo19-structural", _gate_structural),
+    ("ruff-format", _gate_ruff_format),
+    ("oca-checks-po", _gate_oca_po),
+    ("oca-checks-odoo-module", _gate_oca_module),
+    ("pylint-odoo", _gate_pylint_odoo),
+    ("prettier", _gate_prettier),
+    ("eslint", _gate_eslint),
+    ("spec-traceability", _gate_spec_traceability),
+)
+
+
 def run_static_gates(
     targets: Iterable[Path] = (),
     *,
     fix: bool = False,
     repo_root: Path | None = None,
+    fail_fast: bool = False,
+    only_gates: set[str] | None = None,
 ) -> list[GateResult]:
-    """Execute Stage 1 static OCA 19.0 & structural gates."""
+    """Execute Stage 1 static Odoo / OCA & structural gates (cost-ordered)."""
     root = (repo_root or get_repo_root()).resolve()
     addon_dirs = discover_addon_dirs(targets, repo_root=root)
     if not addon_dirs:
@@ -257,226 +503,21 @@ def run_static_gates(
             )
         ]
 
-    addon_args = [str(p) for p in addon_dirs]
-    python_exe = _venv_bin("python", root)
-    ruff_exe = _venv_bin("ruff", root)
-    oca_checks_exe = _venv_bin("oca-checks-odoo-module", root)
-    oca_checks_po_exe = _venv_bin("oca-checks-po", root)
-    prettier_exe = _node_bin("prettier", root)
-    eslint_exe = _node_bin("eslint", root)
-
+    ctx = _GateContext(
+        root=root,
+        addon_dirs=addon_dirs,
+        addon_args=[str(p) for p in addon_dirs],
+        fix=fix,
+        python_exe=_venv_bin("python", root),
+    )
     results: list[GateResult] = []
-
-    ruff_check_cmd = [ruff_exe, "check", "--config", str(root / ".ruff.toml")]
-    if fix:
-        ruff_check_cmd.append("--fix")
-    ruff_check_cmd.extend(addon_args)
-    rc, dur, out, err = _run_cmd(ruff_check_cmd, cwd=root)
-    results.append(
-        GateResult(
-            name="ruff-check",
-            passed=(rc == 0),
-            duration_s=dur,
-            command=ruff_check_cmd,
-            stdout=out,
-            stderr=err,
-        )
-    )
-
-    ruff_fmt_cmd = [ruff_exe, "format", "--config", str(root / ".ruff.toml")]
-    if not fix:
-        ruff_fmt_cmd.append("--check")
-    ruff_fmt_cmd.extend(addon_args)
-    rc, dur, out, err = _run_cmd(ruff_fmt_cmd, cwd=root)
-    results.append(
-        GateResult(
-            name="ruff-format",
-            passed=(rc == 0),
-            duration_s=dur,
-            command=ruff_fmt_cmd,
-            stdout=out,
-            stderr=err,
-        )
-    )
-
-    pylint_cmd = [
-        python_exe,
-        "-m",
-        "pylint",
-        "--rcfile",
-        str(root / ".pylintrc-mandatory"),
-        *addon_args,
-    ]
-    rc, dur, out, err = _run_cmd(pylint_cmd, cwd=root)
-    results.append(
-        GateResult(
-            name="pylint-odoo",
-            passed=(rc == 0),
-            duration_s=dur,
-            command=pylint_cmd,
-            stdout=out,
-            stderr=err,
-        )
-    )
-
-    oca_env = {"FIXIT_ODOO_VERSION": get_effective_odoo_version(root)}
-    oca_cmd = [oca_checks_exe, *addon_args]
-    rc, dur, out, err = _run_cmd(oca_cmd, cwd=root, extra_env=oca_env)
-    results.append(
-        GateResult(
-            name="oca-checks-odoo-module",
-            passed=(rc == 0),
-            duration_s=dur,
-            command=oca_cmd,
-            stdout=out,
-            stderr=err,
-        )
-    )
-
-    start = time.monotonic()
-    violations = check_addons(addon_dirs, repo_root=root)
-    dur = round(time.monotonic() - start, 3)
-    formatted_violations = "\n".join(v.format_line() for v in violations)
-    has_errors = any(v.severity == "ERROR" for v in violations)
-    results.append(
-        GateResult(
-            name="odoo19-structural",
-            passed=not has_errors,
-            duration_s=dur,
-            command=[python_exe, "-m", "harness.checks.odoo19_structural", *addon_args],
-            stdout=formatted_violations,
-            details={
-                "violation_count": len(violations),
-                "violations": [v.to_dict() for v in violations],
-            },
-        )
-    )
-
-    prettier_files = _collect_files(addon_dirs, PRETTIER_EXTENSIONS)
-    if prettier_files:
-        prettier_base = [
-            prettier_exe,
-            "--config",
-            str(root / "prettier.config.cjs"),
-            "--write" if fix else "--check",
-            "--ignore-unknown",
-        ]
-        rc, dur, out, err = _run_chunked_cmd(prettier_base, prettier_files, cwd=root)
-        results.append(
-            GateResult(
-                name="prettier",
-                passed=(rc == 0),
-                duration_s=dur,
-                command=[*prettier_base, f"<{len(prettier_files)} files>"],
-                stdout=out,
-                stderr=err,
-            )
-        )
-    else:
-        results.append(
-            GateResult(
-                name="prettier",
-                passed=True,
-                skipped=True,
-                duration_s=0.0,
-                command=[],
-                stdout="No XML/JS/CSS/JSON/YAML files in targets.",
-            )
-        )
-
-    js_files = _collect_files(addon_dirs, {".js"})
-    if js_files:
-        odoo_version = get_effective_odoo_version(root)
-        eslint_base = [
-            eslint_exe,
-            "--config",
-            str(root / "eslint.config.cjs"),
-            *(["--fix"] if fix else []),
-        ]
-        rc, dur, out, err = _run_chunked_cmd(
-            eslint_base,
-            js_files,
-            cwd=root,
-            extra_env={"ODOO_VERSION": odoo_version},
-        )
-        results.append(
-            GateResult(
-                name="eslint",
-                passed=(rc == 0),
-                duration_s=dur,
-                command=[*eslint_base, f"<{len(js_files)} files>"],
-                stdout=out,
-                stderr=err,
-            )
-        )
-    else:
-        results.append(
-            GateResult(
-                name="eslint",
-                passed=True,
-                skipped=True,
-                duration_s=0.0,
-                command=[],
-                stdout="No JS files in targets.",
-            )
-        )
-
-    po_files = _collect_files(addon_dirs, {".po", ".pot"})
-    if po_files:
-        po_base = [oca_checks_po_exe, *(["--fix"] if fix else [])]
-        rc, dur, out, err = _run_chunked_cmd(po_base, po_files, cwd=root)
-        results.append(
-            GateResult(
-                name="oca-checks-po",
-                passed=(rc == 0),
-                duration_s=dur,
-                command=[*po_base, f"<{len(po_files)} files>"],
-                stdout=out,
-                stderr=err,
-            )
-        )
-    else:
-        results.append(
-            GateResult(
-                name="oca-checks-po",
-                passed=True,
-                skipped=True,
-                duration_s=0.0,
-                command=[],
-                stdout="No .po/.pot files in targets.",
-            )
-        )
-
-    specs_root = get_specs_dir(root)
-    spec_addons = [d for d in addon_dirs if (specs_root / f"{d.name}.md").is_file()]
-    if spec_addons:
-        start = time.monotonic()
-        spec_violations = []
-        for d in spec_addons:
-            spec_violations.extend(check_spec_for_addon(d.name, d, repo_root=root))
-        dur = round(time.monotonic() - start, 3)
-        results.append(
-            GateResult(
-                name="spec-traceability",
-                passed=not any(v.severity == "ERROR" for v in spec_violations),
-                duration_s=dur,
-                command=[python_exe, "-m", "harness.cli", "check-spec"],
-                stdout="\n".join(v.format_line() for v in spec_violations),
-                details={"violation_count": len(spec_violations)},
-            )
-        )
-    else:
-        results.append(
-            GateResult(
-                name="spec-traceability",
-                passed=True,
-                skipped=True,
-                duration_s=0.0,
-                command=[],
-                stdout="No matching module specs found.",
-            )
-        )
-
+    for gate_name, fn in ORDERED_STATIC_GATES:
+        if only_gates is not None and gate_name not in only_gates:
+            continue
+        res = fn(ctx)
+        results.append(res)
+        if fail_fast and not res.passed:
+            break
     return results
 
 
@@ -501,7 +542,7 @@ def run_runtime_gate(
     keep_db: bool = False,
     repo_root: Path | None = None,
 ) -> list[GateResult]:
-    """Run Odoo 19 Docker install + test-enable + optional upgrade verification."""
+    """Run Odoo Docker install + test-enable + optional upgrade verification."""
     root = (repo_root or get_repo_root()).resolve()
     compose_file = root / "docker" / "docker-compose.yml"
     docker_ok, docker_msg = check_docker_daemon(root)
@@ -517,12 +558,24 @@ def run_runtime_gate(
             )
         ]
 
+    odoo_ver = get_effective_odoo_version(root)
+    docker_env = {
+        "ODOO_BASE_IMAGE": os.environ.get("ODOO_BASE_IMAGE") or f"odoo:{odoo_ver}"
+    }
+    without_demo_flag = (
+        "--without-demo=True"
+        if version_tuple(odoo_ver) >= (19, 0)
+        else "--without-demo=all"
+    )
+
     results: list[GateResult] = []
     compose_base = ["docker", "compose", "-f", str(compose_file), "--profile", "test"]
     test_db = f"test_{module_name}_{int(time.time())}"
 
     build_cmd = [*compose_base, "build", "odoo-test"]
-    rc_b, dur_b, out_b, err_b = _run_cmd(build_cmd, cwd=root, timeout=600)
+    rc_b, dur_b, out_b, err_b = _run_cmd(
+        build_cmd, cwd=root, timeout=600, extra_env=docker_env
+    )
     results.append(
         GateResult(
             name="docker-test-build",
@@ -537,7 +590,7 @@ def run_runtime_gate(
         return results
 
     up_cmd = [*compose_base, "up", "-d", "--wait", "db-test"]
-    rc, dur, out, err = _run_cmd(up_cmd, cwd=root, timeout=120)
+    rc, dur, out, err = _run_cmd(up_cmd, cwd=root, timeout=120, extra_env=docker_env)
     results.append(
         GateResult(
             name="docker-db-test-up",
@@ -570,9 +623,11 @@ def run_runtime_gate(
             "--test-enable",
             "--stop-after-init",
             "--log-level=test",
-            "--without-demo=True",
+            without_demo_flag,
         ]
-        rc, dur, out, err = _run_cmd(install_cmd, cwd=root, timeout=300)
+        rc, dur, out, err = _run_cmd(
+            install_cmd, cwd=root, timeout=300, extra_env=docker_env
+        )
         combined = f"{out}\n{err}"
         test_counts = [int(m.group(1)) for m in TEST_SUMMARY_RE.finditer(combined)]
         total_tests = sum(test_counts)
@@ -587,6 +642,7 @@ def run_runtime_gate(
                 stdout=out,
                 stderr=err,
                 details={
+                    "odoo_version": odoo_ver,
                     "test_db": test_db,
                     "tests_executed": total_tests,
                     "log_failures": len(log_failures),
@@ -611,7 +667,9 @@ def run_runtime_gate(
                 "--stop-after-init",
                 "--log-level=warn",
             ]
-            rc_u, dur_u, out_u, err_u = _run_cmd(upgrade_cmd, cwd=root, timeout=240)
+            rc_u, dur_u, out_u, err_u = _run_cmd(
+                upgrade_cmd, cwd=root, timeout=240, extra_env=docker_env
+            )
             up_combined = f"{out_u}\n{err_u}"
             up_failures = FAIL_LINE_RE.findall(up_combined)
             results.append(

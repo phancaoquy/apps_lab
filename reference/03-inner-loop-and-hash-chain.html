@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Inner Loop &amp; SHA-256 Chain — Reference 03</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body>
+  <main>
+    <header class="doc-header">
+      <p class="kicker">Quick Reference · Reference 03</p>
+      <h1>Inner Loop Hooks &amp; SHA-256 Chain of Custody</h1>
+      <p class="subtitle">Direct mapping to <code>04_inner_loop_sequence.mmd</code> and <code>05_contract_lineage_erd.mmd</code></p>
+      <nav class="breadcrumbs">
+        <a href="../lessons/0003-vong-lap-trong-va-chuoi-khoa-bam.html">Lesson 0003: Inner Loop &amp; Hash Chain</a>
+        <span>·</span>
+        <a href="02-three-layer-architecture.html">Reference 02: 3 Layers &amp; FSM</a>
+        <span>·</span>
+        <a href="../MISSION.md">Mission</a>
+      </nav>
+    </header>
+
+    <h2>1. Data Contract Chain &amp; SHA-256 Anchors (<code>05_contract_lineage_erd.mmd</code>)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Branch</th>
+          <th>JSON / JSONL Contract</th>
+          <th>Upstream Cryptographic Anchor</th>
+          <th>Guarantee Enforced</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>AADR-01</code></td>
+          <td><code>ac_contract.json</code> + <code>approval_lock.json</code></td>
+          <td><code>artifact_hashes_sha256</code></td>
+          <td>Seals spec, <code>.mmd</code> diagrams, <code>ui_tier</code>, <code>AC-XX</code> DAG, and <code>tests/golden/</code> at <code>HITL-1</code>.</td>
+        </tr>
+        <tr>
+          <td><code>AADR-02</code></td>
+          <td><code>design_tokens.json</code> / <code>xml_layout_spec.json</code></td>
+          <td><code>approval_lock_sha256</code> + <code>base_source_sha256</code></td>
+          <td>Binds SCSS tokens / <code>XML-LAYOUT-001..010</code> to the locked spec.</td>
+        </tr>
+        <tr>
+          <td><code>AADR-03</code></td>
+          <td><code>dep_manifest.json</code></td>
+          <td><code>approval_lock_sha256</code> + <code>core_sources_sha256</code></td>
+          <td>Proves <code>01_base/</code> RO integrity, acyclic manifests, and whitelisted PyPI deps.</td>
+        </tr>
+        <tr>
+          <td><code>AADR-04</code></td>
+          <td><code>static_gate.json</code> + <code>exec_audit.jsonl</code></td>
+          <td><code>dep_manifest_sha256</code> + <code>commit_sha</code></td>
+          <td>Logs every hooked tool call; prevents Workers from forging static verdicts.</td>
+        </tr>
+        <tr>
+          <td><code>AADR-05</code></td>
+          <td><code>proof_state.json</code></td>
+          <td><code>static_gate_sha256</code> + <code>design_tokens_sha256</code> + <code>commit_sha</code></td>
+          <td><code>FAIL</code> compressed &lt; 250 tokens (1 <code>active_goal</code>); <code>PROVED</code> records 2x idempotency.</td>
+        </tr>
+        <tr>
+          <td><code>AADR-06</code></td>
+          <td><code>REVIEW_REPORT.md</code> + <code>review_decision.json</code></td>
+          <td><code>proof_state_sha256</code> + <code>commit_sha</code></td>
+          <td>A 1-byte code or proof change automatically invalidates prior human approval.</td>
+        </tr>
+        <tr>
+          <td><code>AADR-08</code></td>
+          <td><code>module_releases.jsonl</code> + <code>&lt;ver&gt;.facts.json</code> + <code>git_tag</code></td>
+          <td><code>prev_hash</code>/<code>entry_hash</code> + <code>source_commit_sha</code></td>
+          <td>Dual baseline (ledger + snapshot + annotated tag) without circular hashing.</td>
+        </tr>
+        <tr>
+          <td><code>AADR-07</code></td>
+          <td><code>deploy_receipt.json</code></td>
+          <td><code>review_decision_sha256</code> + <code>deployed_commit_sha</code></td>
+          <td>Confirms Release Commit Bridge, run-2 <code>changed == 0</code>, and 100% smoke probes.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>2. Synchronous Hook Chain in the Inner Loop (<code>04_inner_loop_sequence.mmd</code>)</h2>
+    <ol>
+      <li><strong>Pre-flight:</strong> <code>FSM</code> invokes <code>guard-freeze --strict-lock</code> before issuing 1 <code>active_goal</code>.</li>
+      <li><strong>PreToolUse (<code>pre_tool_guard.py</code>):</strong> Inspects each tool call; denies touches to <code>IMMUTABLE</code>/<code>RO</code> paths, mismatched <code>ui_tier</code>, missing <code>AADR-02</code> artifacts, or dangerous shell commands, appending to <code>exec_audit.jsonl</code>.</li>
+      <li><strong>PostToolUse (<code>post_edit_lint.py</code>):</strong> Fires immediately after file writes (<code>odl</code>, <code>ruff</code>, AST, <code>XML-LAYOUT</code>, token lint), updating <code>static_gate.json</code>.</li>
+      <li><strong>Stop Hook (<code>stop_gate.py</code>):</strong> Runs <code>verify --ac ID --fail-fast --format=goal</code> (including <code>DOCS-*</code>). If <code>remaining_goals &gt; 0</code>, blocks early stop with a &lt; 250-token Delta JSON.</li>
+      <li><strong>Post-Worker Seal:</strong> Re-runs <code>guard-freeze</code> and Outer Tree-Diff Fence before <code>git commit</code>, then advances to <code>AADR-05</code> on that exact <code>commit_sha</code>.</li>
+    </ol>
+
+    <footer class="doc-footer">
+      <p>Source diagrams: <a href="../docs/05_workflows/agentic_arch/04_inner_loop_sequence.mmd"><code>04_inner_loop_sequence.mmd</code></a> &amp; <a href="../docs/05_workflows/agentic_arch/05_contract_lineage_erd.mmd"><code>05_contract_lineage_erd.mmd</code></a>.</p>
+    </footer>
+  </main>
+</body>
+</html>

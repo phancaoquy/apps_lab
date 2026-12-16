@@ -78,6 +78,21 @@ SOURCE_TEMPLATES: list[tuple[str, str, str]] = [
         "https://www.odoo.com/documentation/{ver}/developer/reference/backend/module.html",
     ),
     (
+        "backend_views",
+        "Odoo {ver} View Architectures Reference",
+        "https://www.odoo.com/documentation/{ver}/developer/reference/user_interface/view_architectures.html",
+    ),
+    (
+        "backend_reports",
+        "Odoo {ver} QWeb Reports Reference",
+        "https://www.odoo.com/documentation/{ver}/developer/reference/backend/reports.html",
+    ),
+    (
+        "backend_translations",
+        "Odoo {ver} Translating Modules Reference",
+        "https://www.odoo.com/documentation/{ver}/developer/howtos/translations.html",
+    ),
+    (
         "frontend_owl",
         "Odoo {ver} OWL Components Reference",
         "https://www.odoo.com/documentation/{ver}/developer/reference/frontend/owl_components.html",
@@ -326,7 +341,7 @@ def crawl_standards_references(
             snapshots[sid] = sha
             corpus_parts.append(text)
             fetched += 1
-        except Exception as exc:  # noqa: BLE001
+        except (OSError, ValueError, RuntimeError) as exc:
             failed[sid] = str(exc)
 
     data["last_synced_utc"] = datetime.now(UTC).isoformat()
@@ -375,19 +390,39 @@ def _compute_profile_diff(
 
 
 def update_pylint_valid_version(repo_root: Path, version: str) -> bool:
-    """Update `valid-odoo-versions=<version>` in `.pylintrc-mandatory` when present."""
-    rc_path = repo_root / ".pylintrc-mandatory"
-    if not rc_path.is_file():
+    """Update `valid-odoo-versions=<version>` in `.pylintrc-mandatory` and `.pylintrc`."""
+    changed = False
+    for name in (".pylintrc-mandatory", ".pylintrc"):
+        rc_path = repo_root / name
+        if not rc_path.is_file():
+            continue
+        original = rc_path.read_text(encoding="utf-8")
+        updated = re.sub(
+            r"(?m)^valid-odoo-versions\s*=.*$",
+            f"valid-odoo-versions={version}",
+            original,
+        )
+        if updated != original:
+            rc_path.write_text(updated, encoding="utf-8", newline="\n")
+            changed = True
+    return changed
+
+
+def update_pyproject_odoo_version(repo_root: Path, version: str) -> bool:
+    """Update `[tool.odoo-lint] target-version` in `pyproject.toml` when present."""
+    pp_path = repo_root / "pyproject.toml"
+    if not pp_path.is_file():
         return False
-    original = rc_path.read_text(encoding="utf-8")
+    original = pp_path.read_text(encoding="utf-8")
     updated = re.sub(
-        r"(?m)^valid-odoo-versions\s*=.*$",
-        f"valid-odoo-versions={version}",
+        r'(?ms)(\[tool\.odoo-lint\][^\[]*?^\s*target-version\s*=\s*)["\'][^"\']*["\']',
+        rf'\g<1>"{version}"',
         original,
+        count=1,
     )
     if updated == original:
         return False
-    rc_path.write_text(updated, encoding="utf-8", newline="\n")
+    pp_path.write_text(updated, encoding="utf-8", newline="\n")
     return True
 
 
@@ -466,7 +501,8 @@ def sync_standards(
         yaml.safe_load(profile_path.read_text(encoding="utf-8")) or {},
     )
 
-    base_caps = probe_base_capabilities(get_base_dir(root))
+    cfg = load_harness_config(root)
+    base_caps = probe_base_capabilities(get_base_dir(root, cfg))
     crawl = crawl_standards_references(target_ver, root, opts=opts, fetcher=fetcher)
 
     diffs = (
@@ -487,6 +523,7 @@ def sync_standards(
         )
         update_config_odoo_version(root, target_ver)
         update_pylint_valid_version(root, target_ver)
+        update_pyproject_odoo_version(root, target_ver)
 
     return SyncReport(
         version=target_ver,

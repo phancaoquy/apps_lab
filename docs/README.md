@@ -1,6 +1,6 @@
 # Repository Map — `apps_lab`
 
-`apps_lab` is a deterministic **Odoo 19.0 (Community / Enterprise) Coding Agent Harness** and OCA module workspace.
+`apps_lab` is a deterministic, version-generic **Odoo (Community / Enterprise) Coding Agent Harness** and OCA module workspace (active version auto-detected from `01_base/`).
 
 ## Authoritative Sources
 
@@ -11,8 +11,8 @@
 | Invariant encoding (Ratchet) pattern | [`docs/patterns/encoding-invariants.md`](patterns/encoding-invariants.md) | Harness Core |
 | Coding & architectural standards | [`CODING_STANDARDS.md`](../CODING_STANDARDS.md) | Harness Core |
 | Harness foundation & gate configuration | [`harness/config.yaml`](../harness/config.yaml) | Harness Core |
-| Upstream Odoo 19 Community core | `01_base/community/` | **READ-ONLY** (gitignored) |
-| Optional Odoo 19 Enterprise core | `01_base/enterprise/` | **READ-ONLY** (gitignored) |
+| Upstream Odoo Community core | `01_base/community/` | **READ-ONLY** (gitignored; version detected from `release.py`) |
+| Optional Odoo Enterprise core | `01_base/enterprise/` | **READ-ONLY** (gitignored) |
 | Reusable OCA product addons | `02_modules/apps/` | Consumer workspace |
 | Project-specific customizations | `02_modules/custom/` | Consumer workspace |
 | `00` Raw human requirement inputs | [`docs/00_raw_inputs/`](00_raw_inputs/README.md) | **READ-ONLY** consumer input |

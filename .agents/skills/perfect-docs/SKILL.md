@@ -1,6 +1,10 @@
 ---
 name: perfect-docs
-description: "The target state for a library's documentation site: quick starts, Learn, Guides and Reference, one home per fact, concepts taught in learning-graph order, every code example checked against the source, every export covered, rigorous cross-links, redirects for every moved URL. Use when writing, restructuring or auditing a docs site, deciding where a piece of documentation belongs, or adding a check that keeps docs true to the code."
+description: 'The target state for a library''s documentation site: quick starts, Learn, Guides and Reference, one home per fact, concepts taught in learning-graph order, every code example checked against the source, every export covered, rigorous cross-links, redirects for every moved URL. Use when writing, restructuring or auditing a docs site, deciding where a piece of documentation belongs, or adding a check that keeps docs true to the code.'
+metadata:
+  owner_layer: doc-pipeline
+  portability: generic+agy
+  language: en
 ---
 
 # Perfect Docs
@@ -64,3 +68,10 @@ Each runs in CI and fails the build on a violation.
 5. **Redirects**: every page or anchor that leaves the URL list has a redirect or alias. See [`links.md`](links.md).
 
 What no check can judge (reading order, the problem each section opens with, the prose) is the job of the **style review** in [`style.md`](style.md).
+
+## Apps Lab `doc-pipeline` Contract (`AADR-08` / `AADR-09`)
+
+When operating inside `apps_lab`'s `doc-pipeline` plugin:
+- Ground every module fact strictly in machine-generated `facts.json`, `index.json`, `tech_spec.v1.json`, and `.harness/evidence/<TASK-ID>/` (never invent APIs from memory or raw `.md` dumps).
+- Keep module documentation inside OCA standard files (`readme/*.md` rendered deterministically via `oca-gen-addon-readme` into `README.rst`, `HISTORY.md`), `REFERENCE.md`, and `docs/user-guide/*.md`.
+- Respect `PLUG-006`: never hand-edit deterministic `README.rst` or `docs/technical/*.md` build outputs, and never leave unsolicited scratch `.md`/`.txt` files inside `02_modules/`.

@@ -1,4 +1,4 @@
-name: CI Stage 2 (Docker Odoo 19 Runtime)
+name: CI Stage 2 (Docker Odoo Runtime)
 
 on:
   workflow_dispatch:
@@ -64,7 +64,7 @@ jobs:
         run: |
           echo "No Odoo addon modules under 02_modules/ matched this change; Stage 2 skipped cleanly." >> "${GITHUB_STEP_SUMMARY}"
 
-      - name: Verify modules with Stage 2 Docker Odoo 19 runtime
+      - name: Verify modules with Stage 2 Docker Odoo runtime
         if: steps.modules.outputs.list != ''
         shell: bash
         run: |
@@ -83,6 +83,6 @@ jobs:
         if: always() && steps.modules.outputs.list != ''
         uses: actions/upload-artifact@v4
         with:
-          name: odoo19-stage2-evidence
+          name: odoo-stage2-evidence
           path: .harness/evidence/
           if-no-files-found: ignore

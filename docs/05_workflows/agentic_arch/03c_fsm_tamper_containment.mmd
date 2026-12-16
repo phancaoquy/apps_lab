@@ -1,0 +1,36 @@
+---
+config:
+  theme: base
+  look: classic
+  layout: dagre
+  htmlLabels: true
+  useMaxWidth: false
+  themeVariables:
+    lineColor: "#475569"
+    edgeLabelBackground: "#ffffff"
+  state:
+    nodeSpacing: 32
+    rankSpacing: 46
+    padding: 14
+    dividerMargin: 10
+---
+stateDiagram-v2
+    accTitle: Orchestrator FSM Tamper and Abort Containment
+    accDescr: L2 split showing composite ACTIVE_PIPELINE and CIRCUIT_OPEN transitions into TAMPER_ABORT and ABORTED.
+    %% SSOT: harness/aadr_pipeline_contracts.yaml | Role: split | Parent: 03_orchestrator_fsm.mmd | Level: L2
+    direction TB
+
+    [*] --> ACTIVE_PIPELINE : start
+    ACTIVE_PIPELINE --> TAMPER_ABORT : guard/fence (exit 30)
+    CIRCUIT_OPEN --> TAMPER_ABORT : tamper
+    ACTIVE_PIPELINE --> ABORTED : fsm abort
+    CIRCUIT_OPEN --> ABORTED : abort/cap
+    TAMPER_ABORT --> ABORTED : cleanup
+    ABORTED --> [*]
+
+    classDef control fill:#e8f1fb,stroke:#2b5d8f,color:#102a43
+    classDef warn fill:#fde8e8,stroke:#b02a2a,color:#5c1010
+    classDef muted fill:#f1f3f5,stroke:#5b6470,color:#1f2937
+    class ACTIVE_PIPELINE control
+    class CIRCUIT_OPEN,TAMPER_ABORT warn
+    class ABORTED muted

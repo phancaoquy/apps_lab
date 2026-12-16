@@ -1,0 +1,32 @@
+---
+config:
+  theme: base
+  look: classic
+  layout: dagre
+  htmlLabels: true
+  useMaxWidth: false
+  themeVariables:
+    lineColor: "#475569"
+    edgeLabelBackground: "#ffffff"
+  er:
+    layoutDirection: TB
+    entityPadding: 12
+    nodeSpacing: 30
+    rankSpacing: 45
+    fontSize: 13
+---
+erDiagram
+    accTitle: Contract Lineage Extension and Release ERD
+    accDescr: L2 split showing waivers, design contract, i18n report, release facts, git tag, and index relationships without duplicating core edges.
+    %% SSOT: docs/01_requirements/agentic-harness-requirements.md | Role: split | Parent: 05_contract_lineage_erd.mmd | Level: L2
+    direction TB
+
+    SQLITE_TASKS ||--o{ SQLITE_SCOPE_LOCKS : "unit lock"
+    SQLITE_TASKS ||--o{ AADR00_PLUGIN_RESULT : "verifier results"
+    AADR03_APPROVED_DEPENDENCIES ||--o{ AADR03_DEP_MANIFEST : "approved allowlist"
+    AADR02_DESIGN_CONTRACT |o--o{ AADR05_PROOF_STATE : "design hash"
+    AADR10_I18N_REPORT |o--o| AADR05_PROOF_STATE : "i18n report hash"
+    AADR10_I18N_REPORT |o--o{ AADR08_MODULE_RELEASES : "po delta -> patch"
+    AADR08_MODULE_RELEASES ||--o| AADR08_RELEASE_FACTS : "optional facts hash"
+    AADR08_RELEASE_FACTS }o--|| AADR08_INDEX : "aggregated into index"
+    AADR08_MODULE_RELEASES ||--|| AADR08_GIT_TAG : "tag -> R"

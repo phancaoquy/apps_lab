@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>3-Layer Trust Architecture &amp; FSM Exit Codes — Reference 02</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body>
+  <main>
+    <header class="doc-header">
+      <p class="kicker">Quick Reference · Reference 02</p>
+      <h1>Three Trust Layers &amp; Thin FSM Exit Codes</h1>
+      <p class="subtitle">Direct mapping to <code>01_system_architecture.mmd</code> and <code>03_orchestrator_fsm.mmd</code></p>
+      <nav class="breadcrumbs">
+        <a href="../lessons/0002-kien-truc-3-tang-tin-cay-va-thin-fsm.html">Lesson 0002: 3 Trust Layers &amp; Thin FSM</a>
+        <span>·</span>
+        <a href="01-agentic-harness-glossary.html">Reference 01: Glossary</a>
+        <span>·</span>
+        <a href="../MISSION.md">Mission</a>
+      </nav>
+    </header>
+
+    <h2>1. Four Authority Zones in <code>01_system_architecture.mmd</code></h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Layer / Zone</th>
+          <th>Nature</th>
+          <th>Ultimate Authority</th>
+          <th>Key Components</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Layer 0: Human Control Plane</strong></td>
+          <td><em>Ground Truth Authority</em></td>
+          <td>Finalizes post-BPMN scope, signs HITL approvals, seals Harness hashes</td>
+          <td><code>docs/00_raw_inputs/</code>, <code>approve spec</code>, <code>HITL-4</code>, <code>HITL-5 release</code>, <code>HARNESS_LOCK.sha256</code></td>
+        </tr>
+        <tr>
+          <td><strong>Layer 2: Thin Orchestrator FSM</strong></td>
+          <td>Deterministic Coordinator (0 LLM)</td>
+          <td>Drives task lifecycle, holds <code>Scope Lock</code>, dispatches 1 AC per step</td>
+          <td><code>odoo-harness fsm</code>, SQLite (<code>tasks</code>, <code>scope_locks</code>, <code>transitions</code>), <code>Delta Prompt (&lt; 250 tokens)</code></td>
+        </tr>
+        <tr>
+          <td><strong>Layer 1: Trusted Kernel</strong></td>
+          <td>Static &amp; Runtime Sensors (0 Token)</td>
+          <td>Blocks out-of-scope writes, issues <code>PASS/FAIL</code>, renders one-way reports</td>
+          <td><code>guard-freeze</code>, <code>validate-contract</code>, <code>PreToolUse</code>, <code>PostToolUse</code>, <code>Stop/Verifier</code>, <code>AADR-02/03/06/08</code></td>
+        </tr>
+        <tr>
+          <td><strong>Untrusted Tactic Generator</strong></td>
+          <td>Probabilistic Worker LLM</td>
+          <td>Proposes code edits strictly inside a single locked Git Worktree</td>
+          <td><code>agy</code> / Claude Code / S3 Paseo+SLP (isolated from lock &amp; approval rights)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>2. Deterministic Thin FSM Exit Codes (<code>03_orchestrator_fsm.mmd</code>)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Exit Code</th>
+          <th>Terminal State</th>
+          <th>Trigger Condition</th>
+          <th>Next Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>0</code></td>
+          <td><strong>DONE</strong></td>
+          <td>Idempotent <code>AADR-07</code> deploy verified (<code>changed=0</code>, 100% probes)</td>
+          <td>Release <code>SQLITE_SCOPE_LOCKS</code>; emit <code>deploy_receipt.json</code>.</td>
+        </tr>
+        <tr>
+          <td><code>10</code></td>
+          <td><strong>PAUSED_HITL</strong></td>
+          <td>Awaiting human sign-off (<code>AADR-01</code>, <code>AADR-06</code>, or <code>HITL-5 release</code>)</td>
+          <td>Wait for Human review/approval, then run <code>fsm resume</code>.</td>
+        </tr>
+        <tr>
+          <td><code>20</code></td>
+          <td><strong>CIRCUIT_OPEN</strong></td>
+          <td>Retries exhausted (<code>attempt &gt; max_retries</code>), <code>AADR-02/03</code> failure, or deploy rollback</td>
+          <td>Halt loop; hand off diff + goal summary to Human reviewer.</td>
+        </tr>
+        <tr>
+          <td><code>30</code></td>
+          <td><strong>TAMPER_ABORT</strong></td>
+          <td><code>guard-freeze --strict-lock</code> or Outer Diff Fence detects unauthorized edit</td>
+          <td><code>git reset --hard</code> worktree; lock terminal state for investigation.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <footer class="doc-footer">
+      <p>Source diagrams: <a href="../docs/05_workflows/agentic_arch/01_system_architecture.mmd"><code>01_system_architecture.mmd</code></a> &amp; <a href="../docs/05_workflows/agentic_arch/03_orchestrator_fsm.mmd"><code>03_orchestrator_fsm.mmd</code></a>.</p>
+    </footer>
+  </main>
+</body>
+</html>

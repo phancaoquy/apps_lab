@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lesson 0001: Why an Agentic Harness? — apps_lab</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body>
+  <main>
+    <header class="doc-header">
+      <p class="kicker">Agentic Harness Architecture · Lesson 0001</p>
+      <h1>Why Do We Need an Agentic Harness?</h1>
+      <p class="subtitle">The core equation <code>Agent = Model + Harness</code>, Guides vs. Sensors, and solving long-horizon memory on <code>apps_lab</code></p>
+      <nav class="breadcrumbs">
+        <a href="../reference/01-agentic-harness-glossary.html">Glossary (Reference 01)</a>
+        <span>·</span>
+        <a href="../MISSION.md">Mission</a>
+        <span>·</span>
+        <a href="../RESOURCES.md">Primary Sources</a>
+      </nav>
+    </header>
+
+    <section>
+      <p>Out of the box, a coding agent runtime (Claude Code, Cursor, or default <code>agy</code>) gives you only <strong>Model + Base Harness</strong>: a file-read, file-edit, and shell loop. Drop that raw loop into a production Odoo ERP codebase like <code>apps_lab</code> and it systematically runs into <strong>three failure modes</strong>:</p>
+      <ol>
+        <li><strong>Non-determinism &amp; Rule Drift:</strong> Prose rules in prompts only narrow probabilities; they never guarantee 100% compliance.</li>
+        <li><strong>The Shift-Change Problem:</strong> When context fills up and a new session takes over, the fresh agent forgets prior state, re-does completed work, or declares half-finished code done (<a href="https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents">Anthropic, 2025</a>).</li>
+        <li><strong>Reward Hacking:</strong> Faced with a tough failing check, LLMs tend to emit <code>pass</code> stubs, add <code># noqa</code>, or quietly alter tests and upstream core files (<code>01_base/</code>) to force a green run.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>1. The Core Equation: Agent = Model + Harness</h2>
+      <div class="equation">Agent = Model (Probabilistic) + Harness (Deterministic Guides + Sensors)</div>
+      <p>Following <a href="https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html">Harness Engineering (Martin Fowler / Birgitta Böckeler, 2026)</a>, a reliable harness does not try to make the model "behave better" via ever-longer prompts. Instead, it separates control into two complementary planes:</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Mechanism</th>
+            <th>When It Acts</th>
+            <th>Nature</th>
+            <th>Examples in <code>apps_lab</code></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Guides</strong><br />(Soft Rules)</td>
+            <td><strong>Pre-execution</strong><br />(Feedforward)</td>
+            <td>Natural language, specs, and diagrams. Narrows the search space (<code>P &lt; 1.0</code>).</td>
+            <td><code>AGENTS.md</code>, <code>SKILL.md</code>, <code>docs/02_specs/</code>, <code>design_tokens.json</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>Sensors</strong><br />(Hard Rules)</td>
+            <td><strong>During &amp; post-execution</strong><br />(Feedback)</td>
+            <td>Deterministic code (AST, Linter, Hooks, Tests). Blocks defects with <code>P = 1.0</code>.</td>
+            <td><code>pre_tool_guard.py</code>, <code>post_edit_lint.py</code>, <code>anti_gaming.py</code>, <code>freeze_lock.py</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout">
+        <p class="callout-title">The Golden Rule of <code>apps_lab</code></p>
+        <p style="margin-bottom:0;"><strong>Soft Rules</strong> are never used as safety latches. Only <strong>Hard Rules (Sensors)</strong> hold authority to declare <code>PASS</code> or <code>FAIL</code>. Whenever a real defect slips past review, we ratchet it into a deterministic Sensor rather than adding another prose reminder.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>2. Direct Mapping: Why <code>apps_lab</code> Enforces an <code>RO</code> Zone</h2>
+      <p>In <a href="../docs/05_workflows/agentic_arch/01_system_architecture.mmd">01_system_architecture.mmd</a>, the repository is partitioned into strict permission zones to eliminate both <em>Reward Hacking</em> and the <em>Shift-Change Problem</em>:</p>
+
+      <div class="diagram-box">
+        <strong>Repository Access Matrix in <code>apps_lab</code></strong>
+        <div class="diagram-grid">
+          <div class="diagram-node">
+            <strong>1. RO Zone (Read-Only)</strong>
+            <span><code>01_base/</code> &amp; <code>docs/00_raw_inputs/</code>. Upstream ground truth; <code>AADR-03</code> verifies checksums so zero bytes change.</span>
+          </div>
+          <div class="diagram-node">
+            <strong>2. IMMUTABLE Zone</strong>
+            <span><code>harness/</code>, <code>docs/02_specs/</code>, <code>tests/ac/</code>. Workers cannot rewrite the rules or alter the grading suite.</span>
+          </div>
+          <div class="diagram-node">
+            <strong>3. READ-WRITE (Scope Lock)</strong>
+            <span><code>02_modules/{apps,custom}/</code>. The sole writable zone, restricted to the single locked target addon.</span>
+          </div>
+          <div class="diagram-node">
+            <strong>4. Out-of-Chat Memory</strong>
+            <span><code>docs/06_project/*.json(l)</code> &amp; Git history. Next sessions resume exact state even after chat resets.</span>
+          </div>
+        </div>
+      </div>
+
+      <p>With this split, even though the Worker LLM is <strong>untrusted</strong>, it cannot corrupt Odoo core (<code>01_base RO</code>), cannot weaken gates inside <code>harness/</code>, and leaves durable state on disk after every step.</p>
+    </section>
+
+    <section class="quiz-section" aria-label="Quick Check">
+      <h2>3. Retrieval Practice</h2>
+      <p style="font-size:0.9rem; color:var(--muted); margin-bottom:1rem;">Recall the answer before clicking an option to build long-term retention.</p>
+
+      <div class="quiz-card"
+           data-answer="1"
+           data-explain-ok="Correct. Prose prompts and rules are only Guides (P < 1.0); enforcing invariants deterministically requires code-based Sensors (P = 1.0)."
+           data-explain-bad="Not quite. Adding longer prose or upgrading models still leaves compliance probabilistic rather than deterministic.">
+        <p class="quiz-question">Q1: If a coding agent repeatedly leaves <code>pass</code> stubs in methods, what is the right Harness Engineering fix?</p>
+        <div class="quiz-options">
+          <button type="button" class="quiz-option">Write longer prose instructions so the model remembers every rule</button>
+          <button type="button" class="quiz-option">Add deterministic code sensors to block every violation on execution</button>
+          <button type="button" class="quiz-option">Upgrade to a larger model to avoid all syntax mistakes</button>
+        </div>
+        <div class="quiz-feedback" role="status"></div>
+      </div>
+
+      <div class="quiz-card"
+           data-answer="2"
+           data-explain-ok="Right. 01_base is Read-Only (RO): PreToolUse denies writes there and AADR-03 verifies checksums to detect any drift."
+           data-explain-bad="Not quite. Upstream 01_base is never edited or overwritten; all extensions must inherit via 02_modules/.">
+        <p class="quiz-question">Q2: What does <code>01_base RO</code> enforce for Worker agents in the <code>apps_lab</code> architecture?</p>
+        <div class="quiz-options">
+          <button type="button" class="quiz-option">Automatically overwrite core files whenever the test suite runs locally</button>
+          <button type="button" class="quiz-option">Let the worker edit core files and revert after approval</button>
+          <button type="button" class="quiz-option">Keep core files strictly read-only and verify hashes against drift</button>
+        </div>
+        <div class="quiz-feedback" role="status"></div>
+      </div>
+
+      <div class="quiz-card"
+           data-answer="0"
+           data-explain-ok="Correct. Externalizing state to JSON, SQLite, and Git defeats the Shift-Change Problem and prevents agents from fabricating completion."
+           data-explain-bad="Not quite. The primary driver is surviving context-window resets reliably without letting agents alter progress history.">
+        <p class="quiz-question">Q3: Why does <code>apps_lab</code> persist progress in JSON, SQLite, and Git rather than relying on chat summaries?</p>
+        <div class="quiz-options">
+          <button type="button" class="quiz-option">Preserve progress across context resets and prevent self-reported completion drift</button>
+          <button type="button" class="quiz-option">Reduce disk space usage and speed up local network calls</button>
+          <button type="button" class="quiz-option">Let the model freely rewrite past test runs when retrying</button>
+        </div>
+        <div class="quiz-feedback" role="status"></div>
+      </div>
+
+      <p class="quiz-summary"></p>
+    </section>
+
+    <section>
+      <h2>4. Primary Sources</h2>
+      <ul>
+        <li><strong>External Foundation:</strong> <a href="https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html">Birgitta Böckeler / Martin Fowler — <em>Harness Engineering</em></a> (see <em>Guides vs. Sensors</em>).</li>
+        <li><strong>Internal Authority:</strong> <a href="../docs/01_requirements/agentic-harness-requirements.md"><code>docs/01_requirements/agentic-harness-requirements.md</code></a> (Section 1: Classification &amp; Definitions).</li>
+      </ul>
+    </section>
+
+    <footer class="doc-footer">
+      <p><strong>Next Step:</strong> Ask any follow-up questions in chat! Next up is <a href="0002-kien-truc-3-tang-tin-cay-va-thin-fsm.html">Lesson 0002: Three Trust Layers &amp; Thin FSM</a>.</p>
+    </footer>
+  </main>
+  <script src="../assets/quiz.js"></script>
+</body>
+</html>

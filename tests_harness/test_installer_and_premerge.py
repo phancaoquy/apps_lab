@@ -255,6 +255,8 @@ def test_odl_inner_loop_fail_open_and_doctor_json(monkeypatch, tmp_path: Path) -
     by_name = {c["name"]: c for c in payload["checks"]}
     assert "odl (inner-loop)" in by_name
     assert by_name["odl (inner-loop)"]["status"] == "OK"
+    assert by_name["git"]["status"] == "OK"
+    assert by_name["rg"]["status"] in {"OK", "INFO"}
 
     target = tmp_path / "demo.py"
     target.write_text("x = 1\n", encoding="utf-8")

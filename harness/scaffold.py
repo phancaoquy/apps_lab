@@ -1,12 +1,12 @@
-"""OCA 19.0 module scaffolding for greenfield addons."""
+"""Version-generic OCA module scaffolding for greenfield addons."""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Iterable
+from typing import Any, Iterable
 
-from harness.standards import get_effective_odoo_version
+from harness.standards import get_effective_odoo_version, load_standards_profile
 
 MODULE_NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 VALID_TIERS = {"apps", "custom"}
@@ -22,7 +22,13 @@ def _to_title(module_name: str) -> str:
     return " ".join(part.capitalize() for part in module_name.split("_") if part)
 
 
-def _scaffold_owl_layers(module_dir: Path, *, name: str, class_name: str) -> None:
+def _scaffold_owl_layers(
+    module_dir: Path,
+    *,
+    name: str,
+    class_name: str,
+    forbid_qunit: bool = True,
+) -> None:
     """Create Pure Core domain/ + thin OWL component/ + JS test skeleton."""
     (module_dir / "domain").mkdir(parents=True, exist_ok=True)
     (module_dir / "static" / "src" / "domain").mkdir(parents=True, exist_ok=True)
@@ -99,20 +105,111 @@ def _scaffold_owl_layers(module_dir: Path, *, name: str, class_name: str) -> Non
         newline="\n",
     )
 
-    js_test = (
-        'import {describe, expect, test} from "@odoo/hoot";\n'
-        f'import {{formatPanelTitle}} from "../src/domain/{name}_logic";\n\n'
-        f'describe("{name} pure domain", () => {{\n'
-        '  test("formats panel titles deterministically", () => {\n'
-        '    expect(formatPanelTitle("  Demo  ")).toBe("Demo");\n'
-        '    expect(formatPanelTitle("")).toBe("Untitled");\n'
-        "  });\n"
-        "});\n"
-    )
+    if forbid_qunit:
+        js_test = (
+            'import {describe, expect, test} from "@odoo/hoot";\n'
+            f'import {{formatPanelTitle}} from "../src/domain/{name}_logic";\n\n'
+            f'describe("{name} pure domain", () => {{\n'
+            '  test("formats panel titles deterministically", () => {\n'
+            '    expect(formatPanelTitle("  Demo  ")).toBe("Demo");\n'
+            '    expect(formatPanelTitle("")).toBe("Untitled");\n'
+            "  });\n"
+            "});\n"
+        )
+    else:
+        js_test = (
+            f'import {{formatPanelTitle}} from "../src/domain/{name}_logic";\n\n'
+            f'QUnit.module("{name} pure domain");\n'
+            'QUnit.test("formats panel titles deterministically", (assert) => {\n'
+            '  assert.strictEqual(formatPanelTitle("  Demo  "), "Demo");\n'
+            '  assert.strictEqual(formatPanelTitle(""), "Untitled");\n'
+            "});\n"
+        )
     (module_dir / "static" / "tests" / f"{name}_logic.test.js").write_text(
         js_test,
         encoding="utf-8",
         newline="\n",
+    )
+
+
+def _render_model_source(title: str, model_name: str, class_name: str, py_prof: dict[str, Any]) -> str:
+    if py_prof.get("forbid_sql_constraints", True):
+        constraint_block = (
+            "    _name_unique = models.Constraint(\n"
+            '        "UNIQUE(name)",\n'
+            f'        "A {title} record with this name already exists.",\n'
+            "    )\n"
+        )
+    else:
+        constraint_block = (
+            "    _sql_constraints = [\n"
+            "        (\n"
+            '            "name_unique",\n'
+            '            "UNIQUE(name)",\n'
+            f'            "A {title} record with this name already exists.",\n'
+            "        ),\n"
+            "    ]\n"
+        )
+    return (
+        "from odoo import fields, models\n\n\n"
+        f"class {class_name}(models.Model):\n"
+        f'    """{title} record."""\n\n'
+        f'    _name = "{model_name}"\n'
+        f'    _description = "{title}"\n'
+        '    _order = "name, id"\n\n'
+        "    name = fields.Char(required=True)\n"
+        "    active = fields.Boolean(default=True)\n"
+        "    notes = fields.Text()\n\n"
+        f"{constraint_block}"
+    )
+
+
+def _render_views_source(
+    name: str,
+    title: str,
+    model_name: str,
+    xml_prof: dict[str, Any],
+) -> str:
+    list_tag = "list" if xml_prof.get("forbid_tree_tag", True) else "tree"
+    view_mode = (
+        "list,form" if xml_prof.get("forbid_tree_in_view_mode", True) else "tree,form"
+    )
+    return (
+        '<?xml version="1.0" encoding="UTF-8" ?>\n'
+        "<odoo>\n"
+        f'  <record id="{name}_view_list" model="ir.ui.view">\n'
+        f'    <field name="name">{model_name}.{list_tag}</field>\n'
+        f'    <field name="model">{model_name}</field>\n'
+        '    <field name="arch" type="xml">\n'
+        f"      <{list_tag}>\n"
+        '        <field name="name" />\n'
+        '        <field name="active" optional="hide" />\n'
+        f"      </{list_tag}>\n"
+        "    </field>\n"
+        "  </record>\n\n"
+        f'  <record id="{name}_view_form" model="ir.ui.view">\n'
+        f'    <field name="name">{model_name}.form</field>\n'
+        f'    <field name="model">{model_name}</field>\n'
+        '    <field name="arch" type="xml">\n'
+        "      <form>\n"
+        "        <sheet>\n"
+        "          <group>\n"
+        '            <field name="name" />\n'
+        '            <field name="active" />\n'
+        "          </group>\n"
+        "          <group>\n"
+        '            <field name="notes" />\n'
+        "          </group>\n"
+        "        </sheet>\n"
+        "      </form>\n"
+        "    </field>\n"
+        "  </record>\n\n"
+        f'  <record id="{name}_action" model="ir.actions.act_window">\n'
+        f'    <field name="name">{title}</field>\n'
+        f'    <field name="res_model">{model_name}</field>\n'
+        f'    <field name="view_mode">{view_mode}</field>\n'
+        "  </record>\n"
+        "</odoo>\n"
     )
 
 
@@ -129,7 +226,7 @@ def scaffold_module(
     register_state: bool = False,
     with_owl: bool = False,
 ) -> Path:
-    """Create a complete OCA 19.0 compliant Odoo module skeleton."""
+    """Create a complete version-appropriate OCA compliant Odoo module skeleton."""
     if not MODULE_NAME_RE.match(name):
         raise ValueError(
             f"Invalid module name {name!r}: must match ^[a-z][a-z0-9_]*$."
@@ -148,6 +245,10 @@ def scaffold_module(
     model_name = name.replace("_", ".")
     model_xml_id = f"model_{name}"
     odoo_ver = get_effective_odoo_version(base)
+    profile = load_standards_profile(odoo_ver, base)
+    py_prof = dict(profile.get("python") or {})
+    xml_prof = dict(profile.get("xml") or {})
+    fe_prof = dict(profile.get("frontend") or {})
     summary_text = summary.strip() or f"{title} management for Odoo {odoo_ver}"
     depends_list = [dep.strip() for dep in depends if dep.strip()] or ["base"]
     if with_owl and "web" not in depends_list:
@@ -231,21 +332,7 @@ def scaffold_module(
         newline="\n",
     )
 
-    model_content = (
-        "from odoo import fields, models\n\n\n"
-        f"class {class_name}(models.Model):\n"
-        f'    """{title} record."""\n\n'
-        f'    _name = "{model_name}"\n'
-        f'    _description = "{title}"\n'
-        '    _order = "name, id"\n\n'
-        "    name = fields.Char(required=True)\n"
-        "    active = fields.Boolean(default=True)\n"
-        "    notes = fields.Text()\n\n"
-        "    _name_unique = models.Constraint(\n"
-        '        "UNIQUE(name)",\n'
-        f'        "A {title} record with this name already exists.",\n'
-        "    )\n"
-    )
+    model_content = _render_model_source(title, model_name, class_name, py_prof)
     (module_dir / "models" / f"{name}.py").write_text(
         model_content,
         encoding="utf-8",
@@ -263,43 +350,7 @@ def scaffold_module(
         newline="\n",
     )
 
-    views_content = (
-        '<?xml version="1.0" encoding="UTF-8" ?>\n'
-        "<odoo>\n"
-        f'  <record id="{name}_view_list" model="ir.ui.view">\n'
-        f'    <field name="name">{model_name}.list</field>\n'
-        f'    <field name="model">{model_name}</field>\n'
-        '    <field name="arch" type="xml">\n'
-        "      <list>\n"
-        '        <field name="name" />\n'
-        '        <field name="active" optional="hide" />\n'
-        "      </list>\n"
-        "    </field>\n"
-        "  </record>\n\n"
-        f'  <record id="{name}_view_form" model="ir.ui.view">\n'
-        f'    <field name="name">{model_name}.form</field>\n'
-        f'    <field name="model">{model_name}</field>\n'
-        '    <field name="arch" type="xml">\n'
-        "      <form>\n"
-        "        <sheet>\n"
-        "          <group>\n"
-        '            <field name="name" />\n'
-        '            <field name="active" />\n'
-        "          </group>\n"
-        "          <group>\n"
-        '            <field name="notes" />\n'
-        "          </group>\n"
-        "        </sheet>\n"
-        "      </form>\n"
-        "    </field>\n"
-        "  </record>\n\n"
-        f'  <record id="{name}_action" model="ir.actions.act_window">\n'
-        f'    <field name="name">{title}</field>\n'
-        f'    <field name="res_model">{model_name}</field>\n'
-        '    <field name="view_mode">list,form</field>\n'
-        "  </record>\n"
-        "</odoo>\n"
-    )
+    views_content = _render_views_source(name, title, model_name, xml_prof)
     (module_dir / "views" / f"{name}_views.xml").write_text(
         views_content,
         encoding="utf-8",
@@ -330,7 +381,12 @@ def scaffold_module(
     )
 
     if with_owl:
-        _scaffold_owl_layers(module_dir, name=name, class_name=class_name)
+        _scaffold_owl_layers(
+            module_dir,
+            name=name,
+            class_name=class_name,
+            forbid_qunit=bool(fe_prof.get("forbid_qunit", True)),
+        )
 
     if register_state and target_root is None:
         from harness.state import append_timeline, features_path, register_feature
@@ -347,7 +403,7 @@ def scaffold_module(
                 base,
                 event="scaffold",
                 module=name,
-                summary=f"Scaffolded OCA 19.0 module {name} under 02_modules/{tier}/",
+                summary=f"Scaffolded OCA {odoo_ver} module {name} under 02_modules/{tier}/",
                 next_step=f"Implement models/security/views/tests and run `uv run odoo-harness verify {name}`",
             )
 

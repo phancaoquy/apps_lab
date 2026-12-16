@@ -1,0 +1,84 @@
+---
+config:
+  theme: base
+  look: classic
+  layout: dagre
+  htmlLabels: true
+  useMaxWidth: false
+  themeVariables:
+    lineColor: "#475569"
+    edgeLabelBackground: "#ffffff"
+  flowchart:
+    curve: basis
+    diagramPadding: 18
+    nodeSpacing: 32
+    rankSpacing: 50
+    padding: 20
+    wrappingWidth: 260
+---
+flowchart TD
+    accTitle: Agentic Harness System Architecture
+    accDescr: Complete L0 trust boundaries between the human control plane, Thin FSM, micro-kernel with plugins, untrusted worker, and storage zones.
+    %% SSOT: docs/01_requirements/agentic-harness-requirements.md | Role: complete | Level: L0
+
+    subgraph SG_HUMAN["Human control plane"]
+        direction TB
+        H1["HITL-1:spec<br/>approve specs + tests"]
+        H2["HITL-2:arch_design<br/>optional design .sig"]
+        H3["HITL-3:code_core<br/>circuit unlock < 3"]
+        H45["HITL-4/5<br/>accept + release"]
+        H1 ~~~ H3
+        H2 ~~~ H45
+    end
+
+    subgraph SG_KERNEL["Layer 1: kernel + plugins"]
+        direction TB
+        CORE["Micro-kernel<br/>hooks + policies"]
+        PLUGINS["Domain plugins<br/>BA + dev + odoo-stack"]
+        VERIFIERS["Formal verifiers<br/>P-TLA, P-CEDAR, P-Z3"]
+    end
+
+    subgraph SG_FSM["Layer 2: Thin FSM"]
+        direction TB
+        CONTRACTS["Pipeline contracts<br/>YAML SSOT"]
+        FSM["Thin FSM<br/>gates + dispatch"]
+        CONTRACTS --> FSM
+    end
+
+    subgraph SG_WORKER["Untrusted worker"]
+        direction TB
+        WORKER_NODE["Worker<br/>isolated worktree"]
+        MODULES["02_modules<br/>scoped writes"]
+    end
+
+    subgraph SG_DATA["Data + state stores"]
+        direction TB
+        BASE["01_base<br/>read-only upstream"]
+        RUNS[".harness<br/>state + locks"]
+        BASE ~~~ RUNS
+    end
+
+    H1 -->|"spec lock"| FSM
+    H2 -.->|"optional design lock"| FSM
+    H3 -->|"unlock < 3"| FSM
+    H45 -->|"signed decision"| FSM
+    FSM -->|"stage hooks"| CORE
+    FSM -->|"delta prompt"| WORKER_NODE
+    FSM -->|"state + locks"| RUNS
+    CORE --> PLUGINS
+    CORE --> VERIFIERS
+    WORKER_NODE -.->|"read-only search"| BASE
+    WORKER_NODE -->|"scoped writes"| MODULES
+    MODULES -->|"edit hooks"| CORE
+    PLUGINS --> RUNS
+
+    classDef control fill:#e8f1fb,stroke:#2b5d8f,color:#102a43
+    classDef core fill:#e8f5ee,stroke:#2e6f4e,color:#123524
+    classDef active fill:#fff4d6,stroke:#9a6209,color:#4a2f00
+    classDef external fill:#f3e8fd,stroke:#6b3fa0,color:#2f1645
+    classDef muted fill:#f1f3f5,stroke:#5b6470,color:#1f2937
+    class H1,H2,H3,H45 control
+    class CORE,PLUGINS,VERIFIERS core
+    class CONTRACTS,FSM active
+    class WORKER_NODE,MODULES external
+    class BASE,RUNS muted

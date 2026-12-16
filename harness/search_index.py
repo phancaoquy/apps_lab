@@ -1,4 +1,4 @@
-"""Derived SQLite FTS5 + B-Tree search index for Odoo 19 codebase, docs & specs."""
+"""Derived SQLite FTS5 + B-Tree search index for Odoo codebase, docs & specs."""
 
 from __future__ import annotations
 
@@ -310,6 +310,37 @@ def _collect_doc_files(root: Path) -> list[IndexedFile]:
     return items
 
 
+def _collect_standards_files(root: Path) -> list[IndexedFile]:
+    from harness.standards.loader import get_effective_odoo_version
+
+    ver = get_effective_odoo_version(root)
+    ver_dir = root / "harness" / "standards" / "versions" / ver
+    if not ver_dir.is_dir():
+        return []
+    items: list[IndexedFile] = []
+    candidates: list[Path] = []
+    for fixed in ("profile.yaml", "generated_facts.md"):
+        p = ver_dir / fixed
+        if p.is_file():
+            candidates.append(p)
+    ref_dir = ver_dir / "references"
+    if ref_dir.is_dir():
+        for p in sorted(ref_dir.rglob("*")):
+            if p.is_file() and p.suffix.lower() in {".txt", ".md", ".yaml", ".json"}:
+                candidates.append(p)
+    for p in candidates:
+        items.append(
+            IndexedFile(
+                path=p,
+                rel_path=p.resolve().relative_to(root).as_posix(),
+                scope="standards",
+                kind="doc",
+                module=f"odoo-{ver}",
+            )
+        )
+    return items
+
+
 def _collect_scope_files(root: Path, scopes: tuple[str, ...]) -> list[IndexedFile]:
     items: list[IndexedFile] = []
     if "modules" in scopes:
@@ -319,6 +350,8 @@ def _collect_scope_files(root: Path, scopes: tuple[str, ...]) -> list[IndexedFil
             )
     if "docs" in scopes:
         items.extend(_collect_doc_files(root))
+    if "standards" in scopes:
+        items.extend(_collect_standards_files(root))
     cfg = load_harness_config(root)
     if "base" in scopes:
         base_dir = get_base_dir(root, cfg)
@@ -656,8 +689,8 @@ def sync_scopes(
 
 
 def sync_workspace_index(repo_root: Path) -> SearchStats:
-    """Incrementally sync modules + docs/specs/project scopes."""
-    return sync_scopes(repo_root, ("modules", "docs"))
+    """Incrementally sync modules + docs/specs/project + active standards scopes."""
+    return sync_scopes(repo_root, ("modules", "docs", "standards"))
 
 
 def sync_all_index(
@@ -669,7 +702,7 @@ def sync_all_index(
     """Sync workspace plus 01_base/community (and enterprise) into SQLite FTS5."""
     root = repo_root.resolve()
     cfg = load_harness_config(root)
-    scopes: list[str] = ["modules", "docs"]
+    scopes: list[str] = ["modules", "docs", "standards"]
     if include_base and get_base_dir(root, cfg).is_dir():
         scopes.append("base")
     use_ee = include_enterprise

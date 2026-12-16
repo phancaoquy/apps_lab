@@ -1,8 +1,13 @@
 version: "2.0-pipeline"
 
+git:
+  default_branch: "main" # Configurable primary integration branch (e.g., "19.0" on OCA consumer repos)
+
 odoo:
-  version: "19.0"
-  edition: "community" # community | enterprise (overridable via ODOO_EDITION env)
+  # Legacy Stage 1 compat (retires in T-009 without config migration; version/edition/base_dir map to plugins.odoo_stack.{version,edition,core_base_dir} via T-004b, and allowed_licenses/enterprise_only_modules move into odoo-stack rules)
+  # Edition precedence (highest wins): ODOO_EDITION env -> plugins.odoo_stack.edition -> odoo.edition
+  version: "auto" # "auto" detects from 01_base, docker-compose, or manifests; or pin e.g. "19.0"
+  edition: "community" # Fallback default when plugins.odoo_stack.edition / ODOO_EDITION unset
   base_dir: "01_base/community"
   enterprise_dir: "01_base/enterprise"
   allowed_licenses:
@@ -50,35 +55,37 @@ paths:
   workflows_dir: "docs/05_workflows"
   project_state_dir: "docs/06_project"
 
-architecture:
+architecture: # Legacy Stage 1 compat (retires in T-009 without config migration — internalized into odoo-stack DEP-006 rules)
   enforce_tier_isolation: true
   allow_custom_to_apps: true
   allow_apps_to_custom: false
-  primitive_modules: []
 
-anti_slop:
+anti_slop: # Legacy Stage 1 compat (retires in T-009 without config migration — internalized into odoo-stack checks)
   block_unsolicited_markdown: true
   ban_slop_comments: true
 
-inner_loop:
-  max_iterations: 8
-  token_budget_ratio:
-    generation: 0.30
-    verification: 0.70
+inner_loop: # Legacy Stage 1 compat (retires in T-009 without config migration — superseded by fsm.* & proof_state.v1.json)
+  circuit_breaker_max_retries: 3
+  fail_fast: true
+  goal_format_max_chars: 900
 
-outer_loop:
-  enabled: false
-  isolation_mode: "git-worktree"
-  max_parallel_agents: 10
+fsm:
+  max_stage_retries: 3 # pre_exec_stage_attempts resets on forward stage advancement & fsm unlock; qa_post_code_epoch_failures & review_epoch_rejections reset ONLY on fsm unlock; consecutive_identical_fail/last_fail_key reset ONLY on fsm unlock, differing fail_key (sets to 1), or exact failed_stage pass on stage exit
+  max_epoch_failed_attempts: 12
+  consecutive_identical_fail: 3
+  max_unlock_count: 3
+  lock_wait_timeout_sec: 30
+  default_target_env: "staging"
+  worktree_root: "../.worktrees/apps_lab" # Enabled on Stage 2-capable hosts in Phase C (T-008); autonomous AADR-07 FSM checks stage2.enabled == true on fsm start & AADR-01 exit (multi-agent S3 deferred to T-019)
 
-pre_commit:
+pre_commit: # Legacy Stage 1 compat (retires in T-009 without config migration)
   run_stage2_env: "PRECOMMIT_WITH_RUNTIME"
 
 loc_limits:
   file_soft_sloc: 500
   file_hard_sloc: 1000
   commit_soft_loc: 250
-  commit_hard_loc: 500
+  commit_hard_loc: 500 # Interactive/multi-commit cap; autonomous FSM single-commit W (AADR-04) is bounded by pr_hard_loc (update) / feature_hard_sloc (new)
   pr_soft_loc: 400
   pr_hard_loc: 1000
   feature_soft_sloc: 2500
@@ -89,9 +96,8 @@ loc_limits:
     - ".py"
     - ".js"
 
-code_organization:
+code_organization: # Legacy Stage 1 compat (retires in T-009 without config migration — internalized into odoo-stack checks)
   max_function_sloc: 60
-  max_ui_function_sloc: 120
   max_class_sloc: 300
   max_class_bases: 1
   max_cyclomatic_complexity: 10
@@ -100,37 +106,80 @@ code_organization:
   enforce_pure_domain: true
   enforce_owl_boundaries: true
 
-pipeline:
-  stages:
-    - "ba"
-    - "spec_freeze"
-    - "arch_design"
-    - "dev"
-    - "static"
-    - "runtime"
-    - "evidence"
-    - "acceptance"
-    - "staging"
-    - "release"
+pipeline: # Active AADR-07 SSOT pointer — retained permanently (NOT retired in T-009)
+  contracts_file: "harness/aadr_pipeline_contracts.yaml"
 
-hitl:
+hitl: # Core retains {hash_requirements_md, agent_forbidden_writes, allow_uv_run_prefix, agent_allowed_commands}; identity_source, nodes, and hash_spec_md retire in T-009 without config migration (spec.md is unconditionally hashed in approval_lock)
   identity_source: "github"
+  hash_spec_md: true
+  hash_requirements_md: true
   nodes:
     - "HITL-1:spec"
     - "HITL-2:arch_design"
     - "HITL-3:code_core"
-    - "HITL-4:acceptance"
-    - "HITL-5:release"
+    - "HITL-4/5:acceptance+release"
   agent_forbidden_writes:
-    - "**/APPROVED.lock"
-    - "HARNESS_LOCK.sha256"
-    - "docs/06_project/approvals.jsonl"
-    - "project/approvals.jsonl"
+    - ".git/**"
+    - "AGENTS.md"
+    - "CODING_STANDARDS.md"
+    - "docs/WORKFLOW.md"
+    - "docs/README.md"
+    - "docs/GLOSSARY.md"
+    - "docs/patterns/**"
+    - "docs/04_plans/**"
+    - ".pre-commit-config.yaml"
+    - "uv.lock"
+    - "harness/**"
+    - ".agents/hooks.json"
+    - ".agents/skills/**"
+    - ".harness/**"
     - ".github/CODEOWNERS"
-  agent_forbidden_commands:
-    - "approve"
+    - ".github/allowed_signers"
+    - ".github/workflows/**"
+    - "docs/00_raw_inputs/**"
+    - "docs/01_requirements/agentic-harness-requirements.md"
+    - "docs/01_requirements/aadr-*.md"
+    - "docs/03_adr/**"
+    - "docs/05_workflows/agentic_arch/**"
+    - "docs/06_project/approvals.jsonl"
+    - "**/decisions.jsonl"
+    - "docs/06_project/module_releases.jsonl"
+    - "docs/06_project/tasks.json"
+    - "docs/06_project/features.json"
+    - "docs/06_project/timeline.jsonl"
+    - "pyproject.toml"
+    - ".ruff.toml"
+    - "eslint.config.cjs"
+    - "scripts/**"
+    - "docker/**"
+    - "**/approval_lock.json"
+    - "**/approval_lock.json.sig"
+    - "**/tests/ac/**"
+    - "**/tests/golden/**"
+    - "HARNESS_LOCK.sha256"
+    # Note: docs/01_requirements/** and docs/02_specs/** become read-only post-HITL-1 via core.cedar
+    # (`unless { context.state == "AADR01_WAIT_APPROVAL" && !context.hitl1_locked && resource.unit == context.locked_target_unit }`);
+    # Stack-specific readonly paths (01_base/**, **/readme/HISTORY.md, docs/06_project/modules/**, **/design_contract.json, **/design_contract.json.sig) are contributed via odoo-stack/plugin.json forbidden_writes[] & odoo_stack.cedar.
+    # **/approval_lock.json* and **/decisions.jsonl remain unconditionally forbidden to Agent::"worker".
+  allow_uv_run_prefix: true # Strips bare `uv run` only (zero uv options) before matching agent_allowed_commands + enabled plugins' allowed_commands[]
+  agent_allowed_commands: # Single default-deny Core Action::"RunCommand" allowlist (plugin entries merge via plugin.json allowed_commands[]).
+    # Full parser/placeholder rules live in aadr-00 §3.2 (`--flag=value` rejected unless listed literally in allow_flags[]; binary PERMIT/DENY).
+    - { cmd: "pytest", allow_stages: ["AADR04_DEBUG_GATE", "AADR04_EXEC_LOOP"], require_paths: true, allow_paths: ["<target_unit_path>/tests/test_*.py", "<repro_test_globs>"], exclude_paths: ["**/tests/golden/**", "**/tests/ac/**"], allow_flags: ["-q", "-v", "-x", "--tb=short", "--tb=line", "--no-header"], allow_value_flags: ["-k", "--maxfail"] }
+    - { cmd: "odoo-harness", allow_subcommand: ["search"], allow_query_arg: true, allow_flags: ["--json"], allow_value_flags: ["--mode", "--scope", "--limit"] }
+    - { cmd: "odoo-harness", allow_subcommand: ["context"], allow_unit_arg: true, allow_flags: ["--json"] }
+    - { cmd: "odoo-harness", allow_subcommand: ["impact"], allow_unit_arg: true, allow_flags: ["--json"], allow_value_flags: ["--base"] }
+    - { cmd: "odoo-harness", allow_subcommand: ["verify"], allow_stages: ["AADR04_EXEC_LOOP"], allow_unit_arg: true, require_flags: ["--scoped"], allow_flags: ["--scoped", "--fail-fast", "--json"], allow_value_flags: ["--format", "--ac"] } # Under ODOO_HARNESS_AGENT=1, strictly read-only Fast Tier (zero Full Tier; zero writes to .harness/runs/ or .harness/evidence/)
+    - { cmd: "odoo-harness", allow_subcommand: ["doctor", "status", "task next", "debug status"], allow_flags: ["--json"] }
+    - { cmd: "odoo-harness", allow_subcommand: ["check-loc"], allow_flags: ["--json"], allow_value_flags: ["--mode"] }
+    - { cmd: "odoo-harness", allow_subcommand: ["lint"], require_paths: true, allow_paths: ["<target_unit_path>", "<target_unit_path>/**"], exclude_paths: ["**/tests/golden/**", "**/tests/ac/**"], allow_flags: ["--json"] }
+    - { cmd: "odoo-harness", allow_subcommand: ["debug repro"], allow_stages: ["AADR04_DEBUG_GATE"], requires_debug_open: true, allow_flags: ["--json"] }
+    - { cmd: "odoo-harness", allow_subcommand: ["lint"], require_flags: ["--fix"], allow_stages: ["AADR04_EXEC_LOOP"], require_paths: true, allow_paths: ["<target_unit_path>", "<target_unit_path>/**"], exclude_paths: ["**/tests/golden/**", "**/tests/ac/**", "<locked_repro_tests>"], allow_flags: ["--fix", "--json"], scoped_mutating: true } # Directory traversal intersects effective_write_scope \ (exclude_paths ∪ plugin forbidden_writes[])
+    - { cmd: "odoo-harness", allow_subcommand: ["decisions read"], allow_unit_arg: true, allow_flags: ["--json"], allow_value_flags: ["--file"] }
+    - { cmd: "git", allow_subcommand: ["status"], allow_flags: ["--porcelain", "--short"] }
+    - { cmd: "git", allow_subcommand: ["rev-parse"], allow_flags: ["--abbrev-ref"], allow_literal_args: ["HEAD"] }
+    - { cmd: "git", allow_subcommand: ["diff", "log"], allow_flags: ["--stat", "--name-only", "--name-status", "--oneline"], allow_value_flags: ["-n", "--max-count"], require_paths: true, forbid_rev_args: true, allow_paths: ["<target_unit_path>", "<target_unit_path>/**"], exclude_paths: ["**/tests/golden/**", "**/tests/ac/**"], require_exclude_pathspecs: [":!**/tests/golden/**", ":!**/tests/ac/**"] } # A single bare `--` POSIX pathspec separator is accepted ahead of paths/pathspecs on all require_paths commands (never counted as a flag)
 
-ba_gate:
+ba_gate: # Legacy Stage 1 compat (required_diagrams_by_kind moves to plugins.ba_pipeline in T-003; default_kind, optional_design_docs, and legacy ba_gate.{hash_spec_md,hash_requirements_md} retire in T-009 without config migration — superseded by Core hitl.*)
   default_kind: "workflow"
   required_diagrams_by_kind:
     bugfix: []
@@ -148,7 +197,7 @@ ba_gate:
   hash_spec_md: true
   hash_requirements_md: true
 
-ac_quality:
+ac_quality: # Legacy Stage 1 compat (retires in T-009 without config migration — internalized into ba-pipeline ac_lint.py)
   require_structured_format: true
   require_actor: true
   banned_terms:
@@ -169,7 +218,7 @@ ac_quality:
   require_state_transition_coverage: true
   require_negative_security_ac: true
 
-risk:
+risk: # Legacy Stage 1 compat (retires in T-009 without config migration — internalized into odoo-stack checks; synced with test_stage1_governance.py)
   core_codebase_index: true
   high_paths:
     - "security/"
@@ -195,11 +244,12 @@ risk:
 
 memory_integrity:
   approvals_ledger: "docs/06_project/approvals.jsonl"
+  # Per-task HITL-1/HITL-2 sign-offs use detached SSH .sig files (docs/02_specs/<unit>/{approval_lock,design_contract}.json.sig)
   enforce_timeline_hash_chain: true
   enforce_done_task_immutability: true
   enforce_accepted_adr_immutability: true
   enforce_content_dedup: true
-  locked_artifact_types:
+  locked_artifact_types: # Legacy Stage 1 compat (retires in T-009 without config migration; superseded by Core built-ins + plugin approve_targets[])
     - "spec"
     - "architecture"
     - "design"
@@ -208,44 +258,52 @@ memory_integrity:
     - "task"
     - "harness"
 
-stage2:
+english_ste100: # Legacy Stage 1 compat for test_package2_ba_and_skills.py (retires in T-009 without config migration; guide-only ste80-humanizer P < 1.0; OUT-STATE-001..004 remain enforced at P = 1.0 in state_output.py)
   enabled: false
-  trigger: "after_stage1"
-  runner: "hybrid"
-  ci_runner_labels:
+  mode: "ste80-guide"
+  enforce_state_output: false
+  guide_skill: "ste80-humanizer"
+
+stage2:
+  enabled: false # Stage 1 dev workstations keep false; autonomous `odoo-harness fsm` execution requires stage2.enabled: true (local Docker+Playwright or self-hosted odoo-stage2) when an enabled plugin/UI probe needs Stage 2
+  trigger: "after_stage1" # Legacy Stage 1 compat for test_stage1_governance.py (retires in T-009 without config migration)
+  runner: "hybrid" # Legacy Stage 1 compat for test_stage1_governance.py (retires in T-009 without config migration)
+  ci_runner_labels: # Legacy Stage 1 compat (retires in T-009 without config migration)
     - "self-hosted"
     - "odoo-stage2"
-  test_matrix:
+  test_matrix: # Legacy Stage 1 compat (retires in T-009 without config migration; enforced inside VerifyFull)
     - "no_demo"
-    - "with_demo"
     - "all_addons"
     - "upgrade_from_last_tag"
-  coverage_min:
-    module: 80
-    domain: 90
 
-evidence:
+evidence: # Legacy Stage 1 compat (retires in T-009 without config migration; superseded by ac_contract.ui_probe & VerifyEvidence)
+  # Quantitative UI thresholds paired with ac_contract.ui_probe.{mode, entry_target}
   strategy: "hybrid"
-  technical_tests: "odoo_httpcase_tour"
   acceptance_runner: "pytest-playwright"
-  video_required_if:
-    flow_nodes_gte: 3
-    state_transitions_gte: 2
-  screenshot_otherwise: true
 
-staging:
-  strategy: "hybrid"
-  e2e_data: "synthetic_seed"
-  preprod_data: "anonymized_prod_neutralize"
-  require_neutralize_sql_for_pii: true
+staging: {} # Empty Stage 1 compat key for test_stage1_governance.py (retires in T-009 without config migration)
 
-deploy:
+deploy: # Legacy Stage 1 compat (retires in T-009 without config migration — superseded by deploy-harden/plugin.json)
   environments:
     - "staging"
     - "production"
   promote_image_digest: true
-  module_detection: "click-odoo-update"
+  module_detection: "click-odoo-update" # Retires in T-009 without config migration
   auto_rollback:
     db: true
     filestore: true
     image: true
+
+enabled_plugins:
+  - "verifiers"
+  # Remaining Phase C plugins are enabled atomically in their implementing tasks (zero throwaway stubs):
+  # "ba-pipeline" (T-003), "odoo-stack" (T-001a/b, T-002, T-004a/b, T-005, T-018, T-021, T-024a/b, T-025b), "dev-pipeline" (T-016 incremental QA; T-025a/T-009 full), "deploy-harden" (T-023), optional "odoo-i18n" (T-017)
+
+plugins:
+  odoo_stack:
+    # edition: "community" # Uncomment/override here in T-000+ when odoo.edition is retired (overridable via ODOO_EDITION)
+    core_base_dir: "01_base"
+    docs:
+      org_name: "apps_lab"
+      repo_name: "apps_lab"
+  # Optional odoo_i18n configuration is activated when "odoo-i18n" is added to enabled_plugins (T-017)

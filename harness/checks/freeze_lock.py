@@ -11,7 +11,12 @@ from pathlib import Path
 
 from harness.checks.odoo19_structural import Violation
 
-FROZEN_PREFIXES = ("harness/", "docs/02_specs/templates/", "specs/templates/")
+FROZEN_PREFIXES = (
+    "harness/",
+    "docs/02_specs/templates/",
+    "specs/templates/",
+    ".paseo-slp/",
+)
 FROZEN_FILES = (
     ".pylintrc",
     ".pylintrc-mandatory",
