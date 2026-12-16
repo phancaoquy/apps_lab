@@ -5,18 +5,15 @@
 ## Summary
 
 - Tracked features: **0**
-- Tasks completed: **4/31**
+- Tasks completed: **5/31**
 - Architecture Decision Records: **12**
 
 ## Active & Ready Tasks
 
-- `[READY]` **T-011** (`-`): AADR-00 S1: Implement P-TLA verifier proving 03_orchestrator_fsm.mmd, fsm_trace.jsonl, and sabotage
+- `[READY]` **T-012** (`-`): AADR-00 S2a: Author Core core.{cedar,cedarschema.json}, additive cedar_schemas[] merge, and P-CEDAR sabotage
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-16T04:51:24` **[approval]** (827b650): Approved task:T-000 v1 by @phancaoquy (a84103de0f36)
-- `2026-12-16T05:09:31` **[approval]** (f17267e): Approved harness:harness v9 by @phancaoquy (a1212f96d28f)
-- `2026-12-16T05:12:55` **[task_started]** (21524b0): Started T-000: AADR-09/07 S1: Build Core layout, plugin_loader ABI, cli.py, contracts YAML, and 12 Core + 1 verifiers schemas
 - `2026-12-16T05:13:03` **[task_done]** (21524b0): Completed T-000: AADR-09/07 S1: Build Core layout, plugin_loader ABI, cli.py, contracts YAML, and 12 Core + 1 verifiers schemas
 - `2026-12-16T06:16:59` **[approval]** (a1af57c): Approved harness:harness v10 by @phancaoquy (ef7a2add7e10)
 - `2026-12-16T06:17:01` **[task_started]** (a1af57c): Started T-020a: AADR-07 S2a: Implement SQLite StateStore (fsm/store.py) and per-unit decisions_store.py per aadr-07
@@ -24,3 +21,6 @@
 - `2026-12-16T06:24:13` **[approval]** (ce040e0): Approved harness:harness v11 by @phancaoquy (bdbd642e813e)
 - `2026-12-16T06:24:14` **[task_started]** (ce040e0): Started T-020b: AADR-07 S2b: Implement Core validate_contract/ (<=500 SLOC/file) and ICodeSearch + context_packer
 - `2026-12-16T06:24:15` **[task_done]** (ce040e0): Completed T-020b: AADR-07 S2b: Implement Core validate_contract/ (<=500 SLOC/file) and ICodeSearch + context_packer
+- `2026-12-16T06:36:01` **[approval]** (ec154bb): Approved harness:harness v12 by @phancaoquy (641c13cf8c29)
+- `2026-12-16T06:36:02` **[task_started]** (ec154bb): Started T-011: AADR-00 S1: Implement P-TLA verifier proving 03_orchestrator_fsm.mmd, fsm_trace.jsonl, and sabotage
+- `2026-12-16T06:36:02` **[task_done]** (ec154bb): Completed T-011: AADR-00 S1: Implement P-TLA verifier proving 03_orchestrator_fsm.mmd, fsm_trace.jsonl, and sabotage

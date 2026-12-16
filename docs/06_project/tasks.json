@@ -87,7 +87,7 @@
       "phase": "Phase 0 (AADR-00 S1)",
       "target": "harness/plugins/verifiers/tla_tlc/",
       "title": "AADR-00 S1: Implement P-TLA verifier proving 03_orchestrator_fsm.mmd, fsm_trace.jsonl, and sabotage",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-00:AC-01",
         "AADR-00:AC-02",
@@ -100,7 +100,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-10T03:36:37+00:00",
-      "updated_utc": "2026-12-15T20:05:00+00:00"
+      "updated_utc": "2026-12-16T06:36:02+00:00",
+      "done_snapshot_hash": "df188589551e0c00129c0953e87116988bc3443f758c9831358eba461b7ea95d"
     },
     {
       "id": "T-012",
