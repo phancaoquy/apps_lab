@@ -649,11 +649,51 @@ def _cmd_context(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_aadr01_plugin_check(root: Path, args: argparse.Namespace) -> int | None:
+    ac_path = root / "docs" / "02_specs" / args.module_name / "ac_contract.json"
+    if not ac_path.is_file():
+        return None
+    import importlib.util
+
+    from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
+
+    plugins = load_enabled_plugins(root)
+    pmap = {p.plugin_id: p for p in plugins}
+    handlers = ordered_handlers(plugins, "AADR-01")
+    if not handlers:
+        return None
+    all_viols: list[dict[str, object]] = []
+    worst_rc = 0
+    for h in handlers:
+        pdir = pmap[h.plugin_id].plugin_dir
+        rel_file, fn_name = h.entrypoint.split(":", 1)
+        spec = importlib.util.spec_from_file_location(f"aadr01_{h.plugin_id}", (pdir / rel_file).resolve())
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        res = getattr(mod, fn_name)({"repo_root": str(root), "unit": args.module_name, "require_lock": not args.no_lock})
+        all_viols.extend(res.get("violations") or [])
+        rc = int(res.get("exit_code", 0))
+        if rc != 0:
+            worst_rc = rc if worst_rc == 0 else min(worst_rc, rc)
+    ok = worst_rc == 0 and not all_viols
+    payload = {"module": args.module_name, "passed": ok, "violations": all_viols}
+    if getattr(args, "json_output", False):
+        print(json.dumps(payload, indent=2, sort_keys=True))
+    else:
+        for v in all_viols:
+            print(f"{v.get('path')}:{v.get('line', 1)}: [ERROR:{v.get('rule_id')}] {v.get('message')}")
+        if ok:
+            print(f"[PASS] aadr01-ba-gate for {args.module_name!r}")
+    return 0 if ok else (worst_rc or 1)
+
+
 def _cmd_check_ba(args: argparse.Namespace) -> int:
-    """Validate docs/02_specs/<module_name>/ BA artifacts and APPROVED.lock."""
+    """Validate docs/02_specs/<module_name>/ BA artifacts and approval_lock."""
     from harness.checks.ba_diagram_gate import check_ba_gate
 
     root = get_repo_root()
+    if (plugin_rc := _run_aadr01_plugin_check(root, args)) is not None:
+        return plugin_rc
     violations = check_ba_gate(
         args.module_name,
         root,

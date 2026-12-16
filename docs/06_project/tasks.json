@@ -188,7 +188,7 @@
       "phase": "Phase C (AADR-01)",
       "target": "harness/plugins/ba-pipeline/",
       "title": "AADR-01: Implement isolated ba-pipeline plugin, ac_contract.v1.json, and HITL-1 approval_lock + .sig",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-01:AC-01",
         "AADR-01:AC-02",
@@ -204,7 +204,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-09T09:45:10+00:00",
-      "updated_utc": "2026-12-15T20:05:00+00:00"
+      "updated_utc": "2026-12-16T07:11:07+00:00",
+      "done_snapshot_hash": "92512a3a77e79dbeb1acc5d76501b14d87158efa341b245ae101c4e4f10547bc"
     },
     {
       "id": "T-001a",

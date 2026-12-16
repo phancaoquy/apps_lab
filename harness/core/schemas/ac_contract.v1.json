@@ -3,21 +3,34 @@
   "title": "Stack-Neutral AC Contract (ac_contract.json)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "task_id", "target_unit", "target_unit_path", "work_kind", "lifecycle_mode", "raw_inputs", "acceptance_criteria", "ui_probe", "stack_extensions"],
+  "required": [
+    "schema_version",
+    "task_id",
+    "feature_id",
+    "target_unit",
+    "work_kind",
+    "lifecycle_mode",
+    "raw_inputs",
+    "ui_probe",
+    "write_scope",
+    "acceptance_criteria",
+    "stack_extensions"
+  ],
   "$defs": {
     "acceptance_criterion": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["ac_id", "type", "description"],
+      "required": ["ac_id", "type", "depends_on", "max_retries"],
       "properties": {
         "ac_id": {"type": "string", "pattern": "^AC-\\d{2,3}$"},
-        "type": {"enum": ["unit", "property_invariant", "stack_unit", "golden_fixture", "ui"]},
+        "type": {"enum": ["unit", "property_invariant", "golden_fixture", "ui_quantitative", "stack_unit"]},
         "description": {"type": "string", "minLength": 1},
-        "test_node": {"type": ["string", "null"]},
         "depends_on": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+        "test_node": {"type": ["string", "null"]},
         "fixture_path": {"type": ["string", "null"]},
         "callable_entrypoint": {"type": ["string", "null"]},
         "stack_entrypoint": {"type": ["string", "null"]},
+        "ui_selectors": {"type": ["array", "null"], "items": {"type": "string", "minLength": 1}},
         "max_retries": {"type": "integer", "minimum": 1, "maximum": 3}
       }
     }
@@ -25,21 +38,68 @@
   "properties": {
     "schema_version": {"const": 1},
     "task_id": {"type": "string", "minLength": 1},
+    "feature_id": {"type": "string", "minLength": 1},
     "target_unit": {"type": "string", "minLength": 1},
-    "target_unit_path": {"type": "string", "minLength": 1},
     "work_kind": {"enum": ["workflow", "data_only", "small_feature", "bugfix", "tinker"]},
     "lifecycle_mode": {"enum": ["new", "update"]},
-    "tinker_eligible": {"type": "boolean"},
-    "verification_tier": {"type": "string"},
-    "raw_inputs": {"type": "array", "items": {"type": "string"}},
-    "acceptance_criteria": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/acceptance_criterion"}},
+    "raw_inputs": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "diagrams": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "flow": {"type": ["string", "null"]},
+        "state": {"type": ["string", "null"]},
+        "erd": {"type": ["string", "null"]}
+      }
+    },
     "ui_probe": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["mode"],
-      "properties": {"mode": {"enum": ["backend_only", "single_ui", "full_flow"]}}
+      "required": ["mode", "entry_target"],
+      "properties": {
+        "mode": {"enum": ["backend_only", "single_ui", "full_flow"]},
+        "entry_target": {"type": ["string", "null"]}
+      }
     },
-    "allowed_paths": {"type": "array", "items": {"type": "string"}},
+    "write_scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target_unit_path", "allowed_paths"],
+      "properties": {
+        "target_unit_path": {"type": "string", "minLength": 1},
+        "allowed_paths": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+        "exclude_paths": {"type": "array", "items": {"type": "string", "minLength": 1}}
+      }
+    },
+    "acceptance_criteria": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/acceptance_criterion"}},
     "stack_extensions": {"type": "object"}
-  }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"lifecycle_mode": {"const": "new"}}},
+      "then": {"properties": {"raw_inputs": {"minItems": 1}}}
+    },
+    {
+      "if": {"properties": {"work_kind": {"enum": ["bugfix", "tinker"]}}},
+      "then": {"properties": {"lifecycle_mode": {"const": "update"}}}
+    },
+    {
+      "if": {"properties": {"ui_probe": {"properties": {"mode": {"const": "backend_only"}}}}},
+      "then": {
+        "properties": {
+          "ui_probe": {"properties": {"entry_target": {"type": "null"}}},
+          "acceptance_criteria": {"not": {"contains": {"properties": {"type": {"const": "ui_quantitative"}}}}}
+        }
+      }
+    },
+    {
+      "if": {"properties": {"ui_probe": {"properties": {"mode": {"enum": ["single_ui", "full_flow"]}}}}},
+      "then": {
+        "properties": {
+          "ui_probe": {"properties": {"entry_target": {"type": "string", "minLength": 1}}},
+          "acceptance_criteria": {"contains": {"properties": {"type": {"const": "ui_quantitative"}}}}
+        }
+      }
+    }
+  ]
 }

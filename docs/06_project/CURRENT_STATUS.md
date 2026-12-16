@@ -5,17 +5,15 @@
 ## Summary
 
 - Tracked features: **0**
-- Tasks completed: **9/31**
+- Tasks completed: **10/31**
 - Architecture Decision Records: **12**
 
 ## Active & Ready Tasks
 
-- `[READY]` **T-003** (`-`): AADR-01: Implement isolated ba-pipeline plugin, ac_contract.v1.json, and HITL-1 approval_lock + .sig
+- `[READY]` **T-001a** (`-`): AADR-08 Part A1: Register base odoo-stack/plugin.json and implement docs_pkg/{facts,diff,aggregate}
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-16T06:36:02` **[task_done]** (ec154bb): Completed T-011: AADR-00 S1: Implement P-TLA verifier proving 03_orchestrator_fsm.mmd, fsm_trace.jsonl, and sabotage
-- `2026-12-16T06:47:51` **[task_started]** (005279f): Started T-012: AADR-00 S2a: Author Core core.{cedar,cedarschema.json}, additive cedar_schemas[] merge, and P-CEDAR sabotage
 - `2026-12-16T06:47:52` **[task_done]** (005279f): Completed T-012: AADR-00 S2a: Author Core core.{cedar,cedarschema.json}, additive cedar_schemas[] merge, and P-CEDAR sabotage
 - `2026-12-16T06:53:09` **[task_started]** (c350c93): Started T-012b: AADR-00 S2b: Wire Core pre_tool_guard/ (<=500 SLOC/file, cedarpy FFI, RunCommand, NTFS, PreToolUse)
 - `2026-12-16T06:53:09` **[task_done]** (c350c93): Completed T-012b: AADR-00 S2b: Wire Core pre_tool_guard/ (<=500 SLOC/file, cedarpy FFI, RunCommand, NTFS, PreToolUse)
@@ -24,3 +22,5 @@
 - `2026-12-16T06:58:33` **[approval]** (95adc85): Approved harness:harness v13 by @phancaoquy (009781164862)
 - `2026-12-16T07:05:56` **[task_started]** (95adc85): Started T-016: AADR-10 S2: Build 2-Zone skill SSOT (incl. ste80-humanizer), gitignored projection, dev-pipeline QAReview, M1 lock
 - `2026-12-16T07:05:56` **[task_done]** (95adc85): Completed T-016: AADR-10 S2: Build 2-Zone skill SSOT (incl. ste80-humanizer), gitignored projection, dev-pipeline QAReview, M1 lock
+- `2026-12-16T07:11:06` **[task_started]** (a105703): Started T-003: AADR-01: Implement isolated ba-pipeline plugin, ac_contract.v1.json, and HITL-1 approval_lock + .sig
+- `2026-12-16T07:11:07` **[task_done]** (a105703): Completed T-003: AADR-01: Implement isolated ba-pipeline plugin, ac_contract.v1.json, and HITL-1 approval_lock + .sig

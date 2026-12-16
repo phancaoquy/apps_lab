@@ -385,6 +385,30 @@ def approve_artifact(
         )
 
     actor = resolve_github_actor(approved_by, root)
+    if atype == "spec" and target_id:
+        ac_contract = get_specs_dir(root) / target_id.strip() / "ac_contract.json"
+        if ac_contract.is_file():
+            import importlib.util
+
+            ba_dir = root / "harness" / "plugins" / "ba-pipeline" / "scripts"
+            g_spec = importlib.util.spec_from_file_location("ba_gate_lock", ba_dir / "ba_gate.py")
+            l_spec = importlib.util.spec_from_file_location("approval_lock_mod", ba_dir / "approval_lock.py")
+            assert g_spec and g_spec.loader and l_spec and l_spec.loader
+            g_mod, l_mod = importlib.util.module_from_spec(g_spec), importlib.util.module_from_spec(l_spec)
+            g_spec.loader.exec_module(g_mod)
+            l_spec.loader.exec_module(l_mod)
+            gate_res = g_mod.run_aadr01({"repo_root": str(root), "unit": target_id.strip(), "require_lock": False})
+            if not gate_res.get("passed"):
+                raise ValueError("; ".join(v["message"] for v in gate_res.get("violations", [])))
+            lock_rec = l_mod.write_approval_lock(target_id.strip(), root, approved_by=actor)
+            return {
+                "artifact_type": "spec",
+                "artifact_id": target_id.strip(),
+                "version": 1,
+                "approved_by": actor,
+                "bundle_sha256": lock_rec["ac_contract_sha256"].replace("sha256:", ""),
+                **lock_rec,
+            }
     if atype == "spec":
         aid, files, content_sha, bundle_sha, extra = _prepare_spec_approval(root, target_id, kind)
     elif atype in {"architecture", "design"}:

@@ -1,0 +1,30 @@
+---
+config:
+  theme: base
+  look: classic
+  layout: dagre
+  htmlLabels: true
+  useMaxWidth: false
+  themeVariables:
+    lineColor: "#475569"
+    edgeLabelBackground: "#ffffff"
+  er:
+    layoutDirection: TB
+    entityPadding: 16
+    nodeSpacing: 55
+    rankSpacing: 65
+    fontSize: 13
+---
+erDiagram
+    accTitle: Core Entity Relationships
+    accDescr: Parent and child line entities with required identity, state, company FK, and quantity constraints.
+    PARENT_RECORD ||--o{ CHILD_LINE : "contains"
+    PARENT_RECORD {
+        string name "Required"
+        string state "draft, confirmed, done"
+        int company_id "res.company FK"
+    }
+    CHILD_LINE {
+        int parent_id "FK"
+        float quantity "Positive"
+    }

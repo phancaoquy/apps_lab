@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "ba-pipeline",
+  "version": "1.0.0",
+  "kind": "ba",
+  "requires_stage2": false,
+  "depends_on": [],
+  "skills": [
+    "skills/ba-activity-swimlane/SKILL.md",
+    "skills/ba-ask/SKILL.md",
+    "skills/ba-brd/SKILL.md",
+    "skills/ba-cr/SKILL.md",
+    "skills/ba-gap/SKILL.md"
+  ],
+  "hook_handlers": [
+    {
+      "event": "AADR-01",
+      "entrypoint": "scripts/ba_gate.py:run_aadr01",
+      "priority": 10,
+      "timeout_ms": 30000
+    }
+  ]
+}
