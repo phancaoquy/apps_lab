@@ -29,6 +29,22 @@ def find_tla2tools_jar() -> Path | None:
     return default_jar if default_jar.is_file() else None
 
 
+def find_cedar_cli() -> str | None:
+    """Locate cedar CLI from CEDAR_CLI_BIN, PATH, or ~/.cargo/bin/cedar(.exe)."""
+    env_bin = os.environ.get("CEDAR_CLI_BIN")
+    if env_bin:
+        cand = Path(env_bin).expanduser()
+        return str(cand) if cand.is_file() else None
+    found = shutil.which("cedar")
+    if found:
+        return found
+    for name in ("cedar.exe", "cedar"):
+        cargo_bin = Path.home() / ".cargo" / "bin" / name
+        if cargo_bin.is_file():
+            return str(cargo_bin)
+    return None
+
+
 def truncate_goal(message: str) -> str:
     """Clamp FAIL active_goal strictly <= 900 chars per FORMAL-002."""
     clean = " ".join(message.split())

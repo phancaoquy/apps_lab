@@ -1,0 +1,181 @@
+{
+  "": {
+    "commonTypes": {
+      "ActiveStageCtx": {
+        "type": "Record",
+        "attributes": {
+          "allowed_skills": {
+            "type": "Set",
+            "element": {
+              "type": "String"
+            }
+          }
+        }
+      },
+      "CoreContext": {
+        "type": "Record",
+        "attributes": {
+          "fsm_active": {
+            "type": "Boolean"
+          },
+          "state": {
+            "type": "String"
+          },
+          "hitl1_locked": {
+            "type": "Boolean"
+          },
+          "locked_target_unit": {
+            "type": "String"
+          },
+          "task_id": {
+            "type": "String"
+          },
+          "debug_gate_state": {
+            "type": "String"
+          },
+          "active_stage": {
+            "type": "ActiveStageCtx"
+          }
+        }
+      }
+    },
+    "entityTypes": {
+      "Agent": {},
+      "Resource": {
+        "shape": {
+          "type": "Record",
+          "attributes": {
+            "path_zone": {
+              "type": "String"
+            },
+            "unit": {
+              "type": "String"
+            },
+            "task_id": {
+              "type": "String"
+            },
+            "skill_id": {
+              "type": "String"
+            },
+            "is_trust_anchor": {
+              "type": "Boolean"
+            },
+            "is_spec_or_req": {
+              "type": "Boolean"
+            },
+            "is_editable_spec_artifact": {
+              "type": "Boolean"
+            },
+            "in_write_scope": {
+              "type": "Boolean"
+            },
+            "is_locked_repro_test": {
+              "type": "Boolean"
+            },
+            "is_bug_repro_test": {
+              "type": "Boolean"
+            },
+            "is_allowed_cli_cmd": {
+              "type": "Boolean"
+            },
+            "flags_all_allowlisted": {
+              "type": "Boolean"
+            },
+            "has_shell_wrapper": {
+              "type": "Boolean"
+            },
+            "uses_rev_or_excluded_path": {
+              "type": "Boolean"
+            },
+            "requires_paths": {
+              "type": "Boolean"
+            },
+            "paths_all_allowlisted": {
+              "type": "Boolean"
+            },
+            "requires_debug_open": {
+              "type": "Boolean"
+            },
+            "is_scoped_mutating_cmd": {
+              "type": "Boolean"
+            },
+            "in_effective_write_scope": {
+              "type": "Boolean"
+            },
+            "stage_allowed": {
+              "type": "Boolean"
+            },
+            "has_unit_arg": {
+              "type": "Boolean"
+            }
+          }
+        }
+      }
+    },
+    "actions": {
+      "RawRead": {
+        "appliesTo": {
+          "principalTypes": ["Agent"],
+          "resourceTypes": ["Resource"],
+          "context": {
+            "type": "CoreContext"
+          }
+        }
+      },
+      "LoadSkill": {
+        "appliesTo": {
+          "principalTypes": ["Agent"],
+          "resourceTypes": ["Resource"],
+          "context": {
+            "type": "CoreContext"
+          }
+        }
+      },
+      "Edit": {
+        "appliesTo": {
+          "principalTypes": ["Agent"],
+          "resourceTypes": ["Resource"],
+          "context": {
+            "type": "CoreContext"
+          }
+        }
+      },
+      "Write": {
+        "appliesTo": {
+          "principalTypes": ["Agent"],
+          "resourceTypes": ["Resource"],
+          "context": {
+            "type": "CoreContext"
+          }
+        }
+      },
+      "Delete": {
+        "appliesTo": {
+          "principalTypes": ["Agent"],
+          "resourceTypes": ["Resource"],
+          "context": {
+            "type": "CoreContext"
+          }
+        }
+      },
+      "RunCommand": {
+        "appliesTo": {
+          "principalTypes": ["Agent"],
+          "resourceTypes": ["Resource"],
+          "context": {
+            "type": "CoreContext"
+          }
+        }
+      },
+      "ApproveHitl": {
+        "appliesTo": {
+          "principalTypes": ["Agent"],
+          "resourceTypes": ["Resource"],
+          "context": {
+            "type": "CoreContext"
+          }
+        }
+      }
+    }
+  }
+}

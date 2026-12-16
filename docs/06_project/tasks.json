@@ -109,7 +109,7 @@
       "phase": "Phase 0 (AADR-00 S2a)",
       "target": "harness/core/policies/core.{cedar,cedarschema.json} + harness/plugins/verifiers/cedar_policy/",
       "title": "AADR-00 S2a: Author Core core.{cedar,cedarschema.json}, additive cedar_schemas[] merge, and P-CEDAR sabotage",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-00:AC-04",
         "AADR-00:AC-05a",
@@ -120,7 +120,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-10T03:36:38+00:00",
-      "updated_utc": "2026-12-15T20:05:00+00:00"
+      "updated_utc": "2026-12-16T06:47:52+00:00",
+      "done_snapshot_hash": "dca1168c54f7c3acf161669ab6312e719b50cf062c544a9f54dfe0ebcbe22a90"
     },
     {
       "id": "T-012b",
