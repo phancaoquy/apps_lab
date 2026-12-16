@@ -30,7 +30,7 @@
 | `T-024a` | `todo` | `-` | T-005 | AADR-04 UI & Tools: Implement ui_rules_{xml,scss}.py (XML-LAYOUT/SCSS-STD) and task_split/sync_standards |
 | `T-024b` | `todo` | `-` | T-024a | AADR-04/00 Odoo Cedar & Z3: Implement odoo_stack.{cedar,z3} overlays, read_ast:pre_tool, and attr-provider E2E tests |
 | `T-022a` | `done` | `-` | T-004b | AADR-04 Core Part 1: Implement anti_gaming, loc_budget (check-loc), and post_edit_lint |
-| `T-022b` | `todo` | `-` | T-022a | AADR-04 Core Part 2: Implement Core outer_fence and debug_gate (repro/status) |
+| `T-022b` | `done` | `-` | T-022a | AADR-04 Core Part 2: Implement Core outer_fence and debug_gate (repro/status) |
 | `T-006` | `todo` | `-` | T-024b | AADR-05 Part A: Implement Core verify/* kernel, stripped golden_runner, proof_state.v1.json, and 2x idempotency |
 | `T-025a` | `todo` | `-` | T-006 | AADR-05 Part B1: Implement dev-pipeline precheck, UI-SEL-001, and Playwright VerifyEvidence hooks per aadr-05 |
 | `T-025b` | `todo` | `-` | T-025a | AADR-05 Part B2: Implement odoo-stack DebugRepro, VerifyFull (@odoo/hoot, DOCS-006 AC-12), VerifyTeardown, VerifyValidate |

@@ -1378,6 +1378,17 @@ def _cmd_debug(args: argparse.Namespace) -> int:
                 details=(acs, args.symptom),
             )
         elif args.debug_action == "repro":
+            if args.bug_id is None and args.cmd is None:
+                from harness.core.debug_gate import run_debug_repro
+
+                fsm_res = run_debug_repro(root)
+                if getattr(args, "json_output", False):
+                    print(json.dumps(fsm_res, indent=2))
+                else:
+                    print(f"[{fsm_res['debug_gate_state']}] fsm:{fsm_res.get('task_id', '-')}")
+                return int(fsm_res.get("exit_code", 1))
+            if not args.bug_id or not args.cmd:
+                raise ValueError("Legacy debug repro requires <bug_id> and --cmd, or pass neither for FSM AADR04_DEBUG_GATE")
             res = debug_repro(root, args.bug_id, cmd=args.cmd)
         elif args.debug_action == "propose":
             res = debug_propose(
@@ -1389,12 +1400,17 @@ def _cmd_debug(args: argparse.Namespace) -> int:
         elif args.debug_action == "verify":
             res = debug_verify(root, args.bug_id)
         else:
+            from harness.core.debug_gate import get_debug_status
+
             items = list_debug_sessions(root, active_only=bool(getattr(args, "active", False)))
+            fsm_dbg = get_debug_status(root)
             if getattr(args, "json_output", False):
-                print(json.dumps({"sessions": items}, indent=2))
-            elif not items:
+                print(json.dumps({"sessions": items, "fsm_debug_gate": fsm_dbg}, indent=2))
+            elif not items and not fsm_dbg.get("active"):
                 print("No debug sessions recorded.")
             else:
+                if fsm_dbg.get("active"):
+                    print(f"[{fsm_dbg['debug_gate_state']}] fsm:{fsm_dbg['task_id']} state={fsm_dbg['state']}")
                 for it in items:
                     print(f"[{it['status']}] {it['bug_id']} ({it['module']}): {it['symptom']}")
             return 0
@@ -1788,8 +1804,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_ds.set_defaults(func=_cmd_debug)
 
     p_dr = dbg_sub.add_parser("repro", help="Run minimal reproduction command (must fail RED)")
-    p_dr.add_argument("bug_id", help="Bug identifier")
-    p_dr.add_argument("--cmd", required=True, help="Minimal CLI/test command confirming bug fails")
+    p_dr.add_argument("bug_id", nargs="?", default=None, help="Bug identifier (omit inside FSM AADR04_DEBUG_GATE)")
+    p_dr.add_argument("--cmd", default=None, help="Minimal CLI/test command confirming bug fails")
     p_dr.add_argument("--json", dest="json_output", action="store_true")
     p_dr.set_defaults(func=_cmd_debug)
 
