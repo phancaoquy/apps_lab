@@ -5,18 +5,15 @@
 ## Summary
 
 - Tracked features: **0**
-- Tasks completed: **2/31**
+- Tasks completed: **3/31**
 - Architecture Decision Records: **12**
 
 ## Active & Ready Tasks
 
-- `[READY]` **T-020a** (`-`): AADR-07 S2a: Implement SQLite StateStore (fsm/store.py) and per-unit decisions_store.py per aadr-07
+- `[READY]` **T-020b** (`-`): AADR-07 S2b: Implement Core validate_contract/ (<=500 SLOC/file) and ICodeSearch + context_packer
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-08T07:45:17` **[approval]** (4608463): Approved adr:ADR-0001-deterministic-oca19-harness v2 by @phancaoquy (1549c5f79d6d)
-- `2026-12-08T07:45:18` **[approval]** (4608463): Approved harness:harness v5 by @phancaoquy (b77811613a4a)
-- `2026-12-08T07:52:45` **[approval]** (4608463): Approved harness:harness v6 by @phancaoquy (69bb869203d5)
 - `2026-12-08T09:09:06` **[approval]** (fb610ee): Approved harness:harness v7 by @phancaoquy (35abd413bc7e)
 - `2026-12-10T10:15:40` **[task_done]** (827b650): Completed T-015: AADR-10 Step 1: Review, prune 38 non-official skills, English-translate BA skills and port 34 curated skills + adversarial-review to generic/agy
 - `2026-12-16T04:51:06` **[approval]** (827b650): Approved harness:harness v8 by @phancaoquy (acfdf7b6b7c0)
@@ -24,3 +21,6 @@
 - `2026-12-16T05:09:31` **[approval]** (f17267e): Approved harness:harness v9 by @phancaoquy (a1212f96d28f)
 - `2026-12-16T05:12:55` **[task_started]** (21524b0): Started T-000: AADR-09/07 S1: Build Core layout, plugin_loader ABI, cli.py, contracts YAML, and 12 Core + 1 verifiers schemas
 - `2026-12-16T05:13:03` **[task_done]** (21524b0): Completed T-000: AADR-09/07 S1: Build Core layout, plugin_loader ABI, cli.py, contracts YAML, and 12 Core + 1 verifiers schemas
+- `2026-12-16T06:16:59` **[approval]** (a1af57c): Approved harness:harness v10 by @phancaoquy (ef7a2add7e10)
+- `2026-12-16T06:17:01` **[task_started]** (a1af57c): Started T-020a: AADR-07 S2a: Implement SQLite StateStore (fsm/store.py) and per-unit decisions_store.py per aadr-07
+- `2026-12-16T06:17:43` **[task_done]** (a1af57c): Completed T-020a: AADR-07 S2a: Implement SQLite StateStore (fsm/store.py) and per-unit decisions_store.py per aadr-07

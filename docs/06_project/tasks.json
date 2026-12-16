@@ -48,7 +48,7 @@
       "phase": "Foundation (AADR-07b Core Store & Decisions)",
       "target": "harness/core/{fsm/store.py,decisions_store.py}",
       "title": "AADR-07 S2a: Implement SQLite StateStore (fsm/store.py) and per-unit decisions_store.py per aadr-07",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-07:AC-08"
       ],
@@ -57,7 +57,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-15T20:05:00+00:00",
-      "updated_utc": "2026-12-15T20:05:00+00:00"
+      "updated_utc": "2026-12-16T06:17:43+00:00",
+      "done_snapshot_hash": "367561f9c4452bd7ec0a28181ef5758955386699a8499a60d1d5202b9a64c63e"
     },
     {
       "id": "T-020b",
