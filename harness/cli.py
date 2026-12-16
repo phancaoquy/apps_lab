@@ -583,10 +583,26 @@ def _cmd_build_index(args: argparse.Namespace) -> int:
 
 
 def _cmd_search(args: argparse.Namespace) -> int:
-    """Query SQLite FTS5 + B-Tree symbol index across Odoo core & workspace files."""
+    """Query SQLite FTS5 + B-Tree symbol index or fail-closed ICodeSearch sanitizer."""
+    from harness.core.adapters.code_search import CodeSearchDeniedError, CodeSearchParseError, ICodeSearch
     from harness.search_index import SearchQueryOptions, search_index
 
     root = get_repo_root()
+    mode = getattr(args, "mode", "fts")
+    if mode != "fts":
+        search = ICodeSearch(root)
+        req: dict[str, object] = {"mode": mode, "limit": args.limit}
+        if mode in {"ast_outline", "code_stripped"}:
+            req["path"] = args.query
+        else:
+            req["query"] = args.query
+        try:
+            res = search.query(req)
+        except (CodeSearchDeniedError, CodeSearchParseError, FileNotFoundError, ValueError) as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        print(json.dumps(res, indent=2, ensure_ascii=False) if getattr(args, "json_output", False) else res.get("text", res))
+        return 0
     opts = SearchQueryOptions(
         scope=args.scope,
         kind=args.kind,
@@ -1427,6 +1443,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_search.add_argument("query", help="Model name, XML ID, symbol, or keywords")
     p_search.add_argument(
+        "--mode",
+        choices=["fts", "ast_outline", "code_stripped", "fulltext", "regex"],
+        default="fts",
+        help="Search/sanitizer mode",
+    )
+    p_search.add_argument(
         "--scope",
         choices=["all", "base", "enterprise", "modules", "docs", "standards"],
         default="all",
@@ -1720,8 +1742,48 @@ def build_parser() -> argparse.ArgumentParser:
 
     _add_standards_and_project_parsers(sub)
     _add_decisions_parser(sub)
+    _add_validate_contract_parser(sub)
     _mount_plugin_clis(sub)
     return parser
+
+
+def _cmd_validate_contract(args: argparse.Namespace) -> int:
+    """Validate Draft 2020-12 contracts or aadr_pipeline_contracts.yaml parity."""
+    from harness.core.validate_contract import load_schema_registry, validate_artifact, validate_pipeline_config
+
+    root = get_repo_root()
+    if getattr(args, "config", False):
+        errors = validate_pipeline_config(root)
+    elif getattr(args, "schema", None) and getattr(args, "file", None):
+        schemas = load_schema_registry(root)
+        if args.schema not in schemas:
+            errors = [f"Unknown schema id: {args.schema}"]
+        else:
+            data = json.loads(Path(args.file).read_text(encoding="utf-8"))
+            errors = validate_artifact(schemas[args.schema], data)
+    else:
+        errors = [f"Loaded {len(load_schema_registry(root))} schemas; specify --config or --schema + --file"]
+        if not getattr(args, "config", False):
+            errors = [] if not getattr(args, "schema", None) else errors
+    ok = not errors
+    if getattr(args, "json_output", False):
+        print(json.dumps({"valid": ok, "errors": errors}, indent=2, sort_keys=True))
+    elif ok:
+        print("[PASS] validate-contract")
+    else:
+        for err in errors:
+            print(f"[ERROR] {err}", file=sys.stderr)
+    return 0 if ok else 1
+
+
+def _add_validate_contract_parser(sub: argparse._SubParsersAction) -> None:
+    """Register `odoo-harness validate-contract` CLI subcommand."""
+    p_vc = sub.add_parser("validate-contract", help="Validate AADR schemas and pipeline config")
+    p_vc.add_argument("--config", action="store_true", help="Validate aadr_pipeline_contracts.yaml")
+    p_vc.add_argument("--schema", default=None, help="Schema id in registry")
+    p_vc.add_argument("--file", default=None, help="JSON file to validate")
+    p_vc.add_argument("--json", dest="json_output", action="store_true")
+    p_vc.set_defaults(func=_cmd_validate_contract)
 
 
 def _cmd_decisions(args: argparse.Namespace) -> int:

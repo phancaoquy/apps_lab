@@ -10,6 +10,12 @@ from typing import Any
 
 from harness.checks.loc_budget import check_feature_loc
 from harness.checks.odoo19_index import load_combined_index
+from harness.core.adapters.code_search import (
+    SOURCE_SUFFIXES,
+    CodeSearchParseError,
+    ICodeSearch,
+    is_excluded_path,
+)
 from harness.config import (
     get_adr_dir,
     get_effective_edition,
@@ -223,6 +229,26 @@ def _inspect_addon(
     }
 
 
+def _pack_sanitized_outline(addon_dir: Path, repo_root: Path) -> dict[str, str]:
+    """Collect comment/docstring-stripped AST outlines via ICodeSearch (excluding golden/ac/.harness)."""
+    search = ICodeSearch(repo_root)
+    outlines: dict[str, str] = {}
+    for cand in sorted(addon_dir.rglob("*")):
+        if not cand.is_file() or cand.suffix.lower() not in SOURCE_SUFFIXES:
+            continue
+        rel = cand.relative_to(repo_root).as_posix()
+        if is_excluded_path(rel):
+            continue
+        try:
+            res = search.query({"mode": "ast_outline", "path": rel})
+        except CodeSearchParseError:
+            outlines[rel] = "CODE_SEARCH_PARSE_ERROR"
+            continue
+        if res.get("text"):
+            outlines[rel] = str(res["text"])
+    return outlines
+
+
 def pack_module_context(
     module_name: str,
     repo_root: Path,
@@ -250,6 +276,7 @@ def pack_module_context(
         if addon_dir is not None
         else {"exists": False, "path": None}
     )
+    code_outline = _pack_sanitized_outline(addon_dir, root) if addon_dir is not None else {}
 
     return {
         "module": module_name,
@@ -261,6 +288,7 @@ def pack_module_context(
         "timeline": _collect_timeline(root, module_name, limit=timeline_limit),
         "adrs": _collect_related_adrs(root, module_name),
         "addon": addon_info,
+        "code_outline": code_outline,
         "limits": {
             "commit_hard_loc": cfg.get("loc_limits", {}).get("commit_hard_loc", 500),
             "feature_hard_sloc": cfg.get("loc_limits", {}).get(
