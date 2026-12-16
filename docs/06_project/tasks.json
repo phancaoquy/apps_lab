@@ -607,7 +607,7 @@
       "phase": "Phase C Skill Grounding (AADR-10 S4)",
       "target": "harness/plugins/odoo-stack/scripts/reconcile_skills.py",
       "title": "AADR-10 S4: Implement 3-Source Odoo Skill Pipeline reusing core_index, profile.yaml, and 01_base/ ahead of T-009 M2",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-10:AC-17"
       ],
@@ -616,7 +616,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-10T14:40:56+00:00",
-      "updated_utc": "2026-12-15T20:05:00+00:00"
+      "updated_utc": "2026-12-16T09:29:53+00:00",
+      "done_snapshot_hash": "eb40444de32d931ffbe120719e4e223d59a43a12b06bc2d76e939960b193edb9"
     },
     {
       "id": "T-009",

@@ -5,17 +5,15 @@
 ## Summary
 
 - Tracked features: **0**
-- Tasks completed: **28/31**
+- Tasks completed: **29/31**
 - Architecture Decision Records: **12**
 
 ## Active & Ready Tasks
 
-- `[READY]` **T-018** (`-`): AADR-10 S4: Implement 3-Source Odoo Skill Pipeline reusing core_index, profile.yaml, and 01_base/ ahead of T-009 M2
+- `[READY]` **T-009** (`-`): AADR-09b: Finalize PLUG-001..005, non-Odoo Branch A E2E, M2 17-schema P-TLA/CEDAR/Z3 re-proof, and HARNESS_LOCK seal
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-16T09:08:37` **[task_started]** (57e5995): Started T-025b: AADR-05 Part B2: Implement odoo-stack DebugRepro, VerifyFull (@odoo/hoot, DOCS-006 AC-12), VerifyTeardown, VerifyValidate
-- `2026-12-16T09:08:38` **[task_done]** (57e5995): Completed T-025b: AADR-05 Part B2: Implement odoo-stack DebugRepro, VerifyFull (@odoo/hoot, DOCS-006 AC-12), VerifyTeardown, VerifyValidate
 - `2026-12-16T09:13:41` **[task_started]** (751f336): Started T-007: AADR-06: Implement REVIEW_REPORT.md renderer, ReviewValidate hooks, and folded HITL-4/5 review_decision + SSH .sig
 - `2026-12-16T09:13:42` **[task_done]** (751f336): Completed T-007: AADR-06: Implement REVIEW_REPORT.md renderer, ReviewValidate hooks, and folded HITL-4/5 review_decision + SSH .sig
 - `2026-12-16T09:18:05` **[task_started]** (9ed82df): Started T-008a: AADR-07 Part A1: Implement Thin FSM engine, skill projection, and P-TLA trace conformance
@@ -24,3 +22,5 @@
 - `2026-12-16T09:21:43` **[task_done]** (f558658): Completed T-008b: AADR-07 Part A2: Implement FSM recovery, conflict rebase_helpers, and HITL unlock/abort
 - `2026-12-16T09:27:11` **[task_started]** (0203ac9): Started T-023: AADR-07 Part B: Implement atomic Merge-Train, Branch A/B deploy_receipts, and target-env Auto-Rollback/ROLLBACK_FAILED
 - `2026-12-16T09:27:12` **[task_done]** (0203ac9): Completed T-023: AADR-07 Part B: Implement atomic Merge-Train, Branch A/B deploy_receipts, and target-env Auto-Rollback/ROLLBACK_FAILED
+- `2026-12-16T09:29:52` **[task_started]** (eb9087d): Started T-018: AADR-10 S4: Implement 3-Source Odoo Skill Pipeline reusing core_index, profile.yaml, and 01_base/ ahead of T-009 M2
+- `2026-12-16T09:29:53` **[task_done]** (eb9087d): Completed T-018: AADR-10 S4: Implement 3-Source Odoo Skill Pipeline reusing core_index, profile.yaml, and 01_base/ ahead of T-009 M2
