@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -13,7 +14,7 @@ from typing import Any
 
 from harness.core.checks.anti_gaming import check_unit_anti_gaming
 from harness.core.fsm.store import StateStore
-from harness.core.plugin_loader import load_enabled_plugins
+from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
 
 _FAILED_NODE_RE = re.compile(r"^FAILED\s+(\S+)", re.MULTILINE)
 
@@ -57,13 +58,35 @@ def _resolve_repro_files(worktree_root: Path, task: dict[str, Any]) -> tuple[Pat
     return unit_dir, repro_globs, sorted(set(matched))
 
 
-def _check_repro_preseal(unit_dir: Path, repro_globs: tuple[str, ...], files: list[Path]) -> list[dict[str, Any]]:
+def _check_repro_preseal(
+    wt_root: Path,
+    unit_info: tuple[str, Path, tuple[str, ...]],
+    files: list[Path],
+) -> list[dict[str, Any]]:
+    unit_name, unit_dir, repro_globs = unit_info
     violations = check_unit_anti_gaming(unit_dir, repro_globs=repro_globs, in_debug_gate=True)
     for fpath in files:
         try:
             compile(fpath.read_text(encoding="utf-8"), str(fpath), "exec")
         except SyntaxError as exc:
             violations.append({"rule_id": "REPRO-SYNTAX-001", "file": str(fpath), "message": str(exc)})
+    if not ((wt_root / "harness" / "config.yaml").is_file() and (wt_root / "harness" / "plugins").is_dir()):
+        return violations
+    plugins = load_enabled_plugins(wt_root)
+    pmap = {p.plugin_id: p for p in plugins}
+    for idx, h in enumerate(ordered_handlers(plugins, "VerifyFast")):
+        rel_py, fn_name = h.entrypoint.split(":", 1)
+        target = (pmap[h.plugin_id].plugin_dir / rel_py).resolve()
+        mod_name = f"_aadr_dbg_vf_{idx}_{hashlib.sha256(str(target).encode('utf-8')).hexdigest()[:8]}"
+        spec = importlib.util.spec_from_file_location(mod_name, str(target))
+        if spec is None or spec.loader is None:
+            continue
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[mod_name] = mod
+        spec.loader.exec_module(mod)
+        for fpath in files:
+            res = getattr(mod, fn_name)({"repo_root": str(wt_root), "target_unit": unit_name, "edited_path": fpath.relative_to(wt_root).as_posix(), "state": "AADR04_DEBUG_GATE"})
+            violations.extend(v for v in (res or {}).get("violations", []) if v.get("severity") == "ERROR")
     return violations
 
 
@@ -89,7 +112,7 @@ def run_debug_repro(
     if not files:
         return {"status": "OPEN", "debug_gate_state": "OPEN", "exit_code": 1, "reason": "no_repro_files", "violations": []}
 
-    preseal = _check_repro_preseal(unit_dir, repro_globs, files)
+    preseal = _check_repro_preseal(wt, (str(task["target_unit"]), unit_dir, repro_globs), files)
     if preseal:
         return {"status": "OPEN", "debug_gate_state": "OPEN", "exit_code": 1, "reason": "preseal_failed", "violations": preseal}
 

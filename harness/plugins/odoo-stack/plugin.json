@@ -64,6 +64,12 @@
     },
     {
       "event": "VerifyFast",
+      "entrypoint": "checks/verify_fast.py:run_verify_fast",
+      "priority": 10,
+      "timeout_ms": 15000
+    },
+    {
+      "event": "VerifyFast",
       "entrypoint": "docs_pkg/gate.py:run_verify_fast",
       "priority": 20
     },
