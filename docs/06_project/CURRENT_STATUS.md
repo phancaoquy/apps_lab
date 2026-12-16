@@ -5,18 +5,15 @@
 ## Summary
 
 - Tracked features: **0**
-- Tasks completed: **8/31**
+- Tasks completed: **9/31**
 - Architecture Decision Records: **12**
 
 ## Active & Ready Tasks
 
-- `[READY]` **T-016** (`-`): AADR-10 S2: Build 2-Zone skill SSOT (incl. ste80-humanizer), gitignored projection, dev-pipeline QAReview, M1 lock
+- `[READY]` **T-003** (`-`): AADR-01: Implement isolated ba-pipeline plugin, ac_contract.v1.json, and HITL-1 approval_lock + .sig
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-16T06:24:15` **[task_done]** (ce040e0): Completed T-020b: AADR-07 S2b: Implement Core validate_contract/ (<=500 SLOC/file) and ICodeSearch + context_packer
-- `2026-12-16T06:36:01` **[approval]** (ec154bb): Approved harness:harness v12 by @phancaoquy (641c13cf8c29)
-- `2026-12-16T06:36:02` **[task_started]** (ec154bb): Started T-011: AADR-00 S1: Implement P-TLA verifier proving 03_orchestrator_fsm.mmd, fsm_trace.jsonl, and sabotage
 - `2026-12-16T06:36:02` **[task_done]** (ec154bb): Completed T-011: AADR-00 S1: Implement P-TLA verifier proving 03_orchestrator_fsm.mmd, fsm_trace.jsonl, and sabotage
 - `2026-12-16T06:47:51` **[task_started]** (005279f): Started T-012: AADR-00 S2a: Author Core core.{cedar,cedarschema.json}, additive cedar_schemas[] merge, and P-CEDAR sabotage
 - `2026-12-16T06:47:52` **[task_done]** (005279f): Completed T-012: AADR-00 S2a: Author Core core.{cedar,cedarschema.json}, additive cedar_schemas[] merge, and P-CEDAR sabotage
@@ -24,3 +21,6 @@
 - `2026-12-16T06:53:09` **[task_done]** (c350c93): Completed T-012b: AADR-00 S2b: Wire Core pre_tool_guard/ (<=500 SLOC/file, cedarpy FFI, RunCommand, NTFS, PreToolUse)
 - `2026-12-16T06:57:25` **[task_started]** (19766e2): Started T-013: AADR-00 S3: Implement P-Z3 SMT solver over Core contracts/schemas/Cedar and seal M0 lock
 - `2026-12-16T06:57:26` **[task_done]** (19766e2): Completed T-013: AADR-00 S3: Implement P-Z3 SMT solver over Core contracts/schemas/Cedar and seal M0 lock
+- `2026-12-16T06:58:33` **[approval]** (95adc85): Approved harness:harness v13 by @phancaoquy (009781164862)
+- `2026-12-16T07:05:56` **[task_started]** (95adc85): Started T-016: AADR-10 S2: Build 2-Zone skill SSOT (incl. ste80-humanizer), gitignored projection, dev-pipeline QAReview, M1 lock
+- `2026-12-16T07:05:56` **[task_done]** (95adc85): Completed T-016: AADR-10 S2: Build 2-Zone skill SSOT (incl. ste80-humanizer), gitignored projection, dev-pipeline QAReview, M1 lock

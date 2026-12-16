@@ -157,7 +157,7 @@ def test_p_cedar_missing_binary_fails_closed_exit_2_and_plug002_clean(
     jsonschema.validate(payload, PLUGIN_RESULT_SCHEMA)
     assert payload["status"] == "CONTRACT_ERROR"
     assert scan_core_imports(REPO_ROOT) == []
-    assert [p.plugin_id for p in load_enabled_plugins(REPO_ROOT)] == ["verifiers"]
+    assert "verifiers" in [p.plugin_id for p in load_enabled_plugins(REPO_ROOT)]
 
     # Direct subprocess check ensures module executes standalone without import side-effects
     proc = subprocess.run(

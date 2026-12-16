@@ -9,7 +9,7 @@ metadata:
 
 # Encode Invariant
 
-Convert one accepted architecture, Odoo / OCA API, security, or quality rule into repository-native deterministic validation following [`docs/patterns/encoding-invariants.md`](../../../docs/patterns/encoding-invariants.md).
+Convert one accepted architecture, Odoo / OCA API, security, or quality rule into repository-native deterministic validation following `docs/patterns/encoding-invariants.md`.
 
 ## Steps
 

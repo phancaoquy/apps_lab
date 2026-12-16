@@ -60,12 +60,12 @@ def test_registry_lists_12_core_schemas_valid_draft_2020_12() -> None:
 def test_enabled_verifiers_plugin_is_valid_and_registers_13_schemas() -> None:
     """AADR-09:AC-01 / AADR-07:AC-01: verifiers manifest passes plugin.v1.json; 12 Core + 1 plugin schemas."""
     plugins = pl.load_enabled_plugins(REPO_ROOT)
-    assert [p.plugin_id for p in plugins] == ["verifiers"]
-    manifest = plugins[0].manifest
+    verifiers = next(p for p in plugins if p.plugin_id == "verifiers")
+    manifest = verifiers.manifest
     assert manifest["kind"] == "verifier" and manifest["requires_stage2"] is False
     assert [v["id"] for v in manifest["verifiers"]] == ["tla_tlc", "cedar_policy", "z3_smt"]
     assert all(v["enabled"] for v in manifest["verifiers"])
-    schemas = pl.registered_schemas(REPO_ROOT, plugins)
+    schemas = pl.registered_schemas(REPO_ROOT, [verifiers])
     assert len(schemas) == 13 and all(p.is_file() for p in schemas)
     result_schema = json.loads(schemas[-1].read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(result_schema)

@@ -129,18 +129,17 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     else:
         checks.append(("01_base/enterprise", "INFO", "not installed (community edition)"))
 
-    skills_root = root / ".agents" / "skills"
-    missing_skills = [s for s in CURATED_SKILLS if not (skills_root / s / "SKILL.md").is_file()]
-    skills_detail = (
-        f"all {len(CURATED_SKILLS)} consolidated odoo skills present (version-generic {odoo_ver})"
-        if not missing_skills
-        else f"missing: {', '.join(missing_skills)}"
-    )
+    from harness.core.skill_governance import audit_ssot_and_projection
+
+    skill_issues = audit_ssot_and_projection(root)
+    core_skills_count = len(list((root / "harness" / "core" / "skills").iterdir())) if (root / "harness" / "core" / "skills").is_dir() else 0
     checks.append(
         (
-            "odoo skills",
-            "OK" if not missing_skills else "FAIL",
-            skills_detail,
+            "skills (2-zone SSOT)",
+            "OK" if not skill_issues else "FAIL",
+            f"{core_skills_count} Core + enabled plugin skills projected cleanly"
+            if not skill_issues
+            else skill_issues[0]["message"],
         )
     )
 
@@ -153,6 +152,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         )
     )
 
+    skills_root = root / ".agents" / "skills"
     ste_skill_ok = (skills_root / "ste80-humanizer" / "SKILL.md").is_file()
     checks.append(
         (
@@ -765,6 +765,21 @@ def _cmd_approve(args: argparse.Namespace) -> int:
         print(
             f"[APPROVED] {rec['artifact_type']}:{rec['artifact_id']} "
             f"v{rec['version']} by @{rec['approved_by']} ({rec['bundle_sha256'][:12]})"
+        )
+    return 0
+
+
+def _cmd_sync_skills(args: argparse.Namespace) -> int:
+    """Project Core SSOT + enabled plugin skills into gitignored .agents/skills/."""
+    from harness.core.skill_sync import sync_skills
+
+    report = sync_skills(get_repo_root())
+    if getattr(args, "json_output", False):
+        print(json.dumps(report, indent=2, sort_keys=True))
+    else:
+        print(
+            f"[PASS] sync-skills: projected={len(report['projected'])} "
+            f"changed={report['changed']} removed={len(report['removed'])}"
         )
     return 0
 
@@ -1571,6 +1586,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_app.add_argument("--force", action="store_true", help="Force recording re-approval")
     p_app.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_app.set_defaults(func=_cmd_approve)
+
+    p_ss = sub.add_parser("sync-skills", help="Project Core + enabled plugin skills into .agents/skills/")
+    p_ss.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
+    p_ss.set_defaults(func=_cmd_sync_skills)
 
     p_va = sub.add_parser("verify-arch", help="Run formal Phase 0 verifier plugins (P-TLA, P-CEDAR, P-Z3)")
     p_va.add_argument(

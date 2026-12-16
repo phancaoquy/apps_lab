@@ -167,7 +167,7 @@
       "phase": "Pre-Phase C (AADR-10 S2, Milestone Lock M1)",
       "target": "harness/core/skills/ + .agents/skills/ (projected) + harness/plugins/dev-pipeline/ + harness/plugins/*/skills/ + .harness/staging/skills/",
       "title": "AADR-10 S2: Build 2-Zone skill SSOT (incl. ste80-humanizer), gitignored projection, dev-pipeline QAReview, M1 lock",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-10:AC-01",
         "AADR-10:AC-06",
@@ -179,7 +179,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-10T10:00:17+00:00",
-      "updated_utc": "2026-12-15T20:05:00+00:00"
+      "updated_utc": "2026-12-16T07:05:56+00:00",
+      "done_snapshot_hash": "9019d2d5eba2636c7aa80d821d2d885263a3887f801d1d4484e372c0ccb66a38"
     },
     {
       "id": "T-003",

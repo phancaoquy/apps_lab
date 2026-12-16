@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "dev-pipeline",
+  "version": "1.0.0",
+  "kind": "execution",
+  "requires_stage2": false,
+  "depends_on": [],
+  "skills": [
+    "skills/adversarial-review/SKILL.md",
+    "skills/code-review/SKILL.md",
+    "skills/codebase-design/SKILL.md",
+    "skills/domain-modeling/SKILL.md",
+    "skills/pr/SKILL.md",
+    "skills/tdd/SKILL.md"
+  ],
+  "hook_handlers": [
+    {
+      "event": "QAReview",
+      "entrypoint": "scripts/qa_gate.py:run_qa",
+      "priority": 10,
+      "timeout_ms": 120000
+    }
+  ],
+  "run_feedback_globs": ["qa_review.*.json"]
+}

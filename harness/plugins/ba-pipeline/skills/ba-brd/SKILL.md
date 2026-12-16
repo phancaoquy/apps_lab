@@ -13,7 +13,7 @@ metadata:
 
 ## Goal
 
-Produce [`docs/01_requirements/<unit>.md`](../../../docs/01_requirements/) answering *why the business needs this change, what measurable outcomes define success, what boundaries apply, and which business rules constrain execution*. Maintain an unbroken traceability chain:
+Produce `docs/01_requirements/<unit>.md` answering *why the business needs this change, what measurable outcomes define success, what boundaries apply, and which business rules constrain execution*. Maintain an unbroken traceability chain:
 
 `Business Problem (BP-*) -> Business Objective (BO-*) -> Success Measure -> Business Requirement (BREQ-*) -> Business Rule (BR-*) / Risk (RISK-*)`
 

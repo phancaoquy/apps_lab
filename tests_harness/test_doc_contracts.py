@@ -32,9 +32,9 @@ def test_documented_cli_commands_exist_in_parser() -> None:
         REPO_ROOT / "docs" / "README.md",
         REPO_ROOT / "docs" / "WORKFLOW.md",
         REPO_ROOT / "docs" / "patterns" / "encoding-invariants.md",
-        REPO_ROOT / ".agents" / "skills" / "odoo-auto-develop" / "SKILL.md",
-        REPO_ROOT / ".agents" / "skills" / "encode-invariant" / "SKILL.md",
-        REPO_ROOT / ".agents" / "skills" / "improve-harness" / "SKILL.md",
+        REPO_ROOT / "harness" / "plugins" / "odoo-stack" / "skills" / "odoo-auto-develop" / "SKILL.md",
+        REPO_ROOT / "harness" / "core" / "skills" / "encode-invariant" / "SKILL.md",
+        REPO_ROOT / "harness" / "core" / "skills" / "improve-harness" / "SKILL.md",
     ]
     for path in doc_paths:
         assert path.is_file(), f"Missing doc: {path}"
@@ -73,8 +73,8 @@ def test_install_manifest_and_meta_skills_contracts() -> None:
     entries = expand_install_manifest(REPO_ROOT)
     assert "AGENTS.md" in entries
     assert "harness/installer.py" in entries
-    assert ".agents/skills/odoo-auto-develop/SKILL.md" in entries
-    assert ".agents/skills/encode-invariant/SKILL.md" in entries
+    assert "harness/core/skills/encode-invariant/SKILL.md" in entries
+    assert not any(p.startswith(".agents/skills/") for p in entries)
     assert "scripts/install-harness.ps1" in entries
     assert "scripts/install-harness.sh" in entries
     assert "docs/patterns/encoding-invariants.md" in entries
@@ -84,7 +84,7 @@ def test_install_manifest_and_meta_skills_contracts() -> None:
     )
 
     for skill in ("encode-invariant", "improve-harness"):
-        skill_md = REPO_ROOT / ".agents" / "skills" / skill / "SKILL.md"
+        skill_md = REPO_ROOT / "harness" / "core" / "skills" / skill / "SKILL.md"
         assert skill_md.is_file()
         match = re.match(
             r"^---\r?\n(.*?)\r?\n---",

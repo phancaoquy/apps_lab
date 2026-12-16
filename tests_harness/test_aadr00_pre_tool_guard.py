@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
 
 from harness.core.plugin_loader import scan_core_imports
 
@@ -42,9 +43,9 @@ def _setup_sandbox_repo(tmp_path: Path, *, unit: str = "demo_mod", tier: str = "
         encoding="utf-8",
     )
     # Enable mock-stack in config.yaml
-    cfg_text = (tmp_path / "harness" / "config.yaml").read_text(encoding="utf-8")
-    cfg_text = cfg_text.replace('enabled_plugins:\n  - "verifiers"', 'enabled_plugins:\n  - "mock-stack"')
-    (tmp_path / "harness" / "config.yaml").write_text(cfg_text, encoding="utf-8", newline="\n")
+    cfg_data = yaml.safe_load((tmp_path / "harness" / "config.yaml").read_text(encoding="utf-8"))
+    cfg_data["enabled_plugins"] = ["mock-stack"]
+    (tmp_path / "harness" / "config.yaml").write_text(yaml.safe_dump(cfg_data), encoding="utf-8", newline="\n")
 
     # Unit code + spec
     unit_dir = tmp_path / "02_modules" / tier / unit

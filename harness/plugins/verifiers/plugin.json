@@ -5,6 +5,7 @@
   "kind": "verifier",
   "requires_stage2": false,
   "depends_on": [],
+  "skills": ["skills/formal-spec-authoring/SKILL.md"],
   "schemas": ["schemas/plugin_result.v1.json"],
   "verifiers": [
     {

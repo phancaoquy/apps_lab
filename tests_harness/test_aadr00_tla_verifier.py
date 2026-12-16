@@ -93,5 +93,5 @@ def test_p_tla_missing_jar_fails_closed_exit_2_and_plug002_clean(tmp_path: Path,
     rc = tla_run.main(["--mode", "arch", "--task-id", "T-MISS", "--output", str(out_json), "--log-dir", str(tmp_path), "--format", "goal"])
     assert rc == 2
     assert json.loads(out_json.read_text(encoding="utf-8"))["status"] == "CONTRACT_ERROR"
-    assert pl.load_enabled_plugins(REPO_ROOT)[0].plugin_id == "verifiers"
+    assert "verifiers" in [p.plugin_id for p in pl.load_enabled_plugins(REPO_ROOT)]
     assert pl.scan_core_imports(REPO_ROOT) == []

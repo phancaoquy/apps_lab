@@ -31,11 +31,10 @@ CURATED_OFFICIAL_SKILLS = {
     "ba-brd": "ba-pipeline",
     "ba-cr": "ba-pipeline",
     "ba-gap": "ba-pipeline",
-    # dev-pipeline (7)
+    # dev-pipeline (6)
     "adversarial-review": "dev-pipeline",
     "code-review": "dev-pipeline",
     "codebase-design": "dev-pipeline",
-    "create-verification-skill": "dev-pipeline",
     "domain-modeling": "dev-pipeline",
     "pr": "dev-pipeline",
     "tdd": "dev-pipeline",
@@ -45,11 +44,16 @@ CURATED_OFFICIAL_SKILLS = {
     "odoo-security-review": "odoo-stack",
     "odoo-testing": "odoo-stack",
     "odoo-ui-design": "odoo-stack",
-    # doc-pipeline (1)
-    "perfect-docs": "doc-pipeline",
-    # verifiers (2)
-    "create-formal-verification-skill": "verifiers",
+    # verifiers (1)
     "formal-spec-authoring": "verifiers",
+}
+
+SSOT_LAYER_ROOTS = {
+    "agentic-core": REPO_ROOT / "harness" / "core" / "skills",
+    "ba-pipeline": REPO_ROOT / "harness" / "plugins" / "ba-pipeline" / "skills",
+    "dev-pipeline": REPO_ROOT / "harness" / "plugins" / "dev-pipeline" / "skills",
+    "odoo-stack": REPO_ROOT / "harness" / "plugins" / "odoo-stack" / "skills",
+    "verifiers": REPO_ROOT / "harness" / "plugins" / "verifiers" / "skills",
 }
 
 VN_DIACRITICS_RE = re.compile(
@@ -119,16 +123,17 @@ def test_ba_oq_001_catches_unresolved_questions_and_tbd_and_passes_when_resolved
 
 
 def test_all_curated_skills_are_english_portable_and_strictly_partitioned() -> None:
-    """Every skill in .agents/skills matches the curated 29-skill portable catalog."""
-    skills_root = REPO_ROOT / ".agents" / "skills"
-    actual_dirs = {d.name for d in skills_root.iterdir() if d.is_dir()}
-    assert actual_dirs == set(CURATED_OFFICIAL_SKILLS), (
-        f"Unexpected or missing skill dirs: extra={actual_dirs - set(CURATED_OFFICIAL_SKILLS)}, "
-        f"missing={set(CURATED_OFFICIAL_SKILLS) - actual_dirs}"
-    )
+    """Every skill across 2-Zone SSOT matches the curated 26-skill portable catalog."""
+    actual_by_layer: dict[str, str] = {}
+    for layer, layer_root in SSOT_LAYER_ROOTS.items():
+        if layer_root.is_dir():
+            for d in layer_root.iterdir():
+                if d.is_dir():
+                    actual_by_layer[d.name] = layer
+    assert actual_by_layer == CURATED_OFFICIAL_SKILLS
 
     for skill_name, expected_layer in CURATED_OFFICIAL_SKILLS.items():
-        skill_dir = skills_root / skill_name
+        skill_dir = SSOT_LAYER_ROOTS[expected_layer] / skill_name
         skill_md = skill_dir / "SKILL.md"
         assert skill_md.is_file(), f"Missing SKILL.md for {skill_name}"
 
@@ -177,30 +182,29 @@ FENCE_BLOCK_RE = re.compile(r"```.*?```", re.DOTALL)
 
 def test_skill_gov_005_no_ghost_refs_broken_links_vendor_files_or_odoo_hallucinations() -> None:
     """Enforce SKILL-GOV-005 link integrity, vendor cleanup, and zero Odoo API hallucinations."""
-    skills_root = REPO_ROOT / ".agents" / "skills"
-    assert list(skills_root.rglob("openai.yaml")) == []
+    for expected_layer, skills_root in SSOT_LAYER_ROOTS.items():
+        assert list(skills_root.rglob("openai.yaml")) == []
+        for md_file in sorted(skills_root.rglob("*.md")):
+            raw = md_file.read_text(encoding="utf-8")
+            ghosts = GHOST_SKILL_REFS_RE.findall(raw)
+            assert not ghosts, f"Ghost/pruned reference {ghosts} in {md_file}"
 
-    for md_file in sorted(skills_root.rglob("*.md")):
-        raw = md_file.read_text(encoding="utf-8")
-        ghosts = GHOST_SKILL_REFS_RE.findall(raw)
-        assert not ghosts, f"Ghost/pruned reference {ghosts} in {md_file}"
+            non_fenced = FENCE_BLOCK_RE.sub("", raw)
+            for raw_target in MD_REL_LINK_RE.findall(non_fenced):
+                target = raw_target.strip().split()[0]
+                if target.startswith(("http://", "https://", "#", "mailto:")) or "<" in target or ">" in target:
+                    continue
+                rel_path = target.split("#", 1)[0]
+                if not rel_path:
+                    continue
+                assert (md_file.parent / rel_path).resolve().exists(), (
+                    f"Broken relative markdown link {raw_target!r} in {md_file}"
+                )
 
-        non_fenced = FENCE_BLOCK_RE.sub("", raw)
-        for raw_target in MD_REL_LINK_RE.findall(non_fenced):
-            target = raw_target.strip().split()[0]
-            if target.startswith(("http://", "https://", "#", "mailto:")) or "<" in target or ">" in target:
-                continue
-            rel_path = target.split("#", 1)[0]
-            if not rel_path:
-                continue
-            assert (md_file.parent / rel_path).resolve().exists(), (
-                f"Broken relative markdown link {raw_target!r} in {md_file}"
-            )
-
-        if md_file.relative_to(skills_root).parts[0].startswith("odoo-"):
-            for block in FENCE_BLOCK_RE.findall(raw):
-                bad_api = ODOO_BANNED_FENCE_RE.findall(block)
-                assert not bad_api, f"Banned/hallucinated Odoo pattern {bad_api} in {md_file}"
+            if expected_layer == "odoo-stack":
+                for block in FENCE_BLOCK_RE.findall(raw):
+                    bad_api = ODOO_BANNED_FENCE_RE.findall(block)
+                    assert not bad_api, f"Banned/hallucinated Odoo pattern {bad_api} in {md_file}"
 
 
 def test_standards_sync_and_search_scope_wired() -> None:

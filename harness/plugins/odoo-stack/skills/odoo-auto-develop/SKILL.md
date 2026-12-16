@@ -53,7 +53,7 @@ uv run odoo-harness guard-freeze
 
 3. Use `uv run odoo-harness lint 02_modules/<tier>/<module_name> --fix` for formatting fixes and `uv run odoo-harness verify-changed` before committing. Stop and escalate after 3 consecutive failures on the same `active_goal` (`CIRCUIT_OPEN`).
 4. On CI/deploy server, Stage 2 clean DB install/upgrade + tests runs via `uv run odoo-harness verify <module_name> --with-runtime`.
-5. Once verified, run `adversarial-review` paired with `odoo-security-review` (focused strictly on architecture, security, N+1/batch ORM, multi-company, and AC coverage—never duplicating deterministic linters).
+5. Once verified, add a concise change fragment under `readme/newsfragments/` when modifying module behavior or fixes (never hand-edit `readme/HISTORY.md`), and run `adversarial-review` paired with `odoo-security-review` (focused strictly on architecture, security, N+1/batch ORM, multi-company, and AC coverage—never duplicating deterministic linters).
 
 ## Phase 5: Ratchet
 

@@ -20,6 +20,7 @@ node_modules/
 # Harness artifacts, audit evidence & runtime caches
 .harness/
 .audit/
+.agents/skills/
 
 # Docker & local env
 .env

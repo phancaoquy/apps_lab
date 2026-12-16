@@ -15,7 +15,7 @@ Improve one bounded agent behavior without turning every edge case into prose bl
 
 - Record current repo revision, observed representative failure, and exact evidence.
 - Do not extrapolate a rule from a single anecdotal mistake without concrete evidence.
-- Copy [`docs/templates/harness-improvement.md`](../../../docs/templates/harness-improvement.md) to `docs/04_plans/active/harness-improvement-<slug>.md`.
+- Copy `docs/templates/harness-improvement.md` to `docs/04_plans/active/harness-improvement-<slug>.md`.
 
 ## 2. Locate The Earliest Gap
 
