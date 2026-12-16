@@ -3,7 +3,23 @@
   "title": "HITL-4/5 Review Decision (review_decision.r<N>.json)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "task_id", "review_round", "decision", "approved_worktree_sha", "proof_state_sha256", "qa_post_code_sha256", "release_approved", "approved_target_version", "decided_by", "decided_at"],
+  "required": [
+    "schema_version",
+    "task_id",
+    "review_round",
+    "decision",
+    "approved_worktree_sha",
+    "proof_state_sha256",
+    "qa_post_code_sha256",
+    "release_approved",
+    "approved_target_version",
+    "required_artifacts_present",
+    "manual_test_completed",
+    "rejection_feedback",
+    "decided_by",
+    "decided_at",
+    "stack_extensions"
+  ],
   "properties": {
     "schema_version": {"const": 1},
     "task_id": {"type": "string", "minLength": 1},
@@ -14,8 +30,33 @@
     "qa_post_code_sha256": {"type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$"},
     "release_approved": {"type": "boolean"},
     "approved_target_version": {"type": ["string", "null"]},
+    "required_artifacts_present": {"type": "boolean"},
+    "manual_test_completed": {"type": "boolean"},
+    "rejection_feedback": {"type": ["string", "null"]},
     "security_changed_acknowledged": {"type": "boolean"},
     "decided_by": {"type": "string", "minLength": 1},
-    "decided_at": {"type": "string", "minLength": 1}
-  }
+    "decided_at": {"type": "string", "minLength": 1},
+    "stack_extensions": {"type": "object"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"decision": {"const": "APPROVED"}}},
+      "then": {
+        "properties": {
+          "required_artifacts_present": {"const": true},
+          "manual_test_completed": {"const": true}
+        }
+      }
+    },
+    {
+      "if": {"properties": {"decision": {"const": "REJECTED"}}},
+      "then": {
+        "properties": {
+          "release_approved": {"const": false},
+          "approved_target_version": {"type": "null"},
+          "rejection_feedback": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  ]
 }

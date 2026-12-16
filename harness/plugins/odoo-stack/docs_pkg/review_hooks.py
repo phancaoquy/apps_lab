@@ -68,7 +68,11 @@ def run_review_validate(context: dict[str, Any]) -> dict[str, Any]:
         return {"status": "PASS", "errors": []}
     diff = _compute_unit_diff(root, unit)
     errors: list[str] = []
-    if diff["security_changed"] and dec.get("security_changed_acknowledged") is not True:
+    sec_ack = bool(
+        dec.get("security_changed_acknowledged")
+        or ((dec.get("stack_extensions") or {}).get("odoo_stack") or {}).get("security_changed_acknowledged")
+    )
+    if diff["security_changed"] and not sec_ack:
         errors.append("AADR-06:AC-02: security_changed_acknowledged=true required when ACL/rule/group changed")
     if dec.get("release_approved") is True:
         app_ver = dec.get("approved_target_version")

@@ -518,7 +518,7 @@
       "phase": "Phase C (AADR-06)",
       "target": "harness/core/review/{render,decide}.py",
       "title": "AADR-06: Implement REVIEW_REPORT.md renderer, ReviewValidate hooks, and folded HITL-4/5 review_decision + SSH .sig",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-06:AC-01",
         "AADR-06:AC-02",
@@ -531,7 +531,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-09T09:45:11+00:00",
-      "updated_utc": "2026-12-15T20:05:00+00:00"
+      "updated_utc": "2026-12-16T09:13:42+00:00",
+      "done_snapshot_hash": "30bdc00acc320560ea9c8749ff458764a8180e40614659d586c90600288cfb49"
     },
     {
       "id": "T-008a",

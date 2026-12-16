@@ -72,7 +72,8 @@ def _write_bridge_contracts(run_dir: Path, w_sha: str, m_sha: str, deploy_sha: s
         "schema_version": 1, "task_id": "T-1", "review_round": 1, "decision": "APPROVED",
         "approved_worktree_sha": w_sha, "proof_state_sha256": sc.sha256_file(proof_path),
         "qa_post_code_sha256": None, "release_approved": True, "approved_target_version": "19.0.1.0.0" if release_ok else None,
-        "decided_by": "alice", "decided_at": "2026-12-16T00:00:00Z",
+        "required_artifacts_present": True, "manual_test_completed": True, "rejection_feedback": None,
+        "decided_by": "alice", "decided_at": "2026-12-16T00:00:00Z", "stack_extensions": {},
     }
     dec_path = run_dir / "review_decision.r1.json"
     dec_path.write_text(json.dumps(decision), encoding="utf-8")

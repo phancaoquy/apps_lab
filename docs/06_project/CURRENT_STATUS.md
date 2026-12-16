@@ -5,17 +5,15 @@
 ## Summary
 
 - Tracked features: **0**
-- Tasks completed: **24/31**
+- Tasks completed: **25/31**
 - Architecture Decision Records: **12**
 
 ## Active & Ready Tasks
 
-- `[READY]` **T-007** (`-`): AADR-06: Implement REVIEW_REPORT.md renderer, ReviewValidate hooks, and folded HITL-4/5 review_decision + SSH .sig
+- `[READY]` **T-008a** (`-`): AADR-07 Part A1: Implement Thin FSM engine, skill projection, and P-TLA trace conformance
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-16T08:56:40` **[task_started]** (8ee8a29): Started T-024a: AADR-04 UI & Tools: Implement ui_rules_{xml,scss}.py (XML-LAYOUT/SCSS-STD) and task_split/sync_standards
-- `2026-12-16T08:56:41` **[task_done]** (8ee8a29): Completed T-024a: AADR-04 UI & Tools: Implement ui_rules_{xml,scss}.py (XML-LAYOUT/SCSS-STD) and task_split/sync_standards
 - `2026-12-16T08:59:11` **[task_started]** (aa1ca1a): Started T-024b: AADR-04/00 Odoo Cedar & Z3: Implement odoo_stack.{cedar,z3} overlays, read_ast:pre_tool, and attr-provider E2E tests
 - `2026-12-16T08:59:12` **[task_done]** (aa1ca1a): Completed T-024b: AADR-04/00 Odoo Cedar & Z3: Implement odoo_stack.{cedar,z3} overlays, read_ast:pre_tool, and attr-provider E2E tests
 - `2026-12-16T09:04:23` **[task_started]** (e2ae39e): Started T-006: AADR-05 Part A: Implement Core verify/* kernel, stripped golden_runner, proof_state.v1.json, and 2x idempotency
@@ -24,3 +22,5 @@
 - `2026-12-16T09:06:45` **[task_done]** (3f7f30e): Completed T-025a: AADR-05 Part B1: Implement dev-pipeline precheck, UI-SEL-001, and Playwright VerifyEvidence hooks per aadr-05
 - `2026-12-16T09:08:37` **[task_started]** (57e5995): Started T-025b: AADR-05 Part B2: Implement odoo-stack DebugRepro, VerifyFull (@odoo/hoot, DOCS-006 AC-12), VerifyTeardown, VerifyValidate
 - `2026-12-16T09:08:38` **[task_done]** (57e5995): Completed T-025b: AADR-05 Part B2: Implement odoo-stack DebugRepro, VerifyFull (@odoo/hoot, DOCS-006 AC-12), VerifyTeardown, VerifyValidate
+- `2026-12-16T09:13:41` **[task_started]** (751f336): Started T-007: AADR-06: Implement REVIEW_REPORT.md renderer, ReviewValidate hooks, and folded HITL-4/5 review_decision + SSH .sig
+- `2026-12-16T09:13:42` **[task_done]** (751f336): Completed T-007: AADR-06: Implement REVIEW_REPORT.md renderer, ReviewValidate hooks, and folded HITL-4/5 review_decision + SSH .sig

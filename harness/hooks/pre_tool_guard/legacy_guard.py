@@ -31,6 +31,7 @@ DANGEROUS_COMMAND_PATTERNS = (
     (re.compile(r"\bgit\s+clean\b[^\n]*-[a-zA-Z]*f"), "destructive git clean -f is blocked."),
     (re.compile(r"\bgit\s+branch\b[^\n]*\s-D\b"), "destructive git branch -D is blocked."),
     (re.compile(r"\bodoo-harness\b[^\n]*\bapprove\b"), "human-only approval gate: agents cannot execute `odoo-harness approve`."),
+    (re.compile(r"\bodoo-harness\b[^\n]*\breview\s+decide\b"), "human-only HITL-4/5 gate: agents cannot execute `odoo-harness review decide`."),
     (re.compile(r"\bmemory_lock\b[^\n]*\bapprove_artifact\b"), "human-only approval gate: agents cannot invoke approve_artifact via shell."),
     (re.compile(r"\bodoo-harness\b[^\n]*\btask\b[^\n]*\bdone\b[^\n]*--no-require-verified\b"), "--no-require-verified is blocked; task completion requires verified Stage 1 evidence."),
     (

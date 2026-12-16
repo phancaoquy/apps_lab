@@ -1869,6 +1869,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_standards_and_project_parsers(sub)
     _add_decisions_parser(sub)
     _add_validate_contract_parser(sub)
+    _add_review_parser(sub)
     _mount_plugin_clis(sub)
     return parser
 
@@ -1882,6 +1883,13 @@ def _run_stage_validate(root: Path, stage: str, unit: str | None) -> int:
         from harness.core.verify.runner import validate_aadr05_stage
 
         return validate_aadr05_stage(root, unit or "")
+    if stage == "AADR-06":
+        from harness.core.fsm.store import StateStore
+        from harness.core.review.decide import validate_aadr06
+
+        task = StateStore.from_repo(root).find_task_for_unit(unit or "") if unit else None
+        tid = str(task["task_id"]) if task else ""
+        return int(validate_aadr06(root, tid, unit or "").get("exit_code", 1)) if tid else 1
 
     event = {"AADR-02": "DesignValidate"}.get(stage, stage)
     plugins = load_enabled_plugins(root)
@@ -1928,6 +1936,60 @@ def _cmd_validate_contract(args: argparse.Namespace) -> int:
         for err in errors:
             print(f"[ERROR] {err}", file=sys.stderr)
     return 0 if ok else 1
+
+
+def _cmd_review(args: argparse.Namespace) -> int:
+    """Render one-way REVIEW_REPORT.md or record HITL-4/5 review_decision.r<N>.json."""
+    from harness.core.review.decide import ReviewDecisionInput, record_review_decision
+    from harness.core.review.render import render_review_report
+
+    root = get_repo_root()
+    if args.review_action == "report":
+        res = render_review_report(root, args.tid, args.unit)
+    else:
+        res = record_review_decision(
+            root,
+            ReviewDecisionInput(
+                task_id=args.tid,
+                target_unit=args.unit,
+                decision=args.decision,
+                release_approved=bool(args.release_approved),
+                approved_target_version=args.target_version,
+                decided_by=args.by or "human",
+                manual_test_completed=not bool(args.no_manual_test),
+                rejection_feedback=args.feedback,
+                sign_key_path=Path(args.sign_key) if args.sign_key else None,
+            ),
+        )
+    if getattr(args, "json_output", False):
+        print(json.dumps(res, indent=2, default=str))
+    else:
+        print(f"[{res.get('status')}] review:{args.review_action} unit={args.unit}")
+    return int(res.get("exit_code", 1))
+
+
+def _add_review_parser(sub: argparse._SubParsersAction) -> None:
+    """Register `odoo-harness review report|decide` CLI subcommands."""
+    p_rev = sub.add_parser("review", help="AADR-06 one-way review report and HITL-4/5 decision")
+    rsub = p_rev.add_subparsers(dest="review_action", required=True)
+    p_rr = rsub.add_parser("report", help="Render one-way REVIEW_REPORT.md")
+    p_rr.add_argument("unit", help="Target unit")
+    p_rr.add_argument("--tid", required=True, help="Task ID")
+    p_rr.add_argument("--json", dest="json_output", action="store_true")
+    p_rr.set_defaults(func=_cmd_review)
+
+    p_rd = rsub.add_parser("decide", help="Record signed HITL-4/5 review_decision.r<N>.json")
+    p_rd.add_argument("unit", help="Target unit")
+    p_rd.add_argument("--tid", required=True, help="Task ID")
+    p_rd.add_argument("--decision", choices=["APPROVED", "REJECTED"], required=True)
+    p_rd.add_argument("--release-approved", action="store_true")
+    p_rd.add_argument("--target-version", default=None)
+    p_rd.add_argument("--by", default=None)
+    p_rd.add_argument("--feedback", default=None)
+    p_rd.add_argument("--sign-key", default=None)
+    p_rd.add_argument("--no-manual-test", action="store_true")
+    p_rd.add_argument("--json", dest="json_output", action="store_true")
+    p_rd.set_defaults(func=_cmd_review)
 
 
 def _add_validate_contract_parser(sub: argparse._SubParsersAction) -> None:
