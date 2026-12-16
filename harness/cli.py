@@ -769,6 +769,24 @@ def _cmd_approve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_verify_arch(args: argparse.Namespace) -> int:
+    """Run enabled Phase 0 formal verifier plugins (tla_tlc, cedar_policy, z3_smt)."""
+    from harness.plugins.verifiers.cedar_policy import run as cedar_run
+    from harness.plugins.verifiers.tla_tlc import run as tla_run
+    from harness.plugins.verifiers.z3_smt import run as z3_run
+
+    runners = {"tla_tlc": tla_run.main, "cedar_policy": cedar_run.main, "z3_smt": z3_run.main}
+    targets = list(runners.keys()) if args.verifier == "all" else [args.verifier]
+    mode = "sabotage" if args.sabotage else "arch"
+    fmt = args.output_format if args.output_format in {"goal", "json"} else "goal"
+    overall = 0
+    for vid in targets:
+        rc = runners[vid](["--mode", mode, "--task-id", f"ARCH-{vid}", "--format", fmt])
+        if rc != 0:
+            overall = rc
+    return overall
+
+
 def _cmd_guard_freeze(args: argparse.Namespace) -> int:
     """Verify frozen harness write-lock and HARNESS_LOCK.sha256 integrity."""
     from harness.checks.freeze_lock import check_harness_write_lock, verify_harness_lock_file
@@ -1553,6 +1571,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_app.add_argument("--force", action="store_true", help="Force recording re-approval")
     p_app.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_app.set_defaults(func=_cmd_approve)
+
+    p_va = sub.add_parser("verify-arch", help="Run formal Phase 0 verifier plugins (P-TLA, P-CEDAR, P-Z3)")
+    p_va.add_argument(
+        "--verifier",
+        choices=["all", "tla_tlc", "cedar_policy", "z3_smt"],
+        default="all",
+        help="Verifier plugin to run",
+    )
+    p_va.add_argument("--sabotage", action="store_true", help="Run sabotage regression check")
+    p_va.add_argument("--format", dest="output_format", choices=["goal", "json", "text"], default="goal")
+    p_va.set_defaults(func=_cmd_verify_arch)
 
     p_frz = sub.add_parser("guard-freeze", help="Check frozen harness write-lock & HARNESS_LOCK.sha256")
     p_frz.add_argument("--strict-lock", action="store_true", help="Require HARNESS_LOCK.sha256 to exist")

@@ -5,17 +5,15 @@
 ## Summary
 
 - Tracked features: **0**
-- Tasks completed: **7/31**
+- Tasks completed: **8/31**
 - Architecture Decision Records: **12**
 
 ## Active & Ready Tasks
 
-- `[READY]` **T-013** (`-`): AADR-00 S3: Implement P-Z3 SMT solver over Core contracts/schemas/Cedar and seal M0 lock
+- `[READY]` **T-016** (`-`): AADR-10 S2: Build 2-Zone skill SSOT (incl. ste80-humanizer), gitignored projection, dev-pipeline QAReview, M1 lock
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-16T06:24:13` **[approval]** (ce040e0): Approved harness:harness v11 by @phancaoquy (bdbd642e813e)
-- `2026-12-16T06:24:14` **[task_started]** (ce040e0): Started T-020b: AADR-07 S2b: Implement Core validate_contract/ (<=500 SLOC/file) and ICodeSearch + context_packer
 - `2026-12-16T06:24:15` **[task_done]** (ce040e0): Completed T-020b: AADR-07 S2b: Implement Core validate_contract/ (<=500 SLOC/file) and ICodeSearch + context_packer
 - `2026-12-16T06:36:01` **[approval]** (ec154bb): Approved harness:harness v12 by @phancaoquy (641c13cf8c29)
 - `2026-12-16T06:36:02` **[task_started]** (ec154bb): Started T-011: AADR-00 S1: Implement P-TLA verifier proving 03_orchestrator_fsm.mmd, fsm_trace.jsonl, and sabotage
@@ -24,3 +22,5 @@
 - `2026-12-16T06:47:52` **[task_done]** (005279f): Completed T-012: AADR-00 S2a: Author Core core.{cedar,cedarschema.json}, additive cedar_schemas[] merge, and P-CEDAR sabotage
 - `2026-12-16T06:53:09` **[task_started]** (c350c93): Started T-012b: AADR-00 S2b: Wire Core pre_tool_guard/ (<=500 SLOC/file, cedarpy FFI, RunCommand, NTFS, PreToolUse)
 - `2026-12-16T06:53:09` **[task_done]** (c350c93): Completed T-012b: AADR-00 S2b: Wire Core pre_tool_guard/ (<=500 SLOC/file, cedarpy FFI, RunCommand, NTFS, PreToolUse)
+- `2026-12-16T06:57:25` **[task_started]** (19766e2): Started T-013: AADR-00 S3: Implement P-Z3 SMT solver over Core contracts/schemas/Cedar and seal M0 lock
+- `2026-12-16T06:57:26` **[task_done]** (19766e2): Completed T-013: AADR-00 S3: Implement P-Z3 SMT solver over Core contracts/schemas/Cedar and seal M0 lock

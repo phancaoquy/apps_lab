@@ -147,7 +147,7 @@
       "phase": "Phase 0 (AADR-00 S3, Milestone Lock M0)",
       "target": "harness/plugins/verifiers/z3_smt/",
       "title": "AADR-00 S3: Implement P-Z3 SMT solver over Core contracts/schemas/Cedar and seal M0 lock",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-00:AC-06",
         "AADR-00:AC-07",
@@ -158,7 +158,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-10T03:36:38+00:00",
-      "updated_utc": "2026-12-15T20:05:00+00:00"
+      "updated_utc": "2026-12-16T06:57:26+00:00",
+      "done_snapshot_hash": "793260db1be2fe084b8c6580a51c06d8d0e119365b1c767de9215e17af8d2be4"
     },
     {
       "id": "T-016",
