@@ -3,7 +3,19 @@
   "title": "Two-Stage Static Gate Contract",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "task_id", "stage", "commit_sha", "dep_manifest_sha256", "harness_lock_valid", "outer_fence_valid", "status", "tiers", "violations", "suppression_directives_found"],
+  "required": [
+    "schema_version",
+    "task_id",
+    "stage",
+    "commit_sha",
+    "dep_manifest_sha256",
+    "harness_lock_valid",
+    "outer_fence_valid",
+    "status",
+    "tiers",
+    "violations",
+    "suppression_directives_found"
+  ],
   "properties": {
     "schema_version": {"const": 1},
     "task_id": {"type": "string", "minLength": 1},
@@ -13,8 +25,31 @@
     "harness_lock_valid": {"type": "boolean"},
     "outer_fence_valid": {"type": ["boolean", "null"]},
     "status": {"enum": ["PASS", "FAIL"]},
-    "tiers": {"type": "object"},
-    "violations": {"type": "array"},
+    "tiers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fast_ast", "unit_pytest", "plugin_hooks"],
+      "properties": {
+        "fast_ast": {"enum": ["PASS", "FAIL", "SKIP"]},
+        "unit_pytest": {"enum": ["PASS", "FAIL", "SKIP"]},
+        "plugin_hooks": {"enum": ["PASS", "FAIL", "SKIP"]}
+      }
+    },
+    "violations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule_id", "path", "line", "severity"],
+        "properties": {
+          "rule_id": {"type": "string", "minLength": 1},
+          "path": {"type": "string", "minLength": 1},
+          "line": {"type": "integer", "minimum": 1},
+          "severity": {"enum": ["ERROR", "WARN"]},
+          "message": {"type": "string"}
+        }
+      }
+    },
     "suppression_directives_found": {"type": "integer", "minimum": 0}
   },
   "allOf": [
@@ -24,7 +59,22 @@
     },
     {
       "if": {"properties": {"stage": {"const": "post_commit"}}},
-      "then": {"properties": {"commit_sha": {"type": "string"}, "outer_fence_valid": {"const": true}, "status": {"const": "PASS"}}}
+      "then": {
+        "properties": {
+          "commit_sha": {"type": "string"},
+          "outer_fence_valid": {"const": true},
+          "status": {"const": "PASS"},
+          "harness_lock_valid": {"const": true},
+          "tiers": {
+            "properties": {
+              "fast_ast": {"enum": ["PASS", "SKIP"]},
+              "unit_pytest": {"enum": ["PASS", "SKIP"]},
+              "plugin_hooks": {"enum": ["PASS", "SKIP"]}
+            }
+          },
+          "violations": {"items": {"properties": {"severity": {"const": "WARN"}}}}
+        }
+      }
     }
   ]
 }

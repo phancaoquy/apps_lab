@@ -230,7 +230,7 @@ def _try_render_oca_readme(base: Path, module_dir: Path, series: str) -> None:
     org = str(docs_cfg.get("org_name") or "apps_lab")
     repo = str(docs_cfg.get("repo_name") or "apps_lab")
     proc = subprocess.run(
-        [exe, "--org-name", org, "--repo-name", repo, "--branch", str(series), "--addon-dir", str(module_dir)],
+        [exe, "--org-name", org, "--repo-name", repo, "--branch", str(series), "--no-gen-html", "--addon-dir", str(module_dir)],
         cwd=str(base),
         check=False,
         capture_output=True,
@@ -337,7 +337,7 @@ def scaffold_module(
     readme_dir.mkdir(parents=True, exist_ok=True)
     (readme_dir / "DESCRIPTION.md").write_text(f"{summary_text}.\n", encoding="utf-8", newline="\n")
     (readme_dir / "USAGE.md").write_text(
-        f"Install the ``{name}`` module and configure records under its menu.\n",
+        f"Install the `{name}` module and configure records under its menu.\n",
         encoding="utf-8",
         newline="\n",
     )

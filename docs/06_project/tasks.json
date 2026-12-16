@@ -411,7 +411,7 @@
       "phase": "Phase C (AADR-04 Core Part 1 \u2014 Checks & Hooks)",
       "target": "harness/core/checks/{anti_gaming,loc_budget}.py + harness/hooks/post_edit_lint.py",
       "title": "AADR-04 Core Part 1: Implement anti_gaming, loc_budget (check-loc), and post_edit_lint",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-04:AC-12",
         "AADR-04:AC-14",
@@ -422,7 +422,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-14T04:15:00+00:00",
-      "updated_utc": "2026-12-16T03:38:00+00:00"
+      "updated_utc": "2026-12-16T08:44:18+00:00",
+      "done_snapshot_hash": "baa946bffa523b41ac2c7061f42ab16472227e6c9031e53704a2b20efb527136"
     },
     {
       "id": "T-022b",
