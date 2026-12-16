@@ -32,7 +32,7 @@
 | `T-022a` | `done` | `-` | T-004b | AADR-04 Core Part 1: Implement anti_gaming, loc_budget (check-loc), and post_edit_lint |
 | `T-022b` | `done` | `-` | T-022a | AADR-04 Core Part 2: Implement Core outer_fence and debug_gate (repro/status) |
 | `T-006` | `done` | `-` | T-024b | AADR-05 Part A: Implement Core verify/* kernel, stripped golden_runner, proof_state.v1.json, and 2x idempotency |
-| `T-025a` | `todo` | `-` | T-006 | AADR-05 Part B1: Implement dev-pipeline precheck, UI-SEL-001, and Playwright VerifyEvidence hooks per aadr-05 |
+| `T-025a` | `done` | `-` | T-006 | AADR-05 Part B1: Implement dev-pipeline precheck, UI-SEL-001, and Playwright VerifyEvidence hooks per aadr-05 |
 | `T-025b` | `todo` | `-` | T-025a | AADR-05 Part B2: Implement odoo-stack DebugRepro, VerifyFull (@odoo/hoot, DOCS-006 AC-12), VerifyTeardown, VerifyValidate |
 | `T-007` | `todo` | `-` | T-025b | AADR-06: Implement REVIEW_REPORT.md renderer, ReviewValidate hooks, and folded HITL-4/5 review_decision + SSH .sig |
 | `T-008a` | `todo` | `-` | T-007 | AADR-07 Part A1: Implement Thin FSM engine, skill projection, and P-TLA trace conformance |

@@ -19,6 +19,12 @@
       "entrypoint": "scripts/qa_gate.py:run_qa",
       "priority": 10,
       "timeout_ms": 120000
+    },
+    {
+      "event": "VerifyEvidence",
+      "entrypoint": "scripts/verify_evidence.py:run_verify_evidence",
+      "priority": 10,
+      "timeout_ms": 120000
     }
   ],
   "run_feedback_globs": ["qa_review.*.json"]

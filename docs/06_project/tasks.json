@@ -476,7 +476,7 @@
       "phase": "Phase C (AADR-05 Part B1 \u2014 Dev Pipeline UI Evidence)",
       "target": "harness/plugins/dev-pipeline/scripts/{precheck,verify_evidence}.py",
       "title": "AADR-05 Part B1: Implement dev-pipeline precheck, UI-SEL-001, and Playwright VerifyEvidence hooks per aadr-05",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-05:AC-05",
         "AADR-05:AC-07",
@@ -489,7 +489,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-15T20:05:00+00:00",
-      "updated_utc": "2026-12-15T20:05:00+00:00"
+      "updated_utc": "2026-12-16T09:06:45+00:00",
+      "done_snapshot_hash": "fc0a4ce9214a12bb9944155cb41f5efac9b989e5efdf11d22b0575b1104ea7ef"
     },
     {
       "id": "T-025b",

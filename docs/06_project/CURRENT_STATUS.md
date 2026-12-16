@@ -5,17 +5,15 @@
 ## Summary
 
 - Tracked features: **0**
-- Tasks completed: **22/31**
+- Tasks completed: **23/31**
 - Architecture Decision Records: **12**
 
 ## Active & Ready Tasks
 
-- `[READY]` **T-025a** (`-`): AADR-05 Part B1: Implement dev-pipeline precheck, UI-SEL-001, and Playwright VerifyEvidence hooks per aadr-05
+- `[READY]` **T-025b** (`-`): AADR-05 Part B2: Implement odoo-stack DebugRepro, VerifyFull (@odoo/hoot, DOCS-006 AC-12), VerifyTeardown, VerifyValidate
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-16T08:48:11` **[task_started]** (d478e6e): Started T-022b: AADR-04 Core Part 2: Implement Core outer_fence and debug_gate (repro/status)
-- `2026-12-16T08:48:12` **[task_done]** (d478e6e): Completed T-022b: AADR-04 Core Part 2: Implement Core outer_fence and debug_gate (repro/status)
 - `2026-12-16T08:53:53` **[task_started]** (331a4c6): Started T-005: AADR-04 Part A: Implement odoo-stack VerifyFast checks (CODE-COMMENT/DOCSTRING/HYG, Odoo TEST-GAMING-001)
 - `2026-12-16T08:53:54` **[task_done]** (331a4c6): Completed T-005: AADR-04 Part A: Implement odoo-stack VerifyFast checks (CODE-COMMENT/DOCSTRING/HYG, Odoo TEST-GAMING-001)
 - `2026-12-16T08:56:40` **[task_started]** (8ee8a29): Started T-024a: AADR-04 UI & Tools: Implement ui_rules_{xml,scss}.py (XML-LAYOUT/SCSS-STD) and task_split/sync_standards
@@ -24,3 +22,5 @@
 - `2026-12-16T08:59:12` **[task_done]** (aa1ca1a): Completed T-024b: AADR-04/00 Odoo Cedar & Z3: Implement odoo_stack.{cedar,z3} overlays, read_ast:pre_tool, and attr-provider E2E tests
 - `2026-12-16T09:04:23` **[task_started]** (e2ae39e): Started T-006: AADR-05 Part A: Implement Core verify/* kernel, stripped golden_runner, proof_state.v1.json, and 2x idempotency
 - `2026-12-16T09:04:24` **[task_done]** (e2ae39e): Completed T-006: AADR-05 Part A: Implement Core verify/* kernel, stripped golden_runner, proof_state.v1.json, and 2x idempotency
+- `2026-12-16T09:06:44` **[task_started]** (3f7f30e): Started T-025a: AADR-05 Part B1: Implement dev-pipeline precheck, UI-SEL-001, and Playwright VerifyEvidence hooks per aadr-05
+- `2026-12-16T09:06:45` **[task_done]** (3f7f30e): Completed T-025a: AADR-05 Part B1: Implement dev-pipeline precheck, UI-SEL-001, and Playwright VerifyEvidence hooks per aadr-05
