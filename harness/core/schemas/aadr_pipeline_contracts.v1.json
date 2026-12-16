@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Declarative AADR Pipeline Contracts (aadr_pipeline_contracts.yaml)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "states", "active_stage_skills", "transitions", "stage_contracts"],
+  "$defs": {
+    "state": {"enum": ["INIT", "AADR01_WAIT_APPROVAL", "AADR02_DESIGN_GATE", "AADR03_DEP_GATE", "AADR04_DEBUG_GATE", "AADR04_EXEC_LOOP", "AADR05_KERNEL_PROOF", "AADR06_WAIT_REVIEW", "AADR08_MERGE_RELEASE", "AADR07_DEPLOY", "CIRCUIT_OPEN", "TAMPER_ABORT", "DONE", "ABORTED"]}
+  },
+  "properties": {
+    "schema_version": {"const": 1},
+    "states": {"type": "array", "items": {"$ref": "#/$defs/state"}, "uniqueItems": true, "minItems": 14, "maxItems": 14},
+    "active_stage_skills": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/state"},
+      "additionalProperties": {"type": "array", "items": {"type": "string", "minLength": 1}}
+    },
+    "transitions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from", "to", "guard"],
+        "properties": {"from": {"$ref": "#/$defs/state"}, "to": {"$ref": "#/$defs/state"}, "guard": {"type": "string", "minLength": 1}}
+      }
+    },
+    "stage_contracts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["required_schemas"],
+        "properties": {"required_schemas": {"type": "array", "items": {"type": "string", "pattern": "^[a-z_]+\\.v1\\.json$"}}}
+      }
+    }
+  }
+}

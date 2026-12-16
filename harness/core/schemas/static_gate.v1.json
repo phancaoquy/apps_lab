@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Two-Stage Static Gate Contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "task_id", "stage", "commit_sha", "dep_manifest_sha256", "harness_lock_valid", "outer_fence_valid", "status", "tiers", "violations", "suppression_directives_found"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "task_id": {"type": "string", "minLength": 1},
+    "stage": {"enum": ["post_edit", "post_commit"]},
+    "commit_sha": {"type": ["string", "null"], "pattern": "^[a-f0-9]{7,40}$"},
+    "dep_manifest_sha256": {"type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$"},
+    "harness_lock_valid": {"type": "boolean"},
+    "outer_fence_valid": {"type": ["boolean", "null"]},
+    "status": {"enum": ["PASS", "FAIL"]},
+    "tiers": {"type": "object"},
+    "violations": {"type": "array"},
+    "suppression_directives_found": {"type": "integer", "minimum": 0}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"stage": {"const": "post_edit"}}},
+      "then": {"properties": {"commit_sha": {"type": "null"}, "outer_fence_valid": {"type": "null"}}}
+    },
+    {
+      "if": {"properties": {"stage": {"const": "post_commit"}}},
+      "then": {"properties": {"commit_sha": {"type": "string"}, "outer_fence_valid": {"const": true}, "status": {"const": "PASS"}}}
+    }
+  ]
+}

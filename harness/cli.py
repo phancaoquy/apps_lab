@@ -1173,6 +1173,10 @@ def _cmd_task(args: argparse.Namespace) -> int:
             return 0
         if args.task_action == "next":
             in_prog, ready = next_unblocked_tasks(root)
+            if getattr(args, "json_output", False):
+                payload = {"in_progress": in_prog, "ready": ready}
+                print(json.dumps(payload, indent=2, sort_keys=True))
+                return 0
             for t in in_prog:
                 print(f"[IN_PROGRESS] {t['id']} ({t.get('module') or '-'}): {t['title']}")
             for t in ready:
@@ -1615,6 +1619,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_t_list.add_argument("--status", choices=["todo", "in_progress", "blocked", "done"], default=None)
     p_t_list.set_defaults(func=_cmd_task)
     p_t_next = task_sub.add_parser("next", help="Show active and unblocked ready tasks")
+    p_t_next.add_argument("--json", dest="json_output", action="store_true", help="Emit deterministic JSON")
     p_t_next.set_defaults(func=_cmd_task)
     p_t_start = task_sub.add_parser("start", help="Mark task in_progress (checks blockers)")
     p_t_start.add_argument("task_id", help="Task ID (e.g. T-001)")
@@ -1714,7 +1719,17 @@ def build_parser() -> argparse.ArgumentParser:
         p_inst.set_defaults(func=lambda a, _u=upd: _cmd_install(a, is_update=_u))
 
     _add_standards_and_project_parsers(sub)
+    _mount_plugin_clis(sub)
     return parser
+
+
+def _mount_plugin_clis(sub: argparse._SubParsersAction) -> None:
+    """Mount enabled plugin cli_commands[] when workspace config and plugins dir exist."""
+    root = get_repo_root()
+    if (root / "harness" / "config.yaml").is_file() and (root / "harness" / "plugins").is_dir():
+        from harness.core.plugin_loader import load_enabled_plugins, mount_cli_commands
+
+        mount_cli_commands(sub, load_enabled_plugins(root, frozenset(sub.choices.keys())))
 
 
 def _add_standards_and_project_parsers(sub: argparse._SubParsersAction) -> None:
@@ -1984,7 +1999,14 @@ def main(argv: list[str] | None = None) -> int:
     """CLI main function."""
     _ensure_utf8_stdio()
     parser = build_parser()
-    args = parser.parse_args(argv)
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    args, extras = parser.parse_known_args(raw_argv)
+    if extras and not getattr(args, "_plugin_passthrough", False):
+        args = parser.parse_args(raw_argv)
+    if getattr(args, "_plugin_passthrough", False):
+        cmd_tok = getattr(args, "_plugin_cmd", None)
+        idx = raw_argv.index(cmd_tok) if cmd_tok in raw_argv else -1
+        args.plugin_args = raw_argv[idx + 1 :] if idx >= 0 else extras
     return int(args.func(args))
 
 

@@ -1,0 +1,27 @@
+schema_version: 1
+states:
+  - INIT
+  - AADR01_WAIT_APPROVAL
+  - AADR02_DESIGN_GATE
+  - AADR03_DEP_GATE
+  - AADR04_DEBUG_GATE
+  - AADR04_EXEC_LOOP
+  - AADR05_KERNEL_PROOF
+  - AADR06_WAIT_REVIEW
+  - AADR08_MERGE_RELEASE
+  - AADR07_DEPLOY
+  - CIRCUIT_OPEN
+  - TAMPER_ABORT
+  - DONE
+  - ABORTED
+active_stage_skills:
+  AADR01_WAIT_APPROVAL: ["agentic-state-output", "ste80-humanizer"]
+  AADR04_DEBUG_GATE: ["diagnosing-bugs", "agentic-state-output", "ste80-humanizer"]
+  AADR04_EXEC_LOOP: ["diagnosing-bugs", "agentic-state-output", "ste80-humanizer"]
+transitions:
+  - { from: AADR03_DEP_GATE, to: AADR04_DEBUG_GATE, guard: "work_kind == bugfix" }
+  - { from: AADR06_WAIT_REVIEW, to: AADR08_MERGE_RELEASE, guard: "APPROVED && release_approved" }
+stage_contracts:
+  AADR-05: { required_schemas: ["proof_state.v1.json", "static_gate.v1.json"] }
+  AADR-07-bridge: { required_schemas: ["review_decision.v1.json"] }
+  AADR-07: { required_schemas: ["deploy_receipt.v1.json", "review_decision.v1.json"] }

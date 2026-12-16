@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Decision / Waiver Record (decisions.jsonl line)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "decision_id", "target_unit", "scope_file", "scope_target", "waiver_kind", "reason", "approved_by", "status", "created_at"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "decision_id": {"type": "string", "pattern": "^DEC-\\d{4}-\\d{3}$"},
+    "target_unit": {"type": "string", "minLength": 1},
+    "scope_file": {"type": ["string", "null"]},
+    "scope_target": {"type": ["string", "null"]},
+    "waiver_kind": {"type": "string", "pattern": "^[a-z][a-z0-9-]{1,63}$"},
+    "reason": {"type": "string", "minLength": 1},
+    "approved_by": {"type": "string", "minLength": 1},
+    "status": {"enum": ["active", "deprecated"]},
+    "created_at": {"type": "string", "minLength": 1}
+  }
+}

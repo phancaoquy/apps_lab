@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kernel Proof State (oneOf Proved | Fail)",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "task_id", "status", "commit_sha", "unit_ac", "stack_unit", "passed_test_nodes", "dep_manifest_sha256", "media_sha256", "stack_extensions"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "task_id": {"type": "string", "minLength": 1},
+        "status": {"const": "PROVED"},
+        "commit_sha": {"type": "string", "pattern": "^[a-f0-9]{7,40}$"},
+        "unit_ac": {"type": "object"},
+        "stack_unit": {"type": ["object", "null"]},
+        "passed_test_nodes": {"type": "array", "items": {"type": "string"}},
+        "executed_golden_ac_ids": {"type": "array", "items": {"type": "string"}},
+        "dep_manifest_sha256": {"type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$"},
+        "media_sha256": {"type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$"},
+        "stack_extensions": {"type": "object"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "task_id", "status", "commit_sha", "active_goal"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "task_id": {"type": "string", "minLength": 1},
+        "status": {"const": "FAIL"},
+        "commit_sha": {"type": ["string", "null"], "pattern": "^[a-f0-9]{7,40}$"},
+        "active_goal": {"type": "string", "minLength": 1, "maxLength": 900}
+      }
+    }
+  ]
+}

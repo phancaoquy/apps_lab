@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "verifiers",
+  "version": "1.0.0",
+  "kind": "verifier",
+  "requires_stage2": false,
+  "depends_on": [],
+  "schemas": ["schemas/plugin_result.v1.json"],
+  "verifiers": [
+    {
+      "id": "tla_tlc",
+      "engine": "tla2tools",
+      "enabled": true,
+      "execution_order": 1,
+      "timeout_ms": 600000,
+      "arch_inputs": ["docs/05_workflows/agentic_arch/03_orchestrator_fsm.mmd", "harness/aadr_pipeline_contracts.yaml"],
+      "sabotage_cmd": "uv run odoo-harness verify-arch --verifier tla_tlc --sabotage"
+    },
+    {
+      "id": "cedar_policy",
+      "engine": "cedar-policy-cli",
+      "enabled": true,
+      "execution_order": 2,
+      "timeout_ms": 120000,
+      "arch_inputs": ["harness/core/policies/core.cedar", "harness/config.yaml"],
+      "sabotage_cmd": "uv run odoo-harness verify-arch --verifier cedar_policy --sabotage"
+    },
+    {
+      "id": "z3_smt",
+      "engine": "z3-solver",
+      "enabled": true,
+      "execution_order": 3,
+      "timeout_ms": 120000,
+      "arch_inputs": ["harness/aadr_pipeline_contracts.yaml", "harness/core/schemas/registry.json", "harness/config.yaml"],
+      "sabotage_cmd": "uv run odoo-harness verify-arch --verifier z3_smt --sabotage"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Stack-Neutral Dependency Report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "task_id", "target_unit", "status", "allowed_depends", "transitive_dep_paths", "stack_extensions"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "task_id": {"type": "string", "minLength": 1},
+    "target_unit": {"type": "string", "minLength": 1},
+    "status": {"enum": ["PASS", "FAIL"]},
+    "allowed_depends": {"type": "array", "items": {"type": "string"}},
+    "transitive_dep_paths": {"type": "array", "items": {"type": "string"}},
+    "violations": {"type": "array"},
+    "stack_extensions": {"type": "object"}
+  }
+}

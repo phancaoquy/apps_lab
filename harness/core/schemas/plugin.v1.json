@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Plugin Manifest and Lifecycle Execution ABI",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "version", "kind"],
+  "$defs": {
+    "entrypoint": {"type": "string", "pattern": "^(?:[a-z0-9_]+/)*[a-z0-9_]+\\.py:[a-zA-Z_][a-zA-Z0-9_]*$"},
+    "string_list": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "hook_handler": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event", "entrypoint", "priority"],
+      "properties": {
+        "event": {"enum": ["PreToolUse", "QAReview", "AADR-01", "AADR-02", "DesignValidate", "AADR-03", "DebugRepro", "VerifyFast", "OuterFence", "EndOfTask", "VerifyFull", "VerifyEvidence", "VerifyTeardown", "VerifyValidate", "ReviewRender", "ReviewValidate", "AADR-08", "ReleaseValidate", "AADR-07"]},
+        "entrypoint": {"$ref": "#/$defs/entrypoint"},
+        "priority": {"type": "integer"},
+        "timeout_ms": {"type": "integer", "minimum": 1000}
+      },
+      "if": {"properties": {"event": {"enum": ["PreToolUse", "VerifyFast"]}}},
+      "else": {"required": ["timeout_ms"]}
+    },
+    "cli_command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subcommand", "entrypoint", "description"],
+      "properties": {
+        "subcommand": {"type": "string", "minLength": 1},
+        "entrypoint": {"$ref": "#/$defs/entrypoint"},
+        "description": {"type": "string"}
+      }
+    },
+    "approve_target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target", "entrypoint", "description"],
+      "properties": {
+        "target": {"type": "string", "minLength": 1},
+        "entrypoint": {"$ref": "#/$defs/entrypoint"},
+        "description": {"type": "string"}
+      }
+    },
+    "allowed_command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cmd"],
+      "properties": {
+        "cmd": {"type": "string", "minLength": 1},
+        "allow_subcommand": {"$ref": "#/$defs/string_list"},
+        "allow_stages": {"$ref": "#/$defs/string_list"},
+        "requires_debug_open": {"type": "boolean"},
+        "allow_flags": {"$ref": "#/$defs/string_list"},
+        "allow_value_flags": {"$ref": "#/$defs/string_list"},
+        "allow_literal_args": {"$ref": "#/$defs/string_list"},
+        "require_flags": {"$ref": "#/$defs/string_list"},
+        "allow_unit_arg": {"type": "boolean"},
+        "allow_query_arg": {"type": "boolean"},
+        "require_paths": {"type": "boolean"},
+        "allow_paths": {"$ref": "#/$defs/string_list"},
+        "exclude_paths": {"$ref": "#/$defs/string_list"},
+        "require_exclude_pathspecs": {"$ref": "#/$defs/string_list"},
+        "forbid_rev_args": {"type": "boolean"},
+        "mutating_paths": {"$ref": "#/$defs/string_list"},
+        "scoped_mutating": {"type": "boolean"}
+      }
+    },
+    "verifier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "engine", "enabled", "execution_order", "timeout_ms", "arch_inputs", "sabotage_cmd"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "engine": {"type": "string", "minLength": 1},
+        "enabled": {"type": "boolean"},
+        "execution_order": {"type": "integer", "minimum": 1},
+        "timeout_ms": {"type": "integer", "minimum": 1000},
+        "arch_inputs": {"$ref": "#/$defs/string_list"},
+        "sabotage_cmd": {"type": "string", "minLength": 1}
+      }
+    }
+  },
+  "properties": {
+    "schema_version": {"const": 1},
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{1,63}$"},
+    "version": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$"},
+    "kind": {"enum": ["verifier", "ba", "execution", "stack", "i18n", "deployment"]},
+    "requires_stage2": {"type": "boolean", "default": false},
+    "unit_path_globs": {"$ref": "#/$defs/string_list"},
+    "depends_on": {"$ref": "#/$defs/string_list"},
+    "hook_handlers": {"type": "array", "items": {"$ref": "#/$defs/hook_handler"}},
+    "cli_commands": {"type": "array", "items": {"$ref": "#/$defs/cli_command"}},
+    "approve_targets": {"type": "array", "items": {"$ref": "#/$defs/approve_target"}},
+    "policies": {"$ref": "#/$defs/string_list"},
+    "cedar_schemas": {"$ref": "#/$defs/string_list"},
+    "arch_constraints": {"$ref": "#/$defs/string_list"},
+    "repro_test_globs": {"$ref": "#/$defs/string_list"},
+    "stack_test_import_prefixes": {"type": "array", "items": {"type": "string"}},
+    "skills": {"$ref": "#/$defs/string_list"},
+    "stage_skills": {"type": "object", "additionalProperties": {"$ref": "#/$defs/string_list"}},
+    "forbidden_writes": {"$ref": "#/$defs/string_list"},
+    "run_feedback_globs": {"$ref": "#/$defs/string_list"},
+    "allowed_commands": {"type": "array", "items": {"$ref": "#/$defs/allowed_command"}},
+    "schemas": {"$ref": "#/$defs/string_list"},
+    "tag_template": {"type": "string"},
+    "release_allowlist_globs": {"$ref": "#/$defs/string_list"},
+    "verifiers": {"type": "array", "items": {"$ref": "#/$defs/verifier"}}
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Stack-Neutral AC Contract (ac_contract.json)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "task_id", "target_unit", "target_unit_path", "work_kind", "lifecycle_mode", "raw_inputs", "acceptance_criteria", "ui_probe", "stack_extensions"],
+  "$defs": {
+    "acceptance_criterion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ac_id", "type", "description"],
+      "properties": {
+        "ac_id": {"type": "string", "pattern": "^AC-\\d{2,3}$"},
+        "type": {"enum": ["unit", "property_invariant", "stack_unit", "golden_fixture", "ui"]},
+        "description": {"type": "string", "minLength": 1},
+        "test_node": {"type": ["string", "null"]},
+        "depends_on": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+        "fixture_path": {"type": ["string", "null"]},
+        "callable_entrypoint": {"type": ["string", "null"]},
+        "stack_entrypoint": {"type": ["string", "null"]},
+        "max_retries": {"type": "integer", "minimum": 1, "maximum": 3}
+      }
+    }
+  },
+  "properties": {
+    "schema_version": {"const": 1},
+    "task_id": {"type": "string", "minLength": 1},
+    "target_unit": {"type": "string", "minLength": 1},
+    "target_unit_path": {"type": "string", "minLength": 1},
+    "work_kind": {"enum": ["workflow", "data_only", "small_feature", "bugfix", "tinker"]},
+    "lifecycle_mode": {"enum": ["new", "update"]},
+    "tinker_eligible": {"type": "boolean"},
+    "verification_tier": {"type": "string"},
+    "raw_inputs": {"type": "array", "items": {"type": "string"}},
+    "acceptance_criteria": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/acceptance_criterion"}},
+    "ui_probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode"],
+      "properties": {"mode": {"enum": ["backend_only", "single_ui", "full_flow"]}}
+    },
+    "allowed_paths": {"type": "array", "items": {"type": "string"}},
+    "stack_extensions": {"type": "object"}
+  }
+}

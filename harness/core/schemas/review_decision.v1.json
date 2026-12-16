@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HITL-4/5 Review Decision (review_decision.r<N>.json)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "task_id", "review_round", "decision", "approved_worktree_sha", "proof_state_sha256", "qa_post_code_sha256", "release_approved", "approved_target_version", "decided_by", "decided_at"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "task_id": {"type": "string", "minLength": 1},
+    "review_round": {"type": "integer", "minimum": 1},
+    "decision": {"enum": ["APPROVED", "REJECTED"]},
+    "approved_worktree_sha": {"type": "string", "pattern": "^[a-f0-9]{7,40}$"},
+    "proof_state_sha256": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "qa_post_code_sha256": {"type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$"},
+    "release_approved": {"type": "boolean"},
+    "approved_target_version": {"type": ["string", "null"]},
+    "security_changed_acknowledged": {"type": "boolean"},
+    "decided_by": {"type": "string", "minLength": 1},
+    "decided_at": {"type": "string", "minLength": 1}
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Deploy Receipt (deploy_receipt.<target_env>.json, Branch A/B Dual-SHA Bridge)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "receipt_seq", "task_id", "target_unit", "target_env", "deployed_version", "approved_worktree_sha", "merged_main_sha", "deployed_commit_sha", "review_decision_sha256", "release_entry_hash", "git_tag", "idempotency_run2_changed", "rollback_target_version", "rollback_target_commit_sha", "status", "completed_at", "stack_extensions"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "receipt_seq": {"type": "integer", "minimum": 1},
+    "task_id": {"type": "string", "minLength": 1},
+    "target_unit": {"type": "string", "minLength": 1},
+    "target_env": {"type": "string", "minLength": 1},
+    "deployed_version": {"type": ["string", "null"]},
+    "approved_worktree_sha": {"type": "string", "pattern": "^[a-f0-9]{7,40}$"},
+    "merged_main_sha": {"type": "string", "pattern": "^[a-f0-9]{7,40}$"},
+    "deployed_commit_sha": {"type": "string", "pattern": "^[a-f0-9]{7,40}$"},
+    "review_decision_sha256": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "release_entry_hash": {"type": ["string", "null"]},
+    "git_tag": {"type": ["string", "null"]},
+    "idempotency_run2_changed": {"type": ["integer", "null"], "minimum": 0},
+    "rollback_target_version": {"type": ["string", "null"]},
+    "rollback_target_commit_sha": {"type": ["string", "null"]},
+    "status": {"enum": ["DEPLOYED", "ROLLED_BACK", "ROLLBACK_FAILED"]},
+    "completed_at": {"type": "string", "minLength": 1},
+    "stack_extensions": {"type": "object"}
+  },
+  "if": {"properties": {"status": {"const": "DEPLOYED"}}},
+  "then": {"properties": {"idempotency_run2_changed": {"const": 0}}}
+}

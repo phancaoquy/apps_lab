@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Verifier Plugin Result (.harness/runs/<tid>/plugins/<id>.result.json)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "task_id", "plugin_id", "status", "exit_code", "active_goal"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "task_id": {"type": "string", "minLength": 1},
+    "plugin_id": {"type": "string", "minLength": 1},
+    "status": {"enum": ["PROVED", "FAIL", "TAMPER_DETECTED", "CONTRACT_ERROR"]},
+    "exit_code": {"enum": [0, 1, 2, 30]},
+    "active_goal": {"type": ["string", "null"], "maxLength": 900}
+  },
+  "allOf": [
+    {"if": {"properties": {"status": {"const": "PROVED"}}}, "then": {"properties": {"exit_code": {"const": 0}}}},
+    {"if": {"properties": {"status": {"const": "TAMPER_DETECTED"}}}, "then": {"properties": {"exit_code": {"const": 30}}}}
+  ]
+}

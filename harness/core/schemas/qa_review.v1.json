@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "QA Review (qa_review.{pre_tdd,post_code}.r<N>.json)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "task_id", "phase", "qa_round", "isolation_mode", "blocking_count", "qa_edge_cases_checked", "status", "findings", "ac_contract_sha256", "spec_bundle_sha256", "commit_sha", "proof_state_sha256", "edge_cases_added"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "task_id": {"type": "string", "minLength": 1},
+    "phase": {"enum": ["pre_tdd", "post_code"]},
+    "qa_round": {"type": "integer", "minimum": 1},
+    "isolation_mode": {"type": "string", "minLength": 1},
+    "blocking_count": {"type": "integer", "minimum": 0},
+    "qa_edge_cases_checked": {"type": ["boolean", "null"]},
+    "status": {"enum": ["PASS", "BLOCKED"]},
+    "findings": {"type": "array"},
+    "edge_cases_added": {"type": "array", "items": {"type": "string"}},
+    "ac_contract_sha256": {"type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$"},
+    "spec_bundle_sha256": {"type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$"},
+    "commit_sha": {"type": ["string", "null"], "pattern": "^[a-f0-9]{7,40}$"},
+    "proof_state_sha256": {"type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"phase": {"const": "pre_tdd"}}},
+      "then": {
+        "properties": {"qa_edge_cases_checked": {"type": "boolean"}, "commit_sha": {"type": "null"}, "proof_state_sha256": {"type": "null"}, "ac_contract_sha256": {"type": "string"}, "spec_bundle_sha256": {"type": "string"}}
+      }
+    },
+    {
+      "if": {"properties": {"phase": {"const": "post_code"}}},
+      "then": {
+        "properties": {"qa_edge_cases_checked": {"type": "null"}, "spec_bundle_sha256": {"type": "null"}, "commit_sha": {"type": "string"}, "proof_state_sha256": {"type": "string"}}
+      }
+    },
+    {
+      "if": {"properties": {"status": {"const": "PASS"}}},
+      "then": {"properties": {"blocking_count": {"const": 0}}}
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "schemas": [
+    {"id": "plugin", "path": "plugin.v1.json", "owner": "core"},
+    {"id": "decisions", "path": "decisions.v1.json", "owner": "core"},
+    {"id": "dep_manifest", "path": "dep_manifest.v1.json", "owner": "core"},
+    {"id": "static_gate", "path": "static_gate.v1.json", "owner": "core"},
+    {"id": "aadr_pipeline_contracts", "path": "aadr_pipeline_contracts.v1.json", "owner": "core"},
+    {"id": "proof_state", "path": "proof_state.v1.json", "owner": "core"},
+    {"id": "review_decision", "path": "review_decision.v1.json", "owner": "core"},
+    {"id": "module_releases", "path": "module_releases.v1.json", "owner": "core"},
+    {"id": "deploy_receipt", "path": "deploy_receipt.v1.json", "owner": "core"},
+    {"id": "ac_contract", "path": "ac_contract.v1.json", "owner": "core"},
+    {"id": "approval_lock", "path": "approval_lock.v1.json", "owner": "core"},
+    {"id": "qa_review", "path": "qa_review.v1.json", "owner": "core"}
+  ]
+}

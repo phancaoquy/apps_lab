@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Release-Only Ledger Entry (module_releases.jsonl)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "event", "prev_entry_hash", "entry_hash", "task_id", "target_unit", "version", "git_tag", "approved_worktree_sha", "merged_main_sha", "facts_sha256", "stack_extensions"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "event": {"const": "release"},
+    "prev_entry_hash": {"type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$"},
+    "entry_hash": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "task_id": {"type": "string", "minLength": 1},
+    "target_unit": {"type": "string", "minLength": 1},
+    "version": {"type": "string", "minLength": 1},
+    "git_tag": {"type": "string", "minLength": 1},
+    "approved_worktree_sha": {"type": "string", "pattern": "^[a-f0-9]{7,40}$"},
+    "merged_main_sha": {"type": "string", "pattern": "^[a-f0-9]{7,40}$"},
+    "facts_sha256": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "stack_extensions": {"type": "object"}
+  }
+}
