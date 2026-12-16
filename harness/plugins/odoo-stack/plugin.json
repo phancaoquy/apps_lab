@@ -104,6 +104,30 @@
       "timeout_ms": 60000
     },
     {
+      "event": "DebugRepro",
+      "entrypoint": "scripts/debug_repro.py:run_debug_repro",
+      "priority": 10,
+      "timeout_ms": 60000
+    },
+    {
+      "event": "VerifyFull",
+      "entrypoint": "scripts/verify_pkg/runner.py:run_verify_full",
+      "priority": 10,
+      "timeout_ms": 120000
+    },
+    {
+      "event": "VerifyTeardown",
+      "entrypoint": "scripts/verify_pkg/runner.py:run_verify_teardown",
+      "priority": 10,
+      "timeout_ms": 30000
+    },
+    {
+      "event": "VerifyValidate",
+      "entrypoint": "scripts/verify_validate.py:run_verify_validate",
+      "priority": 10,
+      "timeout_ms": 15000
+    },
+    {
       "event": "ReviewRender",
       "entrypoint": "docs_pkg/review_hooks.py:run_review_render",
       "priority": 20,

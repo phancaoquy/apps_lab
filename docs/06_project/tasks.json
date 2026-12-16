@@ -498,7 +498,7 @@
       "phase": "Phase C (AADR-05 Part B2 \u2014 Odoo Runtime Proof Hooks)",
       "target": "harness/plugins/odoo-stack/scripts/{debug_repro.py,verify_pkg/,verify_validate.py}",
       "title": "AADR-05 Part B2: Implement odoo-stack DebugRepro, VerifyFull (@odoo/hoot, DOCS-006 AC-12), VerifyTeardown, VerifyValidate",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-05:AC-03",
         "AADR-05:AC-11",
@@ -509,7 +509,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-15T20:05:00+00:00",
-      "updated_utc": "2026-12-15T20:05:00+00:00"
+      "updated_utc": "2026-12-16T09:08:38+00:00",
+      "done_snapshot_hash": "32b8977e6669db3ade7e6c392658a6c11879316108feb1351fe63a33a4cbd533"
     },
     {
       "id": "T-007",
