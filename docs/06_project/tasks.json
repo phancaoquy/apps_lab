@@ -540,7 +540,7 @@
       "phase": "Phase C (AADR-07 Part A1 \u2014 Thin FSM Engine)",
       "target": "harness/core/fsm/engine.py",
       "title": "AADR-07 Part A1: Implement Thin FSM engine, skill projection, and P-TLA trace conformance",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-05:AC-09",
         "AADR-06:AC-05",
@@ -553,7 +553,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-09T09:45:12+00:00",
-      "updated_utc": "2026-12-16T03:38:00+00:00"
+      "updated_utc": "2026-12-16T09:18:06+00:00",
+      "done_snapshot_hash": "7b003e91aaf4b7fa3293d132c814b4723f936c6fcfce90bb8ceace922bc3c5fb"
     },
     {
       "id": "T-008b",

@@ -1870,6 +1870,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_decisions_parser(sub)
     _add_validate_contract_parser(sub)
     _add_review_parser(sub)
+    _add_fsm_parser(sub)
     _mount_plugin_clis(sub)
     return parser
 
@@ -1990,6 +1991,40 @@ def _add_review_parser(sub: argparse._SubParsersAction) -> None:
     p_rd.add_argument("--no-manual-test", action="store_true")
     p_rd.add_argument("--json", dest="json_output", action="store_true")
     p_rd.set_defaults(func=_cmd_review)
+
+
+def _cmd_fsm(args: argparse.Namespace) -> int:
+    """Thin Orchestrator FSM CLI (start, status)."""
+    from harness.core.fsm.engine import FsmStartOpts, fsm_start, fsm_status
+
+    root = get_repo_root()
+    if args.fsm_action == "start":
+        res = fsm_start(root, args.task_id, FsmStartOpts(target_unit=args.unit, target_env=args.target_env, deployed_baseline=args.deployed_baseline))
+        if getattr(args, "json_output", False):
+            print(json.dumps(res, indent=2))
+        return int(res.get("exit_code", 1))
+    res = fsm_status(root, task_id=args.task_id)
+    if getattr(args, "json_output", False):
+        print(json.dumps(res, indent=2))
+    return 0
+
+
+def _add_fsm_parser(sub: argparse._SubParsersAction) -> None:
+    """Register `odoo-harness fsm start|status` subcommands."""
+    p_fsm = sub.add_parser("fsm", help="Thin Orchestrator FSM state machine")
+    fsub = p_fsm.add_subparsers(dest="fsm_action", required=True)
+    p_fs = fsub.add_parser("start", help="Start a tracked unit execution")
+    p_fs.add_argument("task_id", help="Task ID")
+    p_fs.add_argument("--unit", required=True, help="Target unit")
+    p_fs.add_argument("--target-env", default="staging")
+    p_fs.add_argument("--deployed-baseline", default=None)
+    p_fs.add_argument("--json", dest="json_output", action="store_true")
+    p_fs.set_defaults(func=_cmd_fsm)
+
+    p_fst = fsub.add_parser("status", help="Inspect FSM state")
+    p_fst.add_argument("--tid", dest="task_id", default=None)
+    p_fst.add_argument("--json", dest="json_output", action="store_true")
+    p_fst.set_defaults(func=_cmd_fsm)
 
 
 def _add_validate_contract_parser(sub: argparse._SubParsersAction) -> None:
