@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "deploy-harden",
+  "version": "1.0.0",
+  "kind": "deployment",
+  "requires_stage2": false,
+  "depends_on": [],
+  "hook_handlers": [
+    {
+      "event": "AADR-07",
+      "entrypoint": "scripts/deploy.py:run_aadr07",
+      "priority": 10,
+      "timeout_ms": 120000
+    }
+  ]
+}

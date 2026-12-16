@@ -5,17 +5,15 @@
 ## Summary
 
 - Tracked features: **0**
-- Tasks completed: **27/31**
+- Tasks completed: **28/31**
 - Architecture Decision Records: **12**
 
 ## Active & Ready Tasks
 
-- `[READY]` **T-023** (`-`): AADR-07 Part B: Implement atomic Merge-Train, Branch A/B deploy_receipts, and target-env Auto-Rollback/ROLLBACK_FAILED
+- `[READY]` **T-018** (`-`): AADR-10 S4: Implement 3-Source Odoo Skill Pipeline reusing core_index, profile.yaml, and 01_base/ ahead of T-009 M2
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-16T09:06:44` **[task_started]** (3f7f30e): Started T-025a: AADR-05 Part B1: Implement dev-pipeline precheck, UI-SEL-001, and Playwright VerifyEvidence hooks per aadr-05
-- `2026-12-16T09:06:45` **[task_done]** (3f7f30e): Completed T-025a: AADR-05 Part B1: Implement dev-pipeline precheck, UI-SEL-001, and Playwright VerifyEvidence hooks per aadr-05
 - `2026-12-16T09:08:37` **[task_started]** (57e5995): Started T-025b: AADR-05 Part B2: Implement odoo-stack DebugRepro, VerifyFull (@odoo/hoot, DOCS-006 AC-12), VerifyTeardown, VerifyValidate
 - `2026-12-16T09:08:38` **[task_done]** (57e5995): Completed T-025b: AADR-05 Part B2: Implement odoo-stack DebugRepro, VerifyFull (@odoo/hoot, DOCS-006 AC-12), VerifyTeardown, VerifyValidate
 - `2026-12-16T09:13:41` **[task_started]** (751f336): Started T-007: AADR-06: Implement REVIEW_REPORT.md renderer, ReviewValidate hooks, and folded HITL-4/5 review_decision + SSH .sig
@@ -24,3 +22,5 @@
 - `2026-12-16T09:18:06` **[task_done]** (9ed82df): Completed T-008a: AADR-07 Part A1: Implement Thin FSM engine, skill projection, and P-TLA trace conformance
 - `2026-12-16T09:21:42` **[task_started]** (f558658): Started T-008b: AADR-07 Part A2: Implement FSM recovery, conflict rebase_helpers, and HITL unlock/abort
 - `2026-12-16T09:21:43` **[task_done]** (f558658): Completed T-008b: AADR-07 Part A2: Implement FSM recovery, conflict rebase_helpers, and HITL unlock/abort
+- `2026-12-16T09:27:11` **[task_started]** (0203ac9): Started T-023: AADR-07 Part B: Implement atomic Merge-Train, Branch A/B deploy_receipts, and target-env Auto-Rollback/ROLLBACK_FAILED
+- `2026-12-16T09:27:12` **[task_done]** (0203ac9): Completed T-023: AADR-07 Part B: Implement atomic Merge-Train, Branch A/B deploy_receipts, and target-env Auto-Rollback/ROLLBACK_FAILED

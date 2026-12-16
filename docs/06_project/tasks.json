@@ -585,7 +585,7 @@
       "phase": "Phase C (AADR-07 Part B \u2014 Merge-Train & Deploy)",
       "target": "harness/core/fsm/merge_train.py + harness/plugins/deploy-harden/{plugin.json,scripts/deploy.py}",
       "title": "AADR-07 Part B: Implement atomic Merge-Train, Branch A/B deploy_receipts, and target-env Auto-Rollback/ROLLBACK_FAILED",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-07:AC-09",
         "AADR-07:AC-10",
@@ -598,7 +598,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-14T04:15:00+00:00",
-      "updated_utc": "2026-12-15T20:05:00+00:00"
+      "updated_utc": "2026-12-16T09:27:12+00:00",
+      "done_snapshot_hash": "11eb412236888de27f31edb415844ec25a44bc85b0f08bbc63f588eded23c073"
     },
     {
       "id": "T-018",
