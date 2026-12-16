@@ -777,11 +777,32 @@ def _cmd_check_memory(args: argparse.Namespace) -> int:
     return 0
 
 
+def _try_plugin_approve(root: Path, args: argparse.Namespace) -> int | None:
+    from harness.core.plugin_loader import invoke_entrypoint, load_enabled_plugins
+
+    for plugin in load_enabled_plugins(root):
+        for target in plugin.manifest.get("approve_targets", []):  # type: ignore[attr-defined]
+            if str(target["target"]) != args.artifact_type:  # type: ignore[index]
+                continue
+            if not args.target_id or not getattr(args, "by", None):
+                print("Error: plugin approve requires <target_id> and --by", file=sys.stderr)
+                return 1
+            argv = [str(args.target_id), "--by", str(args.by)]
+            if getattr(args, "tid", None):
+                argv.extend(["--tid", str(args.tid)])
+            if getattr(args, "json_output", False):
+                argv.append("--json")
+            return invoke_entrypoint(plugin, str(target["entrypoint"]), argv)  # type: ignore[index]
+    return None
+
+
 def _cmd_approve(args: argparse.Namespace) -> int:
     """Record human approval, write lock files, and append hash-chained ledger entry."""
     from harness.checks.memory_lock import approve_artifact
 
     root = get_repo_root()
+    if (plugin_rc := _try_plugin_approve(root, args)) is not None:
+        return plugin_rc
     try:
         rec = approve_artifact(
             root,
@@ -1616,6 +1637,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_app.add_argument("target_id", nargs="?", default=None, help="Module, ADR ID, or Task ID")
     p_app.add_argument("--by", default=None, help="GitHub username of approver")
+    p_app.add_argument("--tid", default=None, help="Optional task ID for active worktree resolution")
     p_app.add_argument(
         "--kind",
         choices=["workflow", "data_only", "small_feature", "bugfix", "tinker"],
@@ -1835,11 +1857,34 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _run_stage_validate(root: Path, stage: str, unit: str | None) -> int:
+    import importlib.util
+
+    from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
+
+    event = {"AADR-02": "DesignValidate"}.get(stage, stage)
+    plugins = load_enabled_plugins(root)
+    pmap = {p.plugin_id: p for p in plugins}
+    worst = 0
+    for h in ordered_handlers(plugins, event):
+        rel_py, fn_name = h.entrypoint.split(":", 1)
+        spec = importlib.util.spec_from_file_location(f"vc_{h.plugin_id}", (pmap[h.plugin_id].plugin_dir / rel_py).resolve())
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        res = getattr(mod, fn_name)({"repo_root": str(root), "target_unit": unit or ""})
+        rc = int(res.get("exit_code", 0)) if isinstance(res, dict) else (1 if res else 0)
+        if rc != 0:
+            worst = rc
+    return worst
+
+
 def _cmd_validate_contract(args: argparse.Namespace) -> int:
     """Validate Draft 2020-12 contracts or aadr_pipeline_contracts.yaml parity."""
     from harness.core.validate_contract import load_schema_registry, validate_artifact, validate_pipeline_config
 
     root = get_repo_root()
+    if getattr(args, "stage", None):
+        return _run_stage_validate(root, str(args.stage), getattr(args, "unit", None))
     if getattr(args, "config", False):
         errors = validate_pipeline_config(root)
     elif getattr(args, "schema", None) and getattr(args, "file", None):
@@ -1870,6 +1915,8 @@ def _add_validate_contract_parser(sub: argparse._SubParsersAction) -> None:
     p_vc.add_argument("--config", action="store_true", help="Validate aadr_pipeline_contracts.yaml")
     p_vc.add_argument("--schema", default=None, help="Schema id in registry")
     p_vc.add_argument("--file", default=None, help="JSON file to validate")
+    p_vc.add_argument("--stage", default=None, help="Validate stage hook (e.g. AADR-02)")
+    p_vc.add_argument("--unit", default=None, help="Target unit for --stage validation")
     p_vc.add_argument("--json", dest="json_output", action="store_true")
     p_vc.set_defaults(func=_cmd_validate_contract)
 

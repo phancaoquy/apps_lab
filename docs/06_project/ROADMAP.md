@@ -23,7 +23,7 @@
 | `T-001a` | `done` | `-` | T-003 | AADR-08 Part A1: Register base odoo-stack/plugin.json and implement docs_pkg/{facts,diff,aggregate} |
 | `T-001b` | `done` | `-` | T-001a | AADR-08 Part A2: Implement docs_pkg/{cli,render,gate} (DOCS-001..007/009, EndOfTask, CLI) |
 | `T-021` | `done` | `-` | T-001b | AADR-08 Part B: Implement release/check_release/review_hooks, register AADR-08/ReleaseValidate/Review*, and sync S8 |
-| `T-002` | `todo` | `-` | T-021 | AADR-02: Implement owl_scss design_contract extractor, DesignValidate hook, and HITL-2 approve design .sig |
+| `T-002` | `done` | `-` | T-021 | AADR-02: Implement owl_scss design_contract extractor, DesignValidate hook, and HITL-2 approve design .sig |
 | `T-004a` | `todo` | `-` | T-002 | AADR-03 Part A: Implement dep_pkg/* (DEP-001..009, 01_base, layering, footprint), check-deps, OuterFence/EndOfTask |
 | `T-004b` | `todo` | `-` | T-004a | AADR-03 Part B: Implement odoo-stack BA-ENUM/BA-DEP hooks (AADR-01:AC-04), scaffold, and detect-version |
 | `T-005` | `todo` | `-` | T-022b | AADR-04 Part A: Implement odoo-stack VerifyFast checks (CODE-COMMENT/DOCSTRING/HYG, Odoo TEST-GAMING-001) |

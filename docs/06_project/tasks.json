@@ -280,7 +280,7 @@
       "phase": "Phase C (AADR-02)",
       "target": "harness/plugins/odoo-stack/scripts/design_extractor.py",
       "title": "AADR-02: Implement owl_scss design_contract extractor, DesignValidate hook, and HITL-2 approve design .sig",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-02:AC-01",
         "AADR-02:AC-02",
@@ -294,7 +294,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-09T09:45:10+00:00",
-      "updated_utc": "2026-12-15T20:05:00+00:00"
+      "updated_utc": "2026-12-16T08:28:49+00:00",
+      "done_snapshot_hash": "c1c6dcb1d1df116c971501cf256bc012aa3e5ccf6c81379e6d796318bfd6cf99"
     },
     {
       "id": "T-004a",

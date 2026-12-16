@@ -26,9 +26,22 @@
   ],
   "schemas": [
     "schemas/facts.v1.json",
-    "schemas/tech_index.v1.json"
+    "schemas/tech_index.v1.json",
+    "schemas/design_contract.v1.json"
   ],
   "hook_handlers": [
+    {
+      "event": "AADR-02",
+      "entrypoint": "scripts/design_extractor.py:run_aadr02",
+      "priority": 10,
+      "timeout_ms": 30000
+    },
+    {
+      "event": "DesignValidate",
+      "entrypoint": "scripts/design_extractor.py:run_design_validate",
+      "priority": 10,
+      "timeout_ms": 30000
+    },
     {
       "event": "VerifyFast",
       "entrypoint": "docs_pkg/gate.py:run_verify_fast",
@@ -70,6 +83,18 @@
       "subcommand": "docs",
       "entrypoint": "docs_pkg/cli.py:main",
       "description": "Odoo module technical docs (facts, diff, render, check, release, aggregate)"
+    },
+    {
+      "subcommand": "extract-design",
+      "entrypoint": "scripts/design_extractor.py:cli_extract_design",
+      "description": "Extract Odoo base design cache and unit design_contract.json (AADR-02)"
+    }
+  ],
+  "approve_targets": [
+    {
+      "target": "design",
+      "entrypoint": "scripts/design_extractor.py:cli_approve_design",
+      "description": "Sign HITL-2 OpenDesign design_contract.json.sig"
     }
   ],
   "tag_template": "{target_unit}-{version}"

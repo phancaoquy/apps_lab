@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Odoo owl_scss Unit Design Contract (AADR-02)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "target_unit",
+    "odoo_version",
+    "edition",
+    "base_source_sha256",
+    "opendesign_sha256",
+    "approved_by",
+    "tokens"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "target_unit": {"type": "string", "minLength": 1},
+    "odoo_version": {"type": "string", "pattern": "^\\d+\\.0$"},
+    "edition": {"enum": ["community", "enterprise"]},
+    "base_source_sha256": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "opendesign_sha256": {"type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$"},
+    "approved_by": {"type": ["string", "null"], "minLength": 1},
+    "tokens": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "brand",
+        "semantic",
+        "neutral",
+        "typography",
+        "spacing",
+        "radius",
+        "layout",
+        "opendesign_overrides"
+      ],
+      "properties": {
+        "brand": {"type": "object"},
+        "semantic": {"type": "object"},
+        "neutral": {"type": "object"},
+        "typography": {"type": "object"},
+        "spacing": {"type": "object"},
+        "radius": {"type": "object"},
+        "layout": {"type": "object"},
+        "opendesign_overrides": {"type": "object"}
+      }
+    }
+  }
+}
