@@ -58,11 +58,13 @@ def _check_plugin_release_state(root: Path) -> list[Violation]:
         return []
     from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
 
+    plugins = load_enabled_plugins(root)
+    pmap = {p.plugin_id: p for p in plugins}
     out: list[Violation] = []
-    for plugin, handler in ordered_handlers(load_enabled_plugins(root), "ReleaseValidate"):
-        rel_py, fn_name = str(handler["entrypoint"]).split(":", 1)
-        target = (plugin.plugin_dir / rel_py).resolve()
-        spec = importlib.util.spec_from_file_location(f"_state_rel_{plugin.plugin_id}_{target.stem}", str(target))
+    for handler in ordered_handlers(plugins, "ReleaseValidate"):
+        rel_py, fn_name = handler.entrypoint.split(":", 1)
+        target = (pmap[handler.plugin_id].plugin_dir / rel_py).resolve()
+        spec = importlib.util.spec_from_file_location(f"_state_rel_{handler.plugin_id}_{target.stem}", str(target))
         if spec is None or spec.loader is None:
             continue
         mod = importlib.util.module_from_spec(spec)

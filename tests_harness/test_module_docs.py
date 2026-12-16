@@ -833,3 +833,9 @@ def test_aadr06_ac02_review_render_and_validate(tmp_path: Path) -> None:
         "review_decision": {"decision": "APPROVED", "release_approved": True, "approved_target_version": rendered["next_version"], "security_changed_acknowledged": True},
     })
     assert v_ok["status"] == "PASS"
+
+    # Live check_project_state dispatches ReleaseValidate cleanly via Handler
+    from harness.checks.state_check import check_project_state
+
+    docs_viols = [v for v in check_project_state(REPO_ROOT) if v.rule_id == "DOCS-008"]
+    assert docs_viols == []
