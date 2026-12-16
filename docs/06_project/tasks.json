@@ -235,7 +235,7 @@
       "phase": "Phase C (AADR-08 Part A2)",
       "target": "harness/plugins/odoo-stack/docs_pkg/{cli,render,gate}.py",
       "title": "AADR-08 Part A2: Implement docs_pkg/{cli,render,gate} (DOCS-001..007/009, EndOfTask, CLI)",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-08:AC-06",
         "AADR-08:AC-07",
@@ -249,7 +249,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-16T02:58:00+00:00",
-      "updated_utc": "2026-12-16T03:38:00+00:00"
+      "updated_utc": "2026-12-16T07:28:53+00:00",
+      "done_snapshot_hash": "ac9be430656c07af34dac8fbeccee2fa14b6faaf4d48bd58a56046e5f0edc56c"
     },
     {
       "id": "T-021",

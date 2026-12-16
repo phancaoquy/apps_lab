@@ -18,6 +18,7 @@ dependencies = [
     "jsonschema>=4.21.0",
     "cedarpy>=4.12.2",
     "z3-solver>=5.5.0.0",
+    "oca-maintainers-tools",
 ]
 
 [project.scripts]
@@ -41,3 +42,6 @@ ignore = [
     # Allow explicit "application": False in scaffolded __manifest__.py
     "C8116",
 ]
+
+[tool.uv.sources]
+oca-maintainers-tools = { git = "https://github.com/OCA/maintainer-tools.git", rev = "b8311a95009805a6e5593f0390f52c0fa350117f" }

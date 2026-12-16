@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -433,3 +434,189 @@ def test_ac14_aggregate_determinism_and_model_ownership(tmp_path: Path) -> None:
     assert idx1["modules"]["mod_a"]["models_owned"] == ["x.asset"]
     assert idx1["modules"]["mod_b"]["models_owned"] == []
     assert idx1["modules"]["mod_b"]["models_extended"] == ["x.asset"]
+
+
+def _seed_release_snapshot(root: Path, addon: Path, facts: dict[str, Any], ver: str) -> None:
+    facts_mod = _load_docs_mod("facts")
+    rel_dir = root / "docs" / "06_project" / "modules" / addon.name / "releases"
+    rel_dir.mkdir(parents=True, exist_ok=True)
+    snap = rel_dir / f"{ver}.facts.json"
+    snap.write_text(facts_mod.facts_to_json(facts), encoding="utf-8", newline="\n")
+    (addon / "readme" / "HISTORY.md").write_text(f"## {ver}\n\n- Initial release.\n", encoding="utf-8", newline="\n")
+    ledger = root / "docs" / "06_project" / "module_releases.jsonl"
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    entry = {
+        "schema_version": 1,
+        "event": "release",
+        "prev_entry_hash": None,
+        "entry_hash": "sha256:" + "a" * 64,
+        "task_id": "T-SEED",
+        "target_unit": addon.name,
+        "version": ver,
+        "git_tag": f"{addon.name}-{ver}",
+        "approved_worktree_sha": "1" * 40,
+        "merged_main_sha": "2" * 40,
+        "facts_sha256": facts["source_sha256"],
+        "stack_extensions": {},
+    }
+    ledger.write_text(json.dumps(entry, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+
+
+def test_ac06_readme_render_and_hand_edit_gate(tmp_path: Path) -> None:
+    """AADR-08:AC-06: README.rst rendered via oca-gen-addon-readme; 1-byte drift -> DOCS-002 ERROR."""
+    facts_mod = _load_docs_mod("facts")
+    render_mod = _load_docs_mod("render")
+    gate_mod = _load_docs_mod("gate")
+
+    root = tmp_path / "repo"
+    (root / "harness").mkdir(parents=True)
+    (root / "harness" / "config.yaml").write_text(
+        "git:\n  default_branch: main\nplugins:\n  odoo_stack:\n    docs:\n      org_name: apps_lab\n      repo_name: apps_lab\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    addon = _write_minimal_addon(root / "02_modules" / "apps" / "x_demo")
+    facts = facts_mod.extract_facts(addon, target_unit="x_demo", series="19.0")
+    _seed_release_snapshot(root, addon, facts, "19.0.1.0.0")
+    render_mod.render_readme(addon, root, series="19.0")
+    rendered = (addon / "README.rst").read_text(encoding="utf-8")
+    assert "x_demo" in rendered or "Demo addon." in rendered
+
+    res_ok = gate_mod.check_docs(root, "x_demo", dry_run_root=tmp_path / "dry1")
+    assert res_ok["passed"] is True, res_ok["violations"]
+
+    # Hand-edit README.rst by 1 byte -> DOCS-002 ERROR
+    (addon / "README.rst").write_text(rendered + " ", encoding="utf-8", newline="\n")
+    res_bad = gate_mod.check_docs(root, "x_demo", dry_run_root=tmp_path / "dry2")
+    assert res_bad["passed"] is False
+    assert any(v["rule_id"] == "DOCS-002" and v["severity"] == "ERROR" for v in res_bad["violations"])
+
+
+def test_ac07_ac08_ac09_released_module_docs_gates(tmp_path: Path) -> None:
+    """AADR-08:AC-07/08/09: DOCS-003 version tamper, DOCS-004 missing fragment, DOCS-005 fragment level."""
+    facts_mod = _load_docs_mod("facts")
+    render_mod = _load_docs_mod("render")
+    gate_mod = _load_docs_mod("gate")
+
+    root = tmp_path / "repo"
+    (root / "harness").mkdir(parents=True)
+    (root / "harness" / "config.yaml").write_text("git:\n  default_branch: main\n", encoding="utf-8", newline="\n")
+    addon = _write_minimal_addon(root / "02_modules" / "apps" / "x_demo")
+    base_facts = facts_mod.extract_facts(addon, target_unit="x_demo", series="19.0")
+    _seed_release_snapshot(root, addon, base_facts, "19.0.1.0.0")
+    render_mod.render_readme(addon, root, series="19.0")
+    ref_md = render_mod.render_reference_md(base_facts)
+    (root / "docs" / "06_project" / "modules" / "x_demo" / "REFERENCE.md").write_text(ref_md, encoding="utf-8", newline="\n")
+
+    # AC-07: hand-edited manifest version -> DOCS-003 ERROR
+    mtxt = (addon / "__manifest__.py").read_text(encoding="utf-8")
+    (addon / "__manifest__.py").write_text(mtxt.replace("19.0.1.0.0", "19.0.9.9.9"), encoding="utf-8", newline="\n")
+    res_v = gate_mod.check_docs(root, "x_demo", dry_run_root=tmp_path / "dry_v")
+    assert any(v["rule_id"] == "DOCS-003" and v["severity"] == "ERROR" for v in res_v["violations"])
+    (addon / "__manifest__.py").write_text(mtxt, encoding="utf-8", newline="\n")
+
+    # AC-08: patch code edit with no fragment -> DOCS-004 ERROR; with T1.bugfix.md -> PASS
+    (addon / "models" / "x_demo.py").write_text(
+        "from odoo import fields, models\n\n"
+        "class XDemo(models.Model):\n"
+        "    _name = 'x.demo'\n"
+        "    _description = 'Demo'\n"
+        "    name = fields.Char(required=True)\n"
+        "    def helper(self):\n"
+        "        return 1\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    res_nf = gate_mod.check_docs(root, "x_demo", dry_run_root=tmp_path / "dry_nf")
+    assert any(v["rule_id"] == "DOCS-004" and v["severity"] == "ERROR" for v in res_nf["violations"])
+
+    nf = addon / "readme" / "newsfragments"
+    nf.mkdir(parents=True, exist_ok=True)
+    (nf / "T1.bugfix.md").write_text("Fix helper.\n", encoding="utf-8", newline="\n")
+    fast_patch = gate_mod.run_verify_fast({"repo_root": str(root), "target_unit": "x_demo"})
+    assert fast_patch["status"] == "PASS", fast_patch["violations"]
+    render_mod.render_readme(addon, root, series="19.0")
+    res_patch = gate_mod.check_docs(root, "x_demo", dry_run_root=tmp_path / "dry_p")
+    assert res_patch["passed"] is True, res_patch["violations"]
+
+    # AC-09: new nullable field (minor) with only bugfix fragment -> DOCS-005 ERROR
+    (addon / "models" / "x_demo.py").write_text(
+        "from odoo import fields, models\n\n"
+        "class XDemo(models.Model):\n"
+        "    _name = 'x.demo'\n"
+        "    _description = 'Demo'\n"
+        "    name = fields.Char(required=True)\n"
+        "    note = fields.Char()\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    res_minor = gate_mod.check_docs(root, "x_demo", dry_run_root=tmp_path / "dry_m")
+    assert any(v["rule_id"] == "DOCS-005" and v["severity"] == "ERROR" for v in res_minor["violations"])
+
+
+def test_ac17_pre_first_release_version_and_no_fragment(tmp_path: Path) -> None:
+    """AADR-08:AC-17: Pre-first-release enforces <series>.1.0.0 without needing newsfragments."""
+    render_mod = _load_docs_mod("render")
+    gate_mod = _load_docs_mod("gate")
+
+    root = tmp_path / "repo"
+    (root / "harness").mkdir(parents=True)
+    (root / "harness" / "config.yaml").write_text("git:\n  default_branch: main\n", encoding="utf-8", newline="\n")
+    addon = _write_minimal_addon(root / "02_modules" / "custom" / "x_init", name="x_init", version="19.0.1.0.0")
+    render_mod.render_readme(addon, root, series="19.0")
+    res_ok = gate_mod.check_docs(root, "x_init", dry_run_root=tmp_path / "d1")
+    assert res_ok["passed"] is True
+
+    _write_minimal_addon(root / "02_modules" / "custom" / "x_init", name="x_init", version="19.0.2.0.0")
+    render_mod.render_readme(addon, root, series="19.0")
+    res_bad = gate_mod.check_docs(root, "x_init", dry_run_root=tmp_path / "d2")
+    assert any(v["rule_id"] == "DOCS-003" and v["severity"] == "ERROR" for v in res_bad["violations"])
+
+
+def test_ac18_module_initiate_grace_and_cli(tmp_path: Path) -> None:
+    """AADR-08:AC-18: Git main_commit_count grace downgrades to WARN until main commit or EndOfTask."""
+    import subprocess
+
+    gate_mod = _load_docs_mod("gate")
+    cli_mod = _load_docs_mod("cli")
+    render_mod = _load_docs_mod("render")
+
+    root = tmp_path / "gitrepo"
+    root.mkdir()
+    subprocess.run(["git", "init", "-b", "main"], cwd=root, check=True, capture_output=True)
+    subprocess.run(["git", "config", "user.email", "dev@example.com"], cwd=root, check=True)
+    subprocess.run(["git", "config", "user.name", "Dev"], cwd=root, check=True)
+    (root / "harness").mkdir()
+    (root / "harness" / "config.yaml").write_text("git:\n  default_branch: main\n", encoding="utf-8", newline="\n")
+    subprocess.run(["git", "add", "."], cwd=root, check=True)
+    subprocess.run(["git", "commit", "-m", "init"], cwd=root, check=True, capture_output=True)
+    subprocess.run(["git", "checkout", "-b", "feat/x_new"], cwd=root, check=True, capture_output=True)
+
+    addon = _write_minimal_addon(root / "02_modules" / "apps" / "x_new", name="x_new", version="19.0.1.0.0")
+    (addon / "readme" / "USAGE.md").unlink()
+    subprocess.run(["git", "add", "."], cwd=root, check=True)
+    subprocess.run(["git", "commit", "-m", "wip ac01"], cwd=root, check=True, capture_output=True)
+
+    # Feature branch commit count > 0, main_commit_count == 0 -> initiate-bypass WARN, exit 0
+    fast_res = gate_mod.run_verify_fast({"repo_root": str(root), "target_unit": "x_new", "edited_path": "models/x_demo.py"})
+    assert fast_res["status"] == "PASS"
+    assert any(v["rule_id"] == "DOCS-001" and v["severity"] == "WARN" for v in fast_res["violations"])
+
+    # EndOfTask enforces missing readme/USAGE.md as ERROR before HITL-4/5
+    eot_res = gate_mod.run_end_of_task({"repo_root": str(root), "target_unit": "x_new", "task_id": "T-NEW"})
+    assert eot_res["status"] == "FAIL"
+    assert any(v["rule_id"] == "DOCS-001" and v["severity"] == "ERROR" for v in eot_res["violations"])
+
+    # Now restore USAGE + README and merge to main -> main_commit_count >= 1 enforces strict ERROR
+    (addon / "readme" / "USAGE.md").write_text("Use.\n", encoding="utf-8", newline="\n")
+    render_mod.render_readme(addon, root, series="19.0")
+    subprocess.run(["git", "checkout", "main"], cwd=root, check=True, capture_output=True)
+    subprocess.run(["git", "merge", "--no-ff", "feat/x_new", "-m", "land x_new"], cwd=root, check=True, capture_output=True)
+    (addon / "README.rst").write_text("tampered\n", encoding="utf-8", newline="\n")
+    res_main = gate_mod.check_docs(root, "x_new", dry_run_root=tmp_path / "d_main")
+    assert res_main["passed"] is False
+    assert any(v["rule_id"] == "DOCS-002" and v["severity"] == "ERROR" for v in res_main["violations"])
+
+    # CLI check returns 1 on error and 0 on facts
+    assert cli_mod.main(["facts", "x_new", "--repo-root", str(root)]) == 0
+    assert cli_mod.main(["check", "x_new", "--repo-root", str(root), "--json"]) == 1

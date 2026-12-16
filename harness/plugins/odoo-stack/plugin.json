@@ -28,5 +28,25 @@
     "schemas/facts.v1.json",
     "schemas/tech_index.v1.json"
   ],
+  "hook_handlers": [
+    {
+      "event": "VerifyFast",
+      "entrypoint": "docs_pkg/gate.py:run_verify_fast",
+      "priority": 20
+    },
+    {
+      "event": "EndOfTask",
+      "entrypoint": "docs_pkg/gate.py:run_end_of_task",
+      "priority": 20,
+      "timeout_ms": 60000
+    }
+  ],
+  "cli_commands": [
+    {
+      "subcommand": "docs",
+      "entrypoint": "docs_pkg/cli.py:main",
+      "description": "Odoo module technical docs (facts, diff, render, check, release, aggregate)"
+    }
+  ],
   "tag_template": "{target_unit}-{version}"
 }

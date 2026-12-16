@@ -67,7 +67,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     )
     checks.append(("odoo edition", "OK", edition))
 
-    for tool_name in ("ruff", "pylint", "oca-checks-odoo-module", "oca-checks-po", "pre-commit"):
+    for tool_name in ("ruff", "pylint", "oca-checks-odoo-module", "oca-checks-po", "oca-gen-addon-readme", "pre-commit"):
         resolved = find_venv_bin(tool_name, root)
         exists = _tool_exists(resolved)
         checks.append((tool_name, "OK" if exists else "FAIL", resolved if exists else "missing"))
