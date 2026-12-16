@@ -28,7 +28,7 @@
 | `T-004b` | `done` | `-` | T-004a | AADR-03 Part B: Implement odoo-stack BA-ENUM/BA-DEP hooks (AADR-01:AC-04), scaffold, and detect-version |
 | `T-005` | `done` | `-` | T-022b | AADR-04 Part A: Implement odoo-stack VerifyFast checks (CODE-COMMENT/DOCSTRING/HYG, Odoo TEST-GAMING-001) |
 | `T-024a` | `done` | `-` | T-005 | AADR-04 UI & Tools: Implement ui_rules_{xml,scss}.py (XML-LAYOUT/SCSS-STD) and task_split/sync_standards |
-| `T-024b` | `todo` | `-` | T-024a | AADR-04/00 Odoo Cedar & Z3: Implement odoo_stack.{cedar,z3} overlays, read_ast:pre_tool, and attr-provider E2E tests |
+| `T-024b` | `done` | `-` | T-024a | AADR-04/00 Odoo Cedar & Z3: Implement odoo_stack.{cedar,z3} overlays, read_ast:pre_tool, and attr-provider E2E tests |
 | `T-022a` | `done` | `-` | T-004b | AADR-04 Core Part 1: Implement anti_gaming, loc_budget (check-loc), and post_edit_lint |
 | `T-022b` | `done` | `-` | T-022a | AADR-04 Core Part 2: Implement Core outer_fence and debug_gate (repro/status) |
 | `T-006` | `todo` | `-` | T-024b | AADR-05 Part A: Implement Core verify/* kernel, stripped golden_runner, proof_state.v1.json, and 2x idempotency |

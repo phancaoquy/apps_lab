@@ -394,7 +394,7 @@
       "phase": "Phase C (AADR-04/00 Part B2 \u2014 Odoo Cedar & Z3)",
       "target": "harness/plugins/odoo-stack/{policies/{odoo_stack.cedar,odoo_stack.cedarschema.json,odoo_stack_z3.yaml},checks/read_ast.py}",
       "title": "AADR-04/00 Odoo Cedar & Z3: Implement odoo_stack.{cedar,z3} overlays, read_ast:pre_tool, and attr-provider E2E tests",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-04:AC-09",
         "AADR-08:AC-13",
@@ -405,7 +405,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-16T02:58:00+00:00",
-      "updated_utc": "2026-12-16T03:22:00+00:00"
+      "updated_utc": "2026-12-16T08:59:12+00:00",
+      "done_snapshot_hash": "3a0adfe9c90e3324e7cdac1425fc6dadec62eb713b6eb98b659dd9dbcaea351d"
     },
     {
       "id": "T-022a",

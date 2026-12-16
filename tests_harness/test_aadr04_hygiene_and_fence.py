@@ -270,3 +270,42 @@ def test_ac08_xml_layout_rules_and_hidden_data_views(tmp_path: Path) -> None:
     )
     r3 = vf.run_verify_fast({"repo_root": str(root), "target_unit": "my_mod", "edited_path": "02_modules/custom/my_mod/views/ok.xml"})
     assert r3["exit_code"] == 0 and not [v for v in r3["violations"] if v["severity"] == "ERROR"]
+
+
+def test_ac09_and_t024b_odoo_cedar_pretool_enforcement(tmp_path: Path) -> None:
+    """AADR-04:AC-09, AADR-08:AC-13, AADR-04:AC-13: Cedar overlay denies none/missing-design UI writes, manifest version bumps, and 01_base reads."""
+    import shutil
+
+    from harness.core.policies.schema_merge import merge_cedar_schemas
+    from harness.hooks.pre_tool_guard import evaluate_pre_tool
+
+    root, _unit = _make_addon(tmp_path)
+    shutil.copytree(REPO_ROOT / "harness", root / "harness")
+    shutil.copytree(REPO_ROOT / ".agents", root / ".agents")
+    core_s = json.loads((REPO_ROOT / "harness" / "core" / "policies" / "core.cedarschema.json").read_text(encoding="utf-8"))
+    odoo_s = json.loads((REPO_ROOT / "harness" / "plugins" / "odoo-stack" / "policies" / "odoo_stack.cedarschema.json").read_text(encoding="utf-8"))
+    merged_s = merge_cedar_schemas(core_s, [odoo_s])
+    assert "ui_tier" in merged_s[""]["commonTypes"]["CoreContext"]["attributes"]
+    (root / "01_base" / "community" / "addons" / "sale" / "models").mkdir(parents=True)
+    (root / "01_base" / "community" / "addons" / "sale" / "models" / "sale_order.py").write_text("class S:\n    pass\n", encoding="utf-8")
+    spec_dir = root / "docs" / "02_specs" / "my_mod"
+    spec_dir.mkdir(parents=True)
+    (spec_dir / "ac_contract.json").write_text(json.dumps({"target_unit": "my_mod", "target_unit_path": "02_modules/custom/my_mod", "stack_extensions": {"odoo_stack": {"ui_tier": "none"}}}), encoding="utf-8")
+
+    ctx = {"fsm_active": True, "state": "AADR04_EXEC_LOOP", "hitl1_locked": True, "locked_target_unit": "my_mod", "task_id": "T-1", "debug_gate_state": "NONE", "active_stage": {"allowed_skills": ["agentic-state-output"]}}
+    d_xml = evaluate_pre_tool({"toolCall": {"name": "write_file", "args": {"Path": "02_modules/custom/my_mod/data/v.xml", "Content": '<odoo><record id="v" model="ir.ui.view"/></odoo>'}}}, repo_root=root, enforce_cedar=True, fsm_context=ctx)
+    assert d_xml["decision"] == "deny"
+
+    (spec_dir / "ac_contract.json").write_text(json.dumps({"target_unit": "my_mod", "target_unit_path": "02_modules/custom/my_mod", "stack_extensions": {"odoo_stack": {"ui_tier": "owl_scss"}}}), encoding="utf-8")
+    d_scss = evaluate_pre_tool({"toolCall": {"name": "write_file", "args": {"Path": "02_modules/custom/my_mod/static/src/a.scss", "Content": ".o_a {}"}}}, repo_root=root, enforce_cedar=True, fsm_context=ctx)
+    assert d_scss["decision"] == "deny"
+
+    d_ver = evaluate_pre_tool({"toolCall": {"name": "edit_file", "args": {"Path": "02_modules/custom/my_mod/__manifest__.py", "Target": "'version': '19.0.1.0.0'", "Replacement": "'version': '19.0.2.0.0'"}}}, repo_root=root, enforce_cedar=True, fsm_context=ctx)
+    assert d_ver["decision"] == "deny"
+
+    d_base = evaluate_pre_tool({"toolCall": {"name": "read_file", "args": {"Path": "01_base/community/addons/sale/models/sale_order.py"}}}, repo_root=root, enforce_cedar=True, fsm_context=ctx)
+    assert d_base["decision"] == "deny"
+
+    (spec_dir / "design_contract.json").write_text("{}", encoding="utf-8")
+    ok_scss = evaluate_pre_tool({"toolCall": {"name": "write_file", "args": {"Path": "02_modules/custom/my_mod/static/src/a.scss", "Content": ".o_a {}"}}}, repo_root=root, enforce_cedar=True, fsm_context=ctx)
+    assert ok_scss["decision"] == "allow"

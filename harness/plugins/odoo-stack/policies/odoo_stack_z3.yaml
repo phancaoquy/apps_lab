@@ -1,0 +1,53 @@
+dimensions:
+  ui_tier:
+    - none
+    - xml_only
+    - owl_scss
+  has_design_contract:
+    - "true"
+    - "false"
+  asset_kind:
+    - backend
+    - xml_view
+    - scss_owl
+
+rules:
+  - when:
+      asset_kind: backend
+    decision: allow
+  - when:
+      ui_tier: none
+      asset_kind: xml_view
+    decision: deny
+  - when:
+      ui_tier: none
+      asset_kind: scss_owl
+    decision: deny
+  - when:
+      ui_tier: xml_only
+      asset_kind: xml_view
+    decision: allow
+  - when:
+      ui_tier: xml_only
+      asset_kind: scss_owl
+    decision: deny
+  - when:
+      ui_tier: owl_scss
+      has_design_contract: "true"
+      asset_kind: xml_view
+    decision: allow
+  - when:
+      ui_tier: owl_scss
+      has_design_contract: "true"
+      asset_kind: scss_owl
+    decision: allow
+  - when:
+      ui_tier: owl_scss
+      has_design_contract: "false"
+      asset_kind: xml_view
+    decision: deny
+  - when:
+      ui_tier: owl_scss
+      has_design_contract: "false"
+      asset_kind: scss_owl
+    decision: deny

@@ -12,6 +12,18 @@
   "repro_test_globs": [
     "02_modules/*/*/tests/test_*.py"
   ],
+  "stack_test_import_prefixes": [
+    "odoo"
+  ],
+  "policies": [
+    "policies/odoo_stack.cedar"
+  ],
+  "cedar_schemas": [
+    "policies/odoo_stack.cedarschema.json"
+  ],
+  "arch_constraints": [
+    "policies/odoo_stack_z3.yaml"
+  ],
   "forbidden_writes": [
     "docs/06_project/module_releases.jsonl",
     "docs/06_project/modules/*/releases/*.facts.json",
@@ -32,6 +44,12 @@
     "schemas/approved_dependencies.v1.json"
   ],
   "hook_handlers": [
+    {
+      "event": "PreToolUse",
+      "entrypoint": "checks/read_ast.py:pre_tool",
+      "priority": 10,
+      "timeout_ms": 5000
+    },
     {
       "event": "AADR-01",
       "entrypoint": "scripts/ba_hooks.py:run_aadr01",

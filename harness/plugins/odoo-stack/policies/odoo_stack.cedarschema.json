@@ -1,0 +1,38 @@
+{
+  "": {
+    "commonTypes": {
+      "CoreContext": {
+        "type": "Record",
+        "attributes": {
+          "ui_tier": {
+            "type": "String"
+          },
+          "has_design_contract": {
+            "type": "Boolean"
+          }
+        }
+      }
+    },
+    "entityTypes": {
+      "Resource": {
+        "shape": {
+          "type": "Record",
+          "attributes": {
+            "is_ui_asset": {
+              "type": "Boolean"
+            },
+            "is_style_or_js_asset": {
+              "type": "Boolean"
+            },
+            "is_odoo_core_read": {
+              "type": "Boolean"
+            },
+            "modifies_manifest_version": {
+              "type": "Boolean"
+            }
+          }
+        }
+      }
+    }
+  }
+}
