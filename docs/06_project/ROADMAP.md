@@ -11,7 +11,7 @@
 | ID | Status | Module | Blocked By | Title |
 |---|---|---|---|---|
 | `T-015` | `done` | `-` | - | AADR-10 Step 1: Review, prune 38 non-official skills, English-translate BA skills and port 34 curated skills + adversarial-review to generic/agy |
-| `T-000` | `todo` | `-` | T-015 | AADR-09/07 S1: Build Core layout, plugin_loader ABI, cli.py, contracts YAML, and 12 Core + 1 verifiers schemas |
+| `T-000` | `done` | `-` | T-015 | AADR-09/07 S1: Build Core layout, plugin_loader ABI, cli.py, contracts YAML, and 12 Core + 1 verifiers schemas |
 | `T-020a` | `todo` | `-` | T-000 | AADR-07 S2a: Implement SQLite StateStore (fsm/store.py) and per-unit decisions_store.py per aadr-07 |
 | `T-020b` | `todo` | `-` | T-020a | AADR-07 S2b: Implement Core validate_contract/ (<=500 SLOC/file) and ICodeSearch + context_packer |
 | `T-011` | `todo` | `-` | T-020b | AADR-00 S1: Implement P-TLA verifier proving 03_orchestrator_fsm.mmd, fsm_trace.jsonl, and sabotage |

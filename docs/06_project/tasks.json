@@ -28,7 +28,7 @@
       "phase": "Foundation (AADR-09a + AADR-07a Skeletons)",
       "target": "harness/core/ (incl. policies/ dir) + harness/aadr_pipeline_contracts.yaml + .agents/hooks.json",
       "title": "AADR-09/07 S1: Build Core layout, plugin_loader ABI, cli.py, contracts YAML, and 12 Core + 1 verifiers schemas",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-09:AC-01",
         "AADR-09:AC-02",
@@ -39,7 +39,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-13T08:36:00+00:00",
-      "updated_utc": "2026-12-15T20:05:00+00:00"
+      "updated_utc": "2026-12-16T05:13:03+00:00",
+      "done_snapshot_hash": "9e36ec6332ac15a07bf47d15410cc0bc232c0a23cbcf4a0331358e501a95b5e4"
     },
     {
       "id": "T-020a",
@@ -121,7 +122,7 @@
     {
       "id": "T-012b",
       "module": null,
-      "phase": "Phase 0 (AADR-00 S2b — Core Hook Guard)",
+      "phase": "Phase 0 (AADR-00 S2b \u2014 Core Hook Guard)",
       "target": "harness/hooks/pre_tool_guard/{__init__,run_command_parser,path_scope,attr_dispatch}.py",
       "title": "AADR-00 S2b: Wire Core pre_tool_guard/ (<=500 SLOC/file, cedarpy FFI, RunCommand, NTFS, PreToolUse)",
       "status": "todo",
@@ -287,7 +288,7 @@
     {
       "id": "T-004a",
       "module": null,
-      "phase": "Phase C (AADR-03 Part A — Dep DAG)",
+      "phase": "Phase C (AADR-03 Part A \u2014 Dep DAG)",
       "target": "harness/plugins/odoo-stack/{dep_pkg/{base_integrity,graph,layering,footprint,runner}.py,approved_dependencies.json}",
       "title": "AADR-03 Part A: Implement dep_pkg/* (DEP-001..009, 01_base, layering, footprint), check-deps, OuterFence/EndOfTask",
       "status": "todo",
@@ -315,7 +316,7 @@
     {
       "id": "T-004b",
       "module": null,
-      "phase": "Phase C (AADR-03 Part B — Odoo BA/Scaffold)",
+      "phase": "Phase C (AADR-03 Part B \u2014 Odoo BA/Scaffold)",
       "target": "harness/plugins/odoo-stack/scripts/{ba_hooks,scaffold,detect_version}.py",
       "title": "AADR-03 Part B: Implement odoo-stack BA-ENUM/BA-DEP hooks (AADR-01:AC-04), scaffold, and detect-version",
       "status": "todo",
@@ -333,7 +334,7 @@
     {
       "id": "T-005",
       "module": null,
-      "phase": "Phase C (AADR-04 Part A — Odoo Static Checks)",
+      "phase": "Phase C (AADR-04 Part A \u2014 Odoo Static Checks)",
       "target": "harness/plugins/odoo-stack/checks/{read_ast,hygiene,anti_gaming,verify_fast}.py",
       "title": "AADR-04 Part A: Implement odoo-stack VerifyFast checks (CODE-COMMENT/DOCSTRING/HYG, Odoo TEST-GAMING-001)",
       "status": "todo",
@@ -356,7 +357,7 @@
     {
       "id": "T-024a",
       "module": null,
-      "phase": "Phase C (AADR-04 Part B1 — UI Rules & Tools)",
+      "phase": "Phase C (AADR-04 Part B1 \u2014 UI Rules & Tools)",
       "target": "harness/plugins/odoo-stack/{checks/{ui_rules_xml,ui_rules_scss}.py,scripts/{task_split,sync_standards}.py}",
       "title": "AADR-04 UI & Tools: Implement ui_rules_{xml,scss}.py (XML-LAYOUT/SCSS-STD) and task_split/sync_standards",
       "status": "todo",
@@ -374,7 +375,7 @@
     {
       "id": "T-024b",
       "module": null,
-      "phase": "Phase C (AADR-04/00 Part B2 — Odoo Cedar & Z3)",
+      "phase": "Phase C (AADR-04/00 Part B2 \u2014 Odoo Cedar & Z3)",
       "target": "harness/plugins/odoo-stack/{policies/{odoo_stack.cedar,odoo_stack.cedarschema.json,odoo_stack_z3.yaml},checks/read_ast.py}",
       "title": "AADR-04/00 Odoo Cedar & Z3: Implement odoo_stack.{cedar,z3} overlays, read_ast:pre_tool, and attr-provider E2E tests",
       "status": "todo",
@@ -393,7 +394,7 @@
     {
       "id": "T-022a",
       "module": null,
-      "phase": "Phase C (AADR-04 Core Part 1 — Checks & Hooks)",
+      "phase": "Phase C (AADR-04 Core Part 1 \u2014 Checks & Hooks)",
       "target": "harness/core/checks/{anti_gaming,loc_budget}.py + harness/hooks/post_edit_lint.py",
       "title": "AADR-04 Core Part 1: Implement anti_gaming, loc_budget (check-loc), and post_edit_lint",
       "status": "todo",
@@ -412,7 +413,7 @@
     {
       "id": "T-022b",
       "module": null,
-      "phase": "Phase C (AADR-04 Core Part 2 — Fence & Debug Gate)",
+      "phase": "Phase C (AADR-04 Core Part 2 \u2014 Fence & Debug Gate)",
       "target": "harness/core/{outer_fence,debug_gate}.py",
       "title": "AADR-04 Core Part 2: Implement Core outer_fence and debug_gate (repro/status)",
       "status": "todo",
@@ -430,7 +431,7 @@
     {
       "id": "T-006",
       "module": null,
-      "phase": "Phase C (AADR-05 Part A — Core Proof Kernel)",
+      "phase": "Phase C (AADR-05 Part A \u2014 Core Proof Kernel)",
       "target": "harness/core/verify/{runner,fast_tier,full_tier,golden_runner}.py",
       "title": "AADR-05 Part A: Implement Core verify/* kernel, stripped golden_runner, proof_state.v1.json, and 2x idempotency",
       "status": "todo",
@@ -452,7 +453,7 @@
     {
       "id": "T-025a",
       "module": null,
-      "phase": "Phase C (AADR-05 Part B1 — Dev Pipeline UI Evidence)",
+      "phase": "Phase C (AADR-05 Part B1 \u2014 Dev Pipeline UI Evidence)",
       "target": "harness/plugins/dev-pipeline/scripts/{precheck,verify_evidence}.py",
       "title": "AADR-05 Part B1: Implement dev-pipeline precheck, UI-SEL-001, and Playwright VerifyEvidence hooks per aadr-05",
       "status": "todo",
@@ -473,7 +474,7 @@
     {
       "id": "T-025b",
       "module": null,
-      "phase": "Phase C (AADR-05 Part B2 — Odoo Runtime Proof Hooks)",
+      "phase": "Phase C (AADR-05 Part B2 \u2014 Odoo Runtime Proof Hooks)",
       "target": "harness/plugins/odoo-stack/scripts/{debug_repro.py,verify_pkg/,verify_validate.py}",
       "title": "AADR-05 Part B2: Implement odoo-stack DebugRepro, VerifyFull (@odoo/hoot, DOCS-006 AC-12), VerifyTeardown, VerifyValidate",
       "status": "todo",
@@ -513,7 +514,7 @@
     {
       "id": "T-008a",
       "module": null,
-      "phase": "Phase C (AADR-07 Part A1 — Thin FSM Engine)",
+      "phase": "Phase C (AADR-07 Part A1 \u2014 Thin FSM Engine)",
       "target": "harness/core/fsm/engine.py",
       "title": "AADR-07 Part A1: Implement Thin FSM engine, skill projection, and P-TLA trace conformance",
       "status": "todo",
@@ -534,7 +535,7 @@
     {
       "id": "T-008b",
       "module": null,
-      "phase": "Phase C (AADR-07 Part A2 — Recovery & Rebase)",
+      "phase": "Phase C (AADR-07 Part A2 \u2014 Recovery & Rebase)",
       "target": "harness/core/fsm/{recovery,rebase_helpers}.py",
       "title": "AADR-07 Part A2: Implement FSM recovery, conflict rebase_helpers, and HITL unlock/abort",
       "status": "todo",
@@ -556,7 +557,7 @@
     {
       "id": "T-023",
       "module": null,
-      "phase": "Phase C (AADR-07 Part B — Merge-Train & Deploy)",
+      "phase": "Phase C (AADR-07 Part B \u2014 Merge-Train & Deploy)",
       "target": "harness/core/fsm/merge_train.py + harness/plugins/deploy-harden/{plugin.json,scripts/deploy.py}",
       "title": "AADR-07 Part B: Implement atomic Merge-Train, Branch A/B deploy_receipts, and target-env Auto-Rollback/ROLLBACK_FAILED",
       "status": "todo",

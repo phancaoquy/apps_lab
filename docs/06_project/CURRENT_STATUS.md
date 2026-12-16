@@ -5,22 +5,22 @@
 ## Summary
 
 - Tracked features: **0**
-- Tasks completed: **1/31**
+- Tasks completed: **2/31**
 - Architecture Decision Records: **12**
 
 ## Active & Ready Tasks
 
-- `[READY]` **T-000** (`-`): AADR-09/07 S1: Build Core layout, plugin_loader ABI, cli.py, contracts YAML, and 12 Core + 1 verifiers schemas
+- `[READY]` **T-020a** (`-`): AADR-07 S2a: Implement SQLite StateStore (fsm/store.py) and per-unit decisions_store.py per aadr-07
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-08T04:15:14` **[approval]** (4608463): Approved harness:harness v1 by @phancaoquy (a947935c4a5f)
-- `2026-12-08T04:26:05` **[approval]** (4608463): Approved harness:harness v2 by @phancaoquy (447c2e3a70fb)
-- `2026-12-08T04:26:06` **[approval]** (4608463): Approved adr:ADR-0001-deterministic-oca19-harness v1 by @phancaoquy (0216ac08bc83)
-- `2026-12-08T05:19:20` **[approval]** (4608463): Approved harness:harness v3 by @phancaoquy (d0108f175282)
-- `2026-12-08T06:05:29` **[approval]** (4608463): Approved harness:harness v4 by @phancaoquy (b4d58d6d6877)
 - `2026-12-08T07:45:17` **[approval]** (4608463): Approved adr:ADR-0001-deterministic-oca19-harness v2 by @phancaoquy (1549c5f79d6d)
 - `2026-12-08T07:45:18` **[approval]** (4608463): Approved harness:harness v5 by @phancaoquy (b77811613a4a)
 - `2026-12-08T07:52:45` **[approval]** (4608463): Approved harness:harness v6 by @phancaoquy (69bb869203d5)
 - `2026-12-08T09:09:06` **[approval]** (fb610ee): Approved harness:harness v7 by @phancaoquy (35abd413bc7e)
 - `2026-12-10T10:15:40` **[task_done]** (827b650): Completed T-015: AADR-10 Step 1: Review, prune 38 non-official skills, English-translate BA skills and port 34 curated skills + adversarial-review to generic/agy
+- `2026-12-16T04:51:06` **[approval]** (827b650): Approved harness:harness v8 by @phancaoquy (acfdf7b6b7c0)
+- `2026-12-16T04:51:24` **[approval]** (827b650): Approved task:T-000 v1 by @phancaoquy (a84103de0f36)
+- `2026-12-16T05:09:31` **[approval]** (f17267e): Approved harness:harness v9 by @phancaoquy (a1212f96d28f)
+- `2026-12-16T05:12:55` **[task_started]** (21524b0): Started T-000: AADR-09/07 S1: Build Core layout, plugin_loader ABI, cli.py, contracts YAML, and 12 Core + 1 verifiers schemas
+- `2026-12-16T05:13:03` **[task_done]** (21524b0): Completed T-000: AADR-09/07 S1: Build Core layout, plugin_loader ABI, cli.py, contracts YAML, and 12 Core + 1 verifiers schemas
