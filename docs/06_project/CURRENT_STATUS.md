@@ -5,17 +5,15 @@
 ## Summary
 
 - Tracked features: **0**
-- Tasks completed: **19/31**
+- Tasks completed: **20/31**
 - Architecture Decision Records: **12**
 
 ## Active & Ready Tasks
 
-- `[READY]` **T-024a** (`-`): AADR-04 UI & Tools: Implement ui_rules_{xml,scss}.py (XML-LAYOUT/SCSS-STD) and task_split/sync_standards
+- `[READY]` **T-024b** (`-`): AADR-04/00 Odoo Cedar & Z3: Implement odoo_stack.{cedar,z3} overlays, read_ast:pre_tool, and attr-provider E2E tests
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-16T08:34:59` **[task_started]** (36f7b5b): Started T-004a: AADR-03 Part A: Implement dep_pkg/* (DEP-001..009, 01_base, layering, footprint), check-deps, OuterFence/EndOfTask
-- `2026-12-16T08:35:00` **[task_done]** (36f7b5b): Completed T-004a: AADR-03 Part A: Implement dep_pkg/* (DEP-001..009, 01_base, layering, footprint), check-deps, OuterFence/EndOfTask
 - `2026-12-16T08:38:34` **[task_started]** (2bfb4fe): Started T-004b: AADR-03 Part B: Implement odoo-stack BA-ENUM/BA-DEP hooks (AADR-01:AC-04), scaffold, and detect-version
 - `2026-12-16T08:38:34` **[task_done]** (2bfb4fe): Completed T-004b: AADR-03 Part B: Implement odoo-stack BA-ENUM/BA-DEP hooks (AADR-01:AC-04), scaffold, and detect-version
 - `2026-12-16T08:44:17` **[task_started]** (ec3fffd): Started T-022a: AADR-04 Core Part 1: Implement anti_gaming, loc_budget (check-loc), and post_edit_lint
@@ -24,3 +22,5 @@
 - `2026-12-16T08:48:12` **[task_done]** (d478e6e): Completed T-022b: AADR-04 Core Part 2: Implement Core outer_fence and debug_gate (repro/status)
 - `2026-12-16T08:53:53` **[task_started]** (331a4c6): Started T-005: AADR-04 Part A: Implement odoo-stack VerifyFast checks (CODE-COMMENT/DOCSTRING/HYG, Odoo TEST-GAMING-001)
 - `2026-12-16T08:53:54` **[task_done]** (331a4c6): Completed T-005: AADR-04 Part A: Implement odoo-stack VerifyFast checks (CODE-COMMENT/DOCSTRING/HYG, Odoo TEST-GAMING-001)
+- `2026-12-16T08:56:40` **[task_started]** (8ee8a29): Started T-024a: AADR-04 UI & Tools: Implement ui_rules_{xml,scss}.py (XML-LAYOUT/SCSS-STD) and task_split/sync_standards
+- `2026-12-16T08:56:41` **[task_done]** (8ee8a29): Completed T-024a: AADR-04 UI & Tools: Implement ui_rules_{xml,scss}.py (XML-LAYOUT/SCSS-STD) and task_split/sync_standards

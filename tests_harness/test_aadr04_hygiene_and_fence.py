@@ -200,3 +200,73 @@ def test_ac10_debug_repro_preseal_blocks_hygiene_violations(tmp_path: Path) -> N
     assert res["exit_code"] == 1 and res["debug_gate_state"] == "OPEN"
     assert store.get_task("T-904")["debug_gate_state"] == "OPEN"
     assert store.get_task("T-904")["repro_test_hashes"] is None
+
+
+def test_ac07_scss_std_rules(tmp_path: Path) -> None:
+    """AADR-04:AC-07: SCSS-STD blocks !important outside print, .oe_custom, and nesting depth > 3."""
+    vf = _load_vf()
+    root, unit = _make_addon(tmp_path)
+    scss = unit / "static" / "src" / "components" / "card" / "card.scss"
+    scss.parent.mkdir(parents=True)
+
+    scss.write_text(".oe_custom { color: red !important; }\n", encoding="utf-8")
+    r1 = vf.run_verify_fast({"repo_root": str(root), "target_unit": "my_mod", "edited_path": "02_modules/custom/my_mod/static/src/components/card/card.scss"})
+    assert {v["rule_id"] for v in r1["violations"]} >= {"SCSS-STD-001", "SCSS-STD-004"}
+
+    scss.write_text(".o_my_mod_a { .b { .c { .d { color: blue; } } } }\n", encoding="utf-8")
+    r2 = vf.run_verify_fast({"repo_root": str(root), "target_unit": "my_mod", "edited_path": "02_modules/custom/my_mod/static/src/components/card/card.scss"})
+    assert any(v["rule_id"] == "SCSS-STD-005" for v in r2["violations"])
+
+    scss.write_text(
+        ".o_my_mod_card {\n  @include media-only(print) { color: black !important; }\n}\n",
+        encoding="utf-8",
+    )
+    r3 = vf.run_verify_fast({"repo_root": str(root), "target_unit": "my_mod", "edited_path": "02_modules/custom/my_mod/static/src/components/card/card.scss"})
+    assert r3["exit_code"] == 0 and r3["violations"] == []
+
+
+def test_ac08_xml_layout_rules_and_hidden_data_views(tmp_path: Path) -> None:
+    """AADR-04:AC-08: XML-LAYOUT rejects col=3, kanban-box, positional xpath, and style on xml_only (even in data/); valid forms/search/xpath pass."""
+    vf = _load_vf()
+    root, unit = _make_addon(tmp_path)
+    (root / "docs" / "02_specs" / "my_mod").mkdir(parents=True)
+    (root / "docs" / "02_specs" / "my_mod" / "ac_contract.json").write_text(
+        json.dumps({"target_unit": "my_mod", "stack_extensions": {"odoo_stack": {"ui_tier": "xml_only"}}}),
+        encoding="utf-8",
+    )
+
+    hidden_xml = unit / "data" / "sneaky.xml"
+    hidden_xml.parent.mkdir(parents=True)
+    hidden_xml.write_text(
+        '<odoo><record id="v1" model="ir.ui.view"><field name="model">my.mod</field><field name="arch" type="xml">'
+        '<form><sheet><group col="3"><field name="name" style="color:red"/></group></sheet></form>'
+        "</field></record></odoo>\n",
+        encoding="utf-8",
+    )
+    r1 = vf.run_verify_fast({"repo_root": str(root), "target_unit": "my_mod", "edited_path": "02_modules/custom/my_mod/data/sneaky.xml"})
+    assert r1["exit_code"] == 1 and any(v["rule_id"].startswith("XML-LAYOUT") for v in r1["violations"])
+
+    inh_xml = unit / "views" / "inh.xml"
+    inh_xml.parent.mkdir(parents=True)
+    inh_xml.write_text(
+        '<odoo><record id="v2" model="ir.ui.view"><field name="inherit_id" ref="base.view_partner_form"/>'
+        '<field name="arch" type="xml"><xpath expr="//group[1]" position="inside"><t t-name="kanban-box"/></xpath></field></record></odoo>\n',
+        encoding="utf-8",
+    )
+    r2 = vf.run_verify_fast({"repo_root": str(root), "target_unit": "my_mod", "edited_path": "02_modules/custom/my_mod/views/inh.xml"})
+    assert r2["exit_code"] == 1 and {"XML-LAYOUT-007", "XML-LAYOUT-009"} <= {v["rule_id"] for v in r2["violations"]}
+
+    ok_xml = unit / "views" / "ok.xml"
+    ok_xml.write_text(
+        '<odoo><record id="my_mod_view_form" model="ir.ui.view"><field name="model">my.mod</field><field name="arch" type="xml">'
+        '<form><header><button name="action_ok" type="object" string="OK"/><field name="state" widget="statusbar"/></header>'
+        '<sheet><div class="alert alert-info" role="alert">Info</div><field name="company_id" invisible="True"/>'
+        '<group><group><field name="name"/></group><group><field name="date"/></group></group>'
+        '<notebook><page name="lines" string="Lines"><field name="line_ids"/></page></notebook></sheet></form>'
+        '</field></record>'
+        '<record id="my_mod_inh" model="ir.ui.view"><field name="inherit_id" ref="base.view_partner_form"/><field name="arch" type="xml">'
+        '<xpath expr="//sheet" position="inside"><field name="name"/></xpath></field></record></odoo>\n',
+        encoding="utf-8",
+    )
+    r3 = vf.run_verify_fast({"repo_root": str(root), "target_unit": "my_mod", "edited_path": "02_modules/custom/my_mod/views/ok.xml"})
+    assert r3["exit_code"] == 0 and not [v for v in r3["violations"] if v["severity"] == "ERROR"]

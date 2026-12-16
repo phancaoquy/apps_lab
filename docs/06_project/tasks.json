@@ -375,7 +375,7 @@
       "phase": "Phase C (AADR-04 Part B1 \u2014 UI Rules & Tools)",
       "target": "harness/plugins/odoo-stack/{checks/{ui_rules_xml,ui_rules_scss}.py,scripts/{task_split,sync_standards}.py}",
       "title": "AADR-04 UI & Tools: Implement ui_rules_{xml,scss}.py (XML-LAYOUT/SCSS-STD) and task_split/sync_standards",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-04:AC-07",
         "AADR-04:AC-08"
@@ -385,7 +385,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-14T11:45:00+00:00",
-      "updated_utc": "2026-12-16T02:58:00+00:00"
+      "updated_utc": "2026-12-16T08:56:41+00:00",
+      "done_snapshot_hash": "2b0069e6f267738d4ff6aac0eda86c49dd13f57fa2d12e7e5d1df5401cbda780"
     },
     {
       "id": "T-024b",
