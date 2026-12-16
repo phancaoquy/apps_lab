@@ -5,17 +5,15 @@
 ## Summary
 
 - Tracked features: **0**
-- Tasks completed: **15/31**
+- Tasks completed: **16/31**
 - Architecture Decision Records: **12**
 
 ## Active & Ready Tasks
 
-- `[READY]` **T-004b** (`-`): AADR-03 Part B: Implement odoo-stack BA-ENUM/BA-DEP hooks (AADR-01:AC-04), scaffold, and detect-version
+- `[READY]` **T-022a** (`-`): AADR-04 Core Part 1: Implement anti_gaming, loc_budget (check-loc), and post_edit_lint
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-16T07:23:55` **[task_done]** (81ac6de): Completed T-001a: AADR-08 Part A1: Register base odoo-stack/plugin.json and implement docs_pkg/{facts,diff,aggregate}
-- `2026-12-16T07:28:52` **[task_started]** (a44243b): Started T-001b: AADR-08 Part A2: Implement docs_pkg/{cli,render,gate} (DOCS-001..007/009, EndOfTask, CLI)
 - `2026-12-16T07:28:53` **[task_done]** (a44243b): Completed T-001b: AADR-08 Part A2: Implement docs_pkg/{cli,render,gate} (DOCS-001..007/009, EndOfTask, CLI)
 - `2026-12-16T07:35:10` **[task_started]** (83f53d3): Started T-021: AADR-08 Part B: Implement release/check_release/review_hooks, register AADR-08/ReleaseValidate/Review*, and sync S8
 - `2026-12-16T07:35:10` **[task_done]** (83f53d3): Completed T-021: AADR-08 Part B: Implement release/check_release/review_hooks, register AADR-08/ReleaseValidate/Review*, and sync S8
@@ -24,3 +22,5 @@
 - `2026-12-16T08:28:49` **[task_done]** (9b6a4d9): Completed T-002: AADR-02: Implement owl_scss design_contract extractor, DesignValidate hook, and HITL-2 approve design .sig
 - `2026-12-16T08:34:59` **[task_started]** (36f7b5b): Started T-004a: AADR-03 Part A: Implement dep_pkg/* (DEP-001..009, 01_base, layering, footprint), check-deps, OuterFence/EndOfTask
 - `2026-12-16T08:35:00` **[task_done]** (36f7b5b): Completed T-004a: AADR-03 Part A: Implement dep_pkg/* (DEP-001..009, 01_base, layering, footprint), check-deps, OuterFence/EndOfTask
+- `2026-12-16T08:38:34` **[task_started]** (2bfb4fe): Started T-004b: AADR-03 Part B: Implement odoo-stack BA-ENUM/BA-DEP hooks (AADR-01:AC-04), scaffold, and detect-version
+- `2026-12-16T08:38:34` **[task_done]** (2bfb4fe): Completed T-004b: AADR-03 Part B: Implement odoo-stack BA-ENUM/BA-DEP hooks (AADR-01:AC-04), scaffold, and detect-version

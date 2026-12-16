@@ -33,6 +33,12 @@
   ],
   "hook_handlers": [
     {
+      "event": "AADR-01",
+      "entrypoint": "scripts/ba_hooks.py:run_aadr01",
+      "priority": 20,
+      "timeout_ms": 30000
+    },
+    {
       "event": "AADR-02",
       "entrypoint": "scripts/design_extractor.py:run_aadr02",
       "priority": 10,

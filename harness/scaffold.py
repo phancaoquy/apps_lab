@@ -213,6 +213,35 @@ def _render_views_source(
     )
 
 
+def _try_render_oca_readme(base: Path, module_dir: Path, series: str) -> None:
+    """Render README.rst via oca-gen-addon-readme when available (LF normalized)."""
+    import shutil
+    import subprocess
+    import sys
+
+    from harness.config import load_harness_config
+
+    py_dir = Path(sys.executable).resolve().parent
+    exe = next((str(p) for p in (py_dir / "oca-gen-addon-readme.exe", py_dir / "oca-gen-addon-readme") if p.is_file()), None) or shutil.which("oca-gen-addon-readme")
+    if not exe:
+        return
+    cfg = load_harness_config(base)
+    docs_cfg = ((cfg.get("plugins") or {}).get("odoo_stack") or {}).get("docs") or {}
+    org = str(docs_cfg.get("org_name") or "apps_lab")
+    repo = str(docs_cfg.get("repo_name") or "apps_lab")
+    proc = subprocess.run(
+        [exe, "--org-name", org, "--repo-name", repo, "--branch", str(series), "--addon-dir", str(module_dir)],
+        cwd=str(base),
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    rst = module_dir / "README.rst"
+    if proc.returncode == 0 and rst.is_file():
+        rst.write_text(rst.read_text(encoding="utf-8").replace("\r\n", "\n"), encoding="utf-8", newline="\n")
+
+
 def scaffold_module(
     name: str,
     *,
@@ -304,6 +333,15 @@ def scaffold_module(
         newline="\n",
     )
 
+    readme_dir = module_dir / "readme"
+    readme_dir.mkdir(parents=True, exist_ok=True)
+    (readme_dir / "DESCRIPTION.md").write_text(f"{summary_text}.\n", encoding="utf-8", newline="\n")
+    (readme_dir / "USAGE.md").write_text(
+        f"Install the ``{name}`` module and configure records under its menu.\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
     underline = "=" * len(title)
     readme_content = (
         f"{underline}\n"
@@ -320,11 +358,8 @@ def scaffold_module(
         "===========\n\n"
         "Report issues internally via the project tracker.\n"
     )
-    (module_dir / "README.rst").write_text(
-        readme_content,
-        encoding="utf-8",
-        newline="\n",
-    )
+    (module_dir / "README.rst").write_text(readme_content, encoding="utf-8", newline="\n")
+    _try_render_oca_readme(base, module_dir, odoo_ver)
 
     (module_dir / "models" / "__init__.py").write_text(
         f"from . import {name}\n",

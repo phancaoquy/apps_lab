@@ -332,7 +332,7 @@
       "phase": "Phase C (AADR-03 Part B \u2014 Odoo BA/Scaffold)",
       "target": "harness/plugins/odoo-stack/scripts/{ba_hooks,scaffold,detect_version}.py",
       "title": "AADR-03 Part B: Implement odoo-stack BA-ENUM/BA-DEP hooks (AADR-01:AC-04), scaffold, and detect-version",
-      "status": "todo",
+      "status": "done",
       "ac_ids": [
         "AADR-01:AC-04",
         "AADR-08:AC-05"
@@ -342,7 +342,8 @@
       ],
       "issue_ref": null,
       "created_utc": "2026-12-16T02:58:00+00:00",
-      "updated_utc": "2026-12-16T02:58:00+00:00"
+      "updated_utc": "2026-12-16T08:38:34+00:00",
+      "done_snapshot_hash": "93a6973fa63d787c2ebaa75b34708d37c097f1a85557a97e549e4b0a88b8f9e0"
     },
     {
       "id": "T-005",
