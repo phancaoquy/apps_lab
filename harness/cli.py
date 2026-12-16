@@ -1719,8 +1719,66 @@ def build_parser() -> argparse.ArgumentParser:
         p_inst.set_defaults(func=lambda a, _u=upd: _cmd_install(a, is_update=_u))
 
     _add_standards_and_project_parsers(sub)
+    _add_decisions_parser(sub)
     _mount_plugin_clis(sub)
     return parser
+
+
+def _cmd_decisions(args: argparse.Namespace) -> int:
+    """Manage per-unit docs/02_specs/<unit>/decisions.jsonl waivers."""
+    from harness.checks.memory_lock import resolve_github_actor
+    from harness.core.decisions_store import DecisionInput, DeprecationSpec, append_decision, deprecate_decision, read_decisions
+
+    root = get_repo_root()
+    action = args.decisions_action
+    try:
+        if action == "read":
+            out: object = read_decisions(root, args.target_unit, task_id=args.tid, include_deprecated=bool(args.all))
+        elif action == "append":
+            actor = args.by or resolve_github_actor(None, root)
+            entry = DecisionInput(args.waiver_kind, args.reason, actor, args.file, args.target)
+            out = append_decision(root, args.target_unit, entry, task_id=args.tid)
+        else:
+            actor = args.by or resolve_github_actor(None, root)
+            out = deprecate_decision(root, args.target_unit, DeprecationSpec(args.decision_id, actor, args.tid))
+    except (KeyError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    indent = 2 if getattr(args, "json_output", False) else None
+    print(json.dumps(out, indent=indent, sort_keys=True))
+    return 0
+
+
+def _add_decisions_parser(sub: argparse._SubParsersAction) -> None:
+    """Register `odoo-harness decisions read|append|deprecate <target_unit>` CLI subcommands."""
+    p_dec = sub.add_parser("decisions", help="Manage per-unit decisions.jsonl waivers")
+    dec_sub = p_dec.add_subparsers(dest="decisions_action", required=True)
+
+    p_r = dec_sub.add_parser("read", help="Read per-unit decision/waiver records")
+    p_r.add_argument("target_unit", help="Target unit technical name")
+    p_r.add_argument("--tid", default=None, help="Active FSM task ID")
+    p_r.add_argument("--all", action="store_true", help="Include deprecated records")
+    p_r.add_argument("--json", dest="json_output", action="store_true")
+    p_r.set_defaults(func=_cmd_decisions)
+
+    p_a = dec_sub.add_parser("append", help="Append an active DEC-YYYY-NNN waiver")
+    p_a.add_argument("target_unit", help="Target unit technical name")
+    p_a.add_argument("--waiver-kind", required=True, help="Kebab-case waiver token")
+    p_a.add_argument("--reason", required=True, help="Human justification")
+    p_a.add_argument("--by", default=None, help="Approving actor handle")
+    p_a.add_argument("--file", default=None, help="Unit-relative scope_file")
+    p_a.add_argument("--target", default=None, help="Optional scope_target (e.g. dep addon)")
+    p_a.add_argument("--tid", default=None, help="Active FSM task ID")
+    p_a.add_argument("--json", dest="json_output", action="store_true")
+    p_a.set_defaults(func=_cmd_decisions)
+
+    p_d = dec_sub.add_parser("deprecate", help="Deprecate an existing DEC-YYYY-NNN waiver")
+    p_d.add_argument("target_unit", help="Target unit technical name")
+    p_d.add_argument("--id", dest="decision_id", required=True, help="DEC-YYYY-NNN identifier")
+    p_d.add_argument("--by", default=None, help="Approving actor handle")
+    p_d.add_argument("--tid", default=None, help="Active FSM task ID")
+    p_d.add_argument("--json", dest="json_output", action="store_true")
+    p_d.set_defaults(func=_cmd_decisions)
 
 
 def _mount_plugin_clis(sub: argparse._SubParsersAction) -> None:
