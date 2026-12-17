@@ -1248,7 +1248,11 @@ def _discover_changed_addons(root: Path) -> list[Path]:
 def _cmd_verify_changed(args: argparse.Namespace) -> int:
     """Run deterministic pre-commit / CI verification on changed modules."""
     from harness.checks.ba_diagram_gate import check_ba_gate
-    from harness.checks.freeze_lock import check_harness_write_lock, verify_harness_lock_file
+    from harness.checks.freeze_lock import (
+        check_harness_write_lock,
+        verify_harness_lock_file,
+        verify_pending_seal_commit,
+    )
     from harness.checks.spec_check import check_spec_for_addon
     from harness.checks.state_check import check_project_state
 
@@ -1273,7 +1277,15 @@ def _cmd_verify_changed(args: argparse.Namespace) -> int:
 
     failures: list[str] = []
     if (root / "HARNESS_LOCK.sha256").is_file():
-        freeze_viols = check_harness_write_lock(root) + verify_harness_lock_file(root)
+        pending_changes = check_harness_write_lock(root)
+        hash_violations = verify_harness_lock_file(root)
+        if (
+            not hash_violations
+            and [item.path for item in pending_changes] == ["HARNESS_LOCK.sha256"]
+            and verify_pending_seal_commit(root)
+        ):
+            pending_changes = []
+        freeze_viols = pending_changes + hash_violations
         for v in freeze_viols:
             if v.severity == "ERROR":
                 failures.append(v.format_line())

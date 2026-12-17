@@ -45,6 +45,7 @@ def _init_repo(tmp_path: Path) -> Path:
     (tmp_path / "project").mkdir(parents=True)
     (tmp_path / "pyproject.toml").write_text("[project]\nname='demo'\n", encoding="utf-8")
     (tmp_path / "harness").mkdir(exist_ok=True)
+    (tmp_path / "harness" / "config.yaml").write_text("plugins:\n  enabled_plugins: []\n", encoding="utf-8")
     save_features(tmp_path, {"schema_version": 1, "features": []})
     save_tasks(tmp_path, {"schema_version": 1, "tasks": []})
     append_timeline(tmp_path, event="milestone", summary="Init test repo", commit="abc1234")

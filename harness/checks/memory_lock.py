@@ -20,8 +20,7 @@ from harness.checks.ba_diagram_gate import (
     detect_spec_kind,
 )
 from harness.checks.freeze_lock import (
-    FROZEN_FILES,
-    FROZEN_PREFIXES,
+    collect_frozen_hashes,
     sha256_file_normalized,
 )
 from harness.checks.odoo19_structural import Violation
@@ -199,25 +198,7 @@ def _extract_adr_status(text: str) -> str:
 
 
 def _collect_frozen_harness_files(root: Path) -> dict[str, str]:
-    files: dict[str, str] = {}
-    for rel in FROZEN_FILES:
-        if rel == "HARNESS_LOCK.sha256":
-            continue
-        candidate = root / rel
-        if candidate.is_file():
-            files[rel] = _sha256_file(candidate)
-
-    for prefix in FROZEN_PREFIXES:
-        prefix_dir = root / prefix.rstrip("/")
-        if not prefix_dir.is_dir():
-            continue
-        for item in sorted(prefix_dir.rglob("*")):
-            if not item.is_file():
-                continue
-            if "__pycache__" in item.parts or item.suffix == ".pyc":
-                continue
-            files[_rel_posix(item, root)] = _sha256_file(item)
-    return files
+    return collect_frozen_hashes(root)
 
 
 def _prepare_spec_approval(
