@@ -57,7 +57,7 @@ def _execute_mode(args: argparse.Namespace) -> tuple[int, str, str]:
     if args.mode == "trace":
         if not args.input or not Path(args.input).is_file():
             return 2, "CONTRACT_ERROR", "Missing --input fsm_trace.jsonl path"
-        errs = validate_trace(Path(args.input), REPO_ROOT)
+        errs = validate_trace(Path(args.input), REPO_ROOT, complete=args.complete)
         return (0, "PROVED", "Trace validation passed.") if not errs else (1, "FAIL", "; ".join(errs))
     if args.mode == "sabotage":
         with tempfile.TemporaryDirectory(prefix="tlc_sab_") as tmp:
@@ -83,6 +83,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mode", choices=["arch", "trace", "sabotage"], default="arch")
     parser.add_argument("--sabotage-kind", choices=["bypass", "unbounded"], default="bypass")
     parser.add_argument("--input", default=None)
+    parser.add_argument("--complete", action="store_true", help="Require one contiguous INIT-to-DONE task trace")
     parser.add_argument("--output", default=None)
     parser.add_argument("--log-dir", default=None)
     parser.add_argument("--task-id", default="T-ARCH")

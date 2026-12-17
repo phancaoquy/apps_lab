@@ -10,6 +10,7 @@ from jsonschema import Draft202012Validator
 
 from harness.core import plugin_loader as pl
 from harness.plugins.verifiers.tla_tlc import run as tla_run
+from harness.plugins.verifiers.tla_tlc.trace_validator import validate_trace
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RESULT_SCHEMA = json.loads(
@@ -74,10 +75,27 @@ def test_p_tla_trace_validator_accepts_valid_and_rejects_tampered(tmp_path: Path
     out_good = tmp_path / "trace_ok.json"
     assert tla_run.main(["--mode", "trace", "--input", str(good_trace), "--task-id", "T-TR1", "--output", str(out_good), "--log-dir", str(tmp_path), "--format", "goal"]) == 0
     assert json.loads(out_good.read_text(encoding="utf-8"))["status"] == "PROVED"
+    assert tla_run.main(["--mode", "trace", "--complete", "--input", str(good_trace), "--task-id", "T-TR1", "--output", str(tmp_path / "trace_complete.json"), "--log-dir", str(tmp_path), "--format", "goal"]) == 0
 
     bad_edge = tmp_path / "bad_edge.jsonl"
     _write_trace(bad_edge, [{"task_id": "T-1", "from_state": "AADR04_EXEC_LOOP", "to_state": "AADR07_DEPLOY", "exit_code": 0, "guard_snapshot": {"hitl1_locked": True}}])
     assert tla_run.main(["--mode", "trace", "--input", str(bad_edge), "--task-id", "T-TR2", "--output", str(tmp_path / "b1.json"), "--log-dir", str(tmp_path), "--format", "goal"]) == 1
+
+    discontinuous = tmp_path / "discontinuous.jsonl"
+    rows = _valid_trace_rows()
+    rows[3]["from_state"] = "AADR02_DESIGN_GATE"
+    _write_trace(discontinuous, rows)
+    assert validate_trace(discontinuous, REPO_ROOT, complete=True)
+
+    mixed_tasks = tmp_path / "mixed_tasks.jsonl"
+    rows = _valid_trace_rows()
+    rows[1]["task_id"] = "T-2"
+    _write_trace(mixed_tasks, rows)
+    assert any("task_id" in error for error in validate_trace(mixed_tasks, REPO_ROOT, complete=True))
+
+    incomplete = tmp_path / "incomplete.jsonl"
+    _write_trace(incomplete, _valid_trace_rows()[:-1])
+    assert any("end at DONE" in error for error in validate_trace(incomplete, REPO_ROOT, complete=True))
 
     bad_guard = tmp_path / "bad_guard.jsonl"
     rows = _valid_trace_rows()

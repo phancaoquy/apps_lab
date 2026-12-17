@@ -10,7 +10,8 @@
     "plugin_id": {"type": "string", "minLength": 1},
     "status": {"enum": ["PROVED", "FAIL", "TAMPER_DETECTED", "CONTRACT_ERROR"]},
     "exit_code": {"enum": [0, 1, 2, 30]},
-    "active_goal": {"type": ["string", "null"], "maxLength": 900}
+    "active_goal": {"type": ["string", "null"], "maxLength": 900},
+    "arch_inputs_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
   },
   "allOf": [
     {"if": {"properties": {"status": {"const": "PROVED"}}}, "then": {"properties": {"exit_code": {"const": 0}}}},

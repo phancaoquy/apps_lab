@@ -81,24 +81,70 @@ def _check_guard_invariants(row_idx: int, to_state: str, snap: dict[str, Any]) -
     return errs
 
 
-def validate_trace(trace_path: Path, repo_root: Path) -> list[str]:
-    """Validate every transition edge and guard snapshot in fsm_trace.jsonl."""
-    mmd_path = repo_root / "docs" / "05_workflows" / "agentic_arch" / "03_orchestrator_fsm.mmd"
-    cfg_path = repo_root / "harness" / "aadr_pipeline_contracts.yaml"
-    edges = parse_fsm_transitions(mmd_path)
-    allowed_states = set((yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}).get("states", []))
-    lines = [ln for ln in trace_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
-    if not lines:
-        return ["Empty fsm_trace.jsonl"]
+def _validate_rows(
+    lines: list[str], edges: set[tuple[str, str]], allowed_states: set[str]
+) -> tuple[list[str], list[dict[str, Any]]]:
     errors: list[str] = []
+    rows: list[dict[str, Any]] = []
+    task_id: str | None = None
+    previous_state: str | None = None
     for idx, line in enumerate(lines, 1):
-        row = json.loads(line)
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError as exc:
+            errors.append(f"Row {idx}: invalid JSON: {exc.msg}")
+            continue
+        if not isinstance(row, dict):
+            errors.append(f"Row {idx}: trace row must be an object")
+            continue
+        rows.append(row)
+        task_id = _validate_task_id(idx, row, task_id, errors)
         src, dst = str(row.get("from_state", "")), str(row.get("to_state", ""))
+        if previous_state is not None and src != previous_state:
+            errors.append(f"Row {idx}: discontinuous trace, expected {previous_state!r}, got {src!r}")
+        previous_state = dst
         if src not in allowed_states or dst not in allowed_states or (src, dst) not in edges:
             errors.append(f"Row {idx}: illegal transition {src!r} -> {dst!r}")
         try:
-            snap = _parse_snapshot(row)
-            errors.extend(_check_guard_invariants(idx, dst, snap))
+            errors.extend(_check_guard_invariants(idx, dst, _parse_snapshot(row)))
         except (ValueError, json.JSONDecodeError) as exc:
             errors.append(f"Row {idx}: {exc}")
+    return errors, rows
+
+
+def _validate_task_id(idx: int, row: dict[str, Any], previous: str | None, errors: list[str]) -> str | None:
+    task_id = row.get("task_id")
+    if not isinstance(task_id, str) or not task_id:
+        errors.append(f"Row {idx}: missing task_id")
+        return previous
+    if previous is not None and task_id != previous:
+        errors.append(f"Row {idx}: task_id {task_id!r} does not match {previous!r}")
+    return previous or task_id
+
+
+def _validate_complete(rows: list[dict[str, Any]], errors: list[str]) -> None:
+    if rows[0].get("from_state") != "INIT":
+        errors.append("Complete trace must begin at INIT")
+    if rows[-1].get("to_state") != "DONE":
+        errors.append("Complete trace must end at DONE")
+
+
+def validate_trace(
+    trace_path: Path, repo_root: Path, *, complete: bool = False
+) -> list[str]:
+    """Validate trace rows and optionally require one complete task lifecycle."""
+    mmd_path = repo_root / "docs" / "05_workflows" / "agentic_arch" / "03_orchestrator_fsm.mmd"
+    cfg_path = repo_root / "harness" / "aadr_pipeline_contracts.yaml"
+    try:
+        edges = parse_fsm_transitions(mmd_path)
+        raw_states = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
+        allowed_states = set(raw_states.get("states", []))
+        lines = [ln for ln in trace_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    except OSError as exc:
+        return [f"Cannot read the trace or its validation inputs: {exc}"]
+    if not lines:
+        return ["Empty fsm_trace.jsonl"]
+    errors, rows = _validate_rows(lines, edges, allowed_states)
+    if complete and rows:
+        _validate_complete(rows, errors)
     return errors
