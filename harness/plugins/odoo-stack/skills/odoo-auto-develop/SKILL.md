@@ -3,7 +3,7 @@ name: odoo-auto-develop
 description: 'Autonomous version-generic Odoo module lifecycle (16.0-20.0) under OCA standards: ground via ICodeSearch and profile.yaml, check BA contracts, scaffold, implement Pure Core + Thin ORM, verify Stage 1/2, review via adversarial-review + odoo-security-review, and ratchet invariants.'
 metadata:
   owner_layer: odoo-stack
-  portability: generic+agy
+  portability: generic
   language: en
 ---
 

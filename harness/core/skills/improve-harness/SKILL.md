@@ -3,7 +3,7 @@ name: improve-harness
 description: Explicit-only meta-skill. Test one bounded improvement to apps_lab harness guidance or checks against an observed baseline and a fresh rerun. Do not invoke automatically after normal coding tasks; only invoke when the user explicitly requests improving the harness.
 metadata:
   owner_layer: agentic-core
-  portability: generic+agy
+  portability: generic
   language: en
 ---
 

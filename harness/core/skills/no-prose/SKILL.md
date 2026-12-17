@@ -3,13 +3,13 @@ name: no-prose
 description: Audit unstructured agent-facing prose, replace enforceable rules with code, types, lints, and tests, and prune remaining text by blinded ablation. Use for /no-prose.
 metadata:
   owner_layer: agentic-core
-  portability: generic+agy
+  portability: generic
   language: en
 ---
 
 # No prose
 
-Use Antigravity (`agy`) native read, search, edit, shell, and subagent tools (`read_file`, `edit_file`, `write_file`, `run_command`, `invoke_subagent`, or `agy --mode plan`) — never invoke external third-party agent CLIs.
+Use the current host's native file and shell tools. Select isolated reviewers as described in the adversarial-review skill.
 
 Audit unstructured agent-facing text in scope, replace enforceable rules with executable code, types, lints, or tests, and keep only prose that proves its value under blinded ablation.
 
@@ -32,7 +32,7 @@ If zero prose survives Step 2, or if you are reviewing a single short file whose
 
 ## 3. Run a blinded ablation eval on surviving prose
 
-Use isolated blinded Antigravity (`agy` `invoke_subagent` with `TypeName: "research"` or `agy --mode plan --model <model> -p ...`) worktree replicates whenever surviving prose remains to justify (never invoke external third-party agent CLIs):
+Use isolated blinded worktree replicates whenever surviving prose remains to justify:
 
 1. Pick 1 or 2 representative real tasks from the repository, each with an objective rubric and automated stress or probe tests.
 2. Pre-register the prune rule before running any arm. For example, drop the larger text set unless its median beats the smaller set by at least 2 points with no probe regressions.
@@ -41,7 +41,7 @@ Use isolated blinded Antigravity (`agy` `invoke_subagent` with `TypeName: "resea
    - Condition B has domain-only instructions.
    - Condition C has minimal root instructions only, with zero skills and zero extra docs.
 4. Audit every run's raw transcript for actual file opens and leaks. Distinguish files the agent actually opened from files merely sitting in the system prompt, and flag any cross-condition read of git history, sibling branches, or other runs.
-5. Grade blinded diffs and built artifacts only. Strip branch names, commit SHAs, and agent notes before grading. Score with automated probe tests plus an isolated `agy` `research` subagent or distinct model from `agy models` (`agy --mode plan --model <model> -p ...`), counterbalancing order for pairwise comparisons.
+5. Grade blinded diffs and built artifacts only. Strip branch names, commit SHAs, and agent notes before grading. Score with automated probe tests plus an isolated reviewer, counterbalancing order for pairwise comparisons.
 
 ## 4. Report, prune by the rule, and encode failures
 

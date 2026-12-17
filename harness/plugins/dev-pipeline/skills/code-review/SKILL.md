@@ -3,7 +3,7 @@ name: code-review
 description: 'Review the changes since a fixed point (commit, branch, tag, or merge-base) along two axes: Standards (does the code follow this repo''s documented coding standards?) and Spec (does the code match what the originating issue/spec asked for?). Runs both reviews in parallel sub-agents and reports them side by side. Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to "review since X".'
 metadata:
   owner_layer: dev-pipeline
-  portability: generic+agy
+  portability: generic
   language: en
 ---
 
@@ -12,7 +12,7 @@ Two-axis review of the changes since a fixed point the user supplies:
 - **Standards**: does the code conform to this repo's documented coding standards?
 - **Spec**: does the code faithfully implement the originating issue / spec?
 
-Both axes run as **parallel Antigravity (`agy`) reviewers** (`invoke_subagent` with `TypeName: "research"` or headless `agy --mode plan --model <model> -p ...`, never external third-party agent CLIs) so they don't pollute each other's context, then this skill aggregates their findings. Start every reviewer in a fresh context window.
+Both axes run as **parallel isolated reviewers** using the current host's capabilities so they don't pollute each other's context, then this skill aggregates their findings. Start every reviewer in a fresh context window.
 
 Locate the originating spec/task from `docs/02_specs/`, `docs/01_requirements/`, `docs/06_project/tasks.json`, or the path/issue supplied by the user.
 
@@ -59,9 +59,9 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 - **Middle Man**: a class or function that mostly just delegates onward. → cut it, call the real target direct.
 - **Refused Bequest**: a subclass or implementer that ignores or overrides most of what it inherits. → drop the inheritance, use composition.
 
-### 4. Spawn both reviewers in parallel (`agy`)
+### 4. Run both reviewers in parallel
 
-Dispatch both read-only reviewers in parallel via Antigravity (`agy` `invoke_subagent` with `TypeName: "research"` and fresh context, or `agy --mode plan --model <model> -p ...` — never invoke external third-party agent CLIs), and aggregate the reports they return.
+Dispatch both read-only reviewers in parallel using the host selection in the adversarial-review skill, and aggregate the reports they return.
 
 **Standards sub-agent prompt** should include:
 

@@ -1,9 +1,9 @@
 ---
 name: adversarial-review
-description: Adversarial spec and code review using independent reviewer lenses (Skeptic, Architect, Minimalist) via Antigravity CLI (agy) or isolated cold subagent, producing a synthesized verdict and deterministic qa_review.{pre_tdd,post_code}.r<N>.json output. Triggers on "adversarial review" or pre-TDD / post-code QA gates (PLUG-003).
+description: Adversarial spec and code review using independent reviewer lenses on the current host, producing a synthesized verdict and a deterministic QA record for pre-TDD and post-code gates (PLUG-003).
 metadata:
   owner_layer: dev-pipeline
-  portability: generic+agy
+  portability: generic
   language: en
 ---
 
@@ -44,23 +44,17 @@ Before dispatching reviewers, write `<out_dir>/REVIEW_BASELINE.json` containing 
 - `round1_dispositions`: closed blocker/major IDs and exact `changed_paths[]` when `review_mode == "round2_delta"`.
 - `minor_backlog_deferred`: `true` (non-blocking minors are recorded without re-triggering review loops).
 
-## Step 3 — Dispatch Independent Reviewers (Antigravity / `agy`)
+## Step 3 — Select Isolated Reviewers on the Current Host
 
 Create an isolated output directory under `.harness/runs/<task_id>/qa_review/` (for task-scoped runs) or a temporary scratch directory for ad-hoc reviews, naming each lens output `skeptic.md`, `architect.md`, `minimalist.md`.
 
-Build each reviewer prompt from `references/reviewer-prompt.md` and dispatch reviewers exclusively through Antigravity (`agy`) — never invoke external third-party agent CLIs:
+Build each reviewer prompt from `references/reviewer-prompt.md`. Pass the lens, permitted read scope, baseline, and output contract to a fresh session for each reviewer.
 
-1. **Tier 1 — `agy` CLI Headless Session (Preferred):**
-   - Run `agy models` to list available models and select an opposing model family from the author's active model.
-   - Launch read-only headless sessions in parallel using exact flag ordering:
-     `agy --mode plan --model <model> -p "<reviewer_prompt>" > <out_file>`
-   - **Verified `agy` CLI constraints:**
-     - Always place `--mode plan` **before** `-p` (passing `-p --mode plan` fails because `-p` consumes the next token as the prompt).
-     - Never combine `--disable-slash-commands` with `--mode plan` (disables plan mode).
-     - Instruct each reviewer to use read-only file inspection tools only (no edits and no shell commands) so headless `--mode plan` executes cleanly without `--dangerously-skip-permissions`.
-   - If an opposing model returns `RESOURCE_EXHAUSTED` (quota limit, exit `3`), fall back to another distinct model from `agy models` or Tier 2, and record the exact `isolation_mode` (`agy_cli (<model>)` or `cold_subagent`) honestly in the verdict.
-2. **Tier 2 — `agy` Isolated Cold Subagent (Fallback):**
-   - Spawn a fresh read-only `research` subagent via `invoke_subagent` with zero prior conversation context (`Role: "Adversarial <Lens> Reviewer"`), explicitly marking `isolation_mode: "cold_subagent"` in the review output so reviewers never mask missing multi-model diversity.
+1. Use a native reviewer facility when the current host offers fresh-context, read-only sessions. Record `isolation_mode: "cold_subagent"`.
+2. If native review is unavailable, use a runner explicitly configured by the operator that provides the same isolation and read scope. Record `isolation_mode: "configured_runner"`. Do not install, sign in to, or send repository material through another provider as part of capability discovery.
+3. If neither route is available, provide the baseline, lens prompts, allowed read scope, and expected results as a review packet. Report the missing capability and keep `PLUG-003` pending. Resume when the operator supplies evidence from independent review.
+
+Record the actual host and model when known. Prefer a distinct model when readily available. Never claim model diversity from isolation alone.
 
 ## Step 4 — Verify Outputs and Synthesize Verdict
 

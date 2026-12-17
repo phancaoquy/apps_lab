@@ -3,7 +3,7 @@ name: formal-spec-authoring
 description: Concise modeling idioms, invariants, and sabotage-first traps for AADR-00 IVerifierPlugin engines (P-TLA TLA+/TLC, P-CEDAR Cedar policies, P-Z3 Z3 SMT, and P-LEAN Lean 4 kernel proofs). Use when authoring or debugging formal specs under harness/plugins/verifiers/ or tier formal/formal_math Odoo ACs.
 metadata:
   owner_layer: verifiers
-  portability: generic+agy
+  portability: generic
   language: en
 ---
 

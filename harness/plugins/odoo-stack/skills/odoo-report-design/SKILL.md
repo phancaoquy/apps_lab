@@ -3,7 +3,7 @@ name: odoo-report-design
 description: Designs and reviews Odoo QWeb HTML and PDF reports with stable layout, print-safe assets, paper formats, localization, and maintainable templates. Use when creating, redesigning, reviewing, or debugging Odoo reports, QWeb report templates, report CSS, headers, footers, tables, page breaks, or PDF rendering.
 metadata:
   owner_layer: odoo-stack
-  portability: generic+agy
+  portability: generic
   language: en
 ---
 

@@ -5,7 +5,8 @@
 <what the author is trying to achieve>
 
 ## Execution Isolation
-<agy_cli (<model>) | cold_subagent> — Lenses run: <Skeptic, Architect, Minimalist>
+<cold_subagent | configured_runner> — Lenses run: <Skeptic, Architect, Minimalist>
+<actual host and model if known>
 
 ## Verdict: PASS | BLOCKED
 <one-line summary + blocking_count>

@@ -3,7 +3,7 @@ name: odoo-i18n
 description: 'Enforce deterministic Odoo translation hygiene (I18N-001..005): literal _()/self.env._()/UserError wrapping, normalized .pot parity, canonical locale .po resolution (vi_VN -> vi.po), and placeholder validation.'
 metadata:
   owner_layer: odoo-i18n
-  portability: generic+agy
+  portability: generic
   language: en
 ---
 

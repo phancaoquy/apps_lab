@@ -3,7 +3,7 @@ name: odoo-ui-design
 description: Enforce Odoo 3-tier UI architecture (xml_only, owl_scss, none), deterministic XML layout rules (XML-LAYOUT-001..010), and version-aware OWL 2.x/SCSS conventions whenever creating or editing .xml views, .scss/.css styles, or static/src frontend files under 02_modules/.
 metadata:
   owner_layer: odoo-stack
-  portability: generic+agy
+  portability: generic
   language: en
 ---
 

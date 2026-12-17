@@ -3,7 +3,7 @@ name: odoo-security-review
 description: Domain review checklist for Odoo ORM correctness, ACLs, record rules, multi-company isolation, HTTP/portal/JSON-RPC controller security, QWeb XSS escaping, and N+1 performance. Skips formatting/style rules already enforced statically by Stage 1.
 metadata:
   owner_layer: odoo-stack
-  portability: generic+agy
+  portability: generic
   language: en
 ---
 

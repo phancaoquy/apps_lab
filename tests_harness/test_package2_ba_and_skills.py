@@ -150,7 +150,7 @@ def test_all_curated_skills_are_english_portable_and_strictly_partitioned() -> N
         meta = frontmatter.get("metadata")
         assert isinstance(meta, dict), f"Missing metadata block in {skill_md}"
         assert meta.get("owner_layer") == expected_layer
-        assert meta.get("portability") == "generic+agy"
+        assert meta.get("portability") == "generic"
         assert meta.get("language") == "en"
 
         # SKILL-GOV-003: native English SKILL.md across all curated skills

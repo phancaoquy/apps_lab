@@ -3,7 +3,7 @@ name: ba-gap
 description: Analyzes requirements, specs, and diagrams for missing business flows (dead-end states, missing reverse actions, uncovered error/edge branches) and generates a traceability matrix before coding handoff.
 metadata:
   owner_layer: ba-pipeline
-  portability: generic+agy
+  portability: generic
   language: en
 ---
 
@@ -42,7 +42,7 @@ Output order:
    - Verify every non-terminal state in `state.mmd` has an outgoing transition toward terminal completion or cancellation.
    - Verify state pairs (`lock`/`unlock`, `activate`/`deactivate`, `approve`/`reject`, `submit`/`cancel`, `charge`/`refund`).
 4. **Spawn Independent `agy` Reviewers (when complex `>= 5` ACs or multi-actor flow):**
-   - Dispatch read-only Antigravity (`agy`) `research` subagents via `invoke_subagent` using [`./references/agents/flow-reviewer.md`](./references/agents/flow-reviewer.md) and [`./references/agents/senior-ba.md`](./references/agents/senior-ba.md), requiring exact `<file:line>` citations.
+   - Dispatch read-only fresh-context reviewers using the current host using [`./references/agents/flow-reviewer.md`](./references/agents/flow-reviewer.md) and [`./references/agents/senior-ba.md`](./references/agents/senior-ba.md), requiring exact `<file:line>` citations.
 5. **Synthesize Report & Traceability Matrix:** Group findings by `Missing Business Flows`, `Uncovered Error/Edge Cases`, and `ID/AC Traceability Matrix`, then recommend `ba-cr` for confirmed gaps.
 
 ## References

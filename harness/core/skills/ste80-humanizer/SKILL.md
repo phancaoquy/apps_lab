@@ -5,7 +5,7 @@ description: >
   concise technical prose, docs, specs, and operational summaries.
 metadata:
   owner_layer: agentic-core
-  portability: generic+agy
+  portability: generic
   language: en
   version: "4.1.0-apps-lab"
 ---

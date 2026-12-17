@@ -3,7 +3,7 @@ name: ba-activity-swimlane
 description: Creates true multi-role PlantUML swimlane activity diagrams (|Lane| columns with cross-lane transitions), validates flow structure with puml-activity-lint.mjs, and renders .puml to .svg/.png.
 metadata:
   owner_layer: ba-pipeline
-  portability: generic+agy
+  portability: generic
   language: en
 ---
 

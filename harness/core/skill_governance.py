@@ -58,8 +58,8 @@ def _check_frontmatter(skill_dir: Path, skill_md: Path, expected_layer: str | No
     meta = fm.get("metadata") if isinstance(fm, dict) else None
     if not isinstance(fm, dict) or fm.get("name") != skill_dir.name or not str(fm.get("description") or "").strip():
         issues.append(_issue("SKILL-GOV-004", skill_md, "Invalid or empty name/description frontmatter"))
-    if not isinstance(meta, dict) or meta.get("portability") != "generic+agy" or meta.get("language") != "en":
-        issues.append(_issue("SKILL-GOV-004", skill_md, "metadata must set portability=generic+agy and language=en"))
+    if not isinstance(meta, dict) or meta.get("portability") != "generic" or meta.get("language") != "en":
+        issues.append(_issue("SKILL-GOV-004", skill_md, "metadata must set portability=generic and language=en"))
     if expected_layer and isinstance(meta, dict) and meta.get("owner_layer") != expected_layer:
         issues.append(_issue("SKILL-GOV-002", skill_md, f"owner_layer={meta.get('owner_layer')!r} != {expected_layer!r}"))
     return issues

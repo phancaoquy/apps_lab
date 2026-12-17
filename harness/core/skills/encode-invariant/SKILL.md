@@ -3,7 +3,7 @@ name: encode-invariant
 description: Explicit-only meta-skill. Convert a verified Odoo or harness defect into a deterministic rule under harness/checks/, .ruff.toml, or eslint.config.cjs with positive/negative proof. Only invoke when the user explicitly requests encoding an invariant or ratcheting a rule.
 metadata:
   owner_layer: agentic-core
-  portability: generic+agy
+  portability: generic
   language: en
 ---
 

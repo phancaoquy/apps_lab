@@ -3,7 +3,7 @@ name: ba-cr
 description: Two-phase Change Request workflow for existing BA requirements and specs — performs impact analysis, generates a self-contained CR report with baseline hashes and HARD STOP, and applies edits only after explicit human confirmation.
 metadata:
   owner_layer: ba-pipeline
-  portability: generic+agy
+  portability: generic
   language: en
 ---
 
@@ -31,7 +31,7 @@ Handle specification/requirement changes safely across two distinct human-gated 
    - Boundary / exceptions / effective scope
    If missing, ask one concise clarifying batch instead of guessing.
 3. **Resolving Ambiguity & Preserving Supersession:** Whenever docs disagree or cross-unit scope expands, pause and ask the human to choose; never resolve policy conflicts silently. When applying a confirmed CR that replaces an existing business rule (`BR-*` / `BREQ-*`), preserve lineage inline (`~~<old rule>~~ superseded <YYYY-MM-DD> by CR-<id> / <source>`) instead of deleting prior intent silently; if two stakeholder sources still conflict, preserve both attributed, dated positions and block via `[OQ-XX]` until human resolution.
-4. **Main-Conversation HITL Only:** Never execute the apply loop inside an unattended background subagent; HITL gates must reach the operator directly. Parallel read-only Antigravity (`agy`) `research` subagents via `invoke_subagent` (`@change-tracker`, `@gap-analyst`) may analyze impacts, while edits happen sequentially with verified diffs.
+4. **Main-Conversation HITL Only:** Never execute the apply loop inside an unattended background subagent; HITL gates must reach the operator directly. Parallel read-only fresh-context reviewers using the current host (`@change-tracker`, `@gap-analyst`) may analyze impacts, while edits happen sequentially with verified diffs.
 5. **1 CR = 1 Self-Contained File (`docs/04_plans/active/cr-YYYYMMDD-NNN.md`):** Keep Impact Matrix, Detailed Impact, Baseline Hashes, Apply Checklist, Rollback Plan, and Applied Changes inside one file using [`resources/change-request.md`](./resources/change-request.md).
 6. **Baseline SHA-256 Verification Before Apply:** On `apply`, compare live `git hash-object <file>` (or SHA-256) against the recorded `Baseline` column in the CR file. Any mismatch triggers a **HARD STOP** asking the human to choose `re-assess` | `apply-anyway` | `cancel`.
 7. **Persistent Apply Checklist & Safe Rollback:** Update the CR record (`✅ done` / `⏭ skipped`) after every file edit so interrupted runs resume cleanly without duplicate edits. Never roll back using destructive `git checkout -- <file>`; reverse changes using recorded before/after diffs.
@@ -42,7 +42,7 @@ Handle specification/requirement changes safely across two distinct human-gated 
 2. **Impact Analysis & Cross-Unit Sweep:**
    - Search keyword, value, rule ID (`BR-*`, `BREQ-*`, `AC-*`), and entity name references across `docs/01_requirements/` and `docs/02_specs/**/`.
    - When multiple units are impacted, confirm cross-unit scope expansion with the human.
-   - Read full prose of every candidate document before concluding impact; spawn read-only Antigravity (`agy`) `research` subagents via `invoke_subagent` (`@change-tracker` and `@gap-analyst` from `./references/agents/`) for `cr-needed` / multi-file changes.
+   - Read full prose of every candidate document before concluding impact; spawn read-only fresh-context reviewers using the current host (`@change-tracker` and `@gap-analyst` from `./references/agents/`) for `cr-needed` / multi-file changes.
 3. **Classify Verdict:**
    - `direct-edit-ok`: All impacted files are still unlocked/draft and severity is `<= medium`.
    - `cr-needed`: Any file is under `APPROVED.lock` / `approval_lock.json`, severity is `high`/`critical`, or cascade depth `> 2` (downstream specs/diagrams/AC contracts affected).

@@ -3,7 +3,7 @@ name: ba-brd
 description: Produces or updates a normalized post-BPMN Business Requirements Document (business problem, objectives, scope boundaries, stakeholders, business rules, and operational risks) ready for downstream specification and AC contract generation.
 metadata:
   owner_layer: ba-pipeline
-  portability: generic+agy
+  portability: generic
   language: en
 ---
 

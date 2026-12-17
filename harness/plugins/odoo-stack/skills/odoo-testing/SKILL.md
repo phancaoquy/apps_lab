@@ -3,7 +3,7 @@ name: odoo-testing
 description: Write and verify deterministic Odoo tests across Fast Pure-Python/Hoot unit tests, Odoo TransactionCase/HttpCase/Form/access tests, and Playwright/CDP UI probes aligned with AADR-05 and anti-gaming rules.
 metadata:
   owner_layer: odoo-stack
-  portability: generic+agy
+  portability: generic
   language: en
 ---
 

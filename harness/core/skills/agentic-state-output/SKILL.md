@@ -3,7 +3,7 @@ name: agentic-state-output
 description: Default structured output format for every Agent operational response (Done Review Required, Done Closed, Gap/Ambiguity, Error/Blocked, In-Progress). Use on every task completion, progress checkpoint, ambiguity pause, or failure escalation so responses start on line 1 with [STATE | SUBSTATE] and match the deterministic Sensor contract.
 metadata:
   owner_layer: agentic-core
-  portability: generic+agy
+  portability: generic
   language: en
 ---
 

@@ -3,7 +3,7 @@ name: ba-ask
 description: Read-only business logic explainer that answers how an existing feature or rule works (workflow, constraints, edge cases) grounded strictly in BA requirements and specs, replying inline in chat with optional ASCII diagrams.
 metadata:
   owner_layer: ba-pipeline
-  portability: generic+agy
+  portability: generic
   language: en
 ---
 
