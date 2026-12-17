@@ -58,9 +58,15 @@ Whenever continuous learning or `find-skills` surfaces a missing capability (e.g
 1. **Branch-Pinned Docs Taxonomy Crawl (`sync-standards` -> `--scope standards`):** Crawl official Odoo branch docs + OCA guidelines (including Views, QWeb Reports, Translations/i18n) strictly to bound topic scope and review checklists.
 2. **Existing Index & Profile Grounding (`P = 1.0`):** Reuse existing `harness/data/` (`odoo_<series>_core_index.json.gz`), `harness/standards/versions/<series>/profile.yaml`, and targeted `01_base/{community,enterprise}/` RNG/OWL/translation exports directly (zero duplicate `extract_odoo_facts.py` or `generated_facts.{md,json}`).
 3. **Authoring & Evals (`skill-creator`):** Author concise, version-generic, progressive-disclosure `odoo-stack` guides (`<= 140` lines per `SKILL.md`) grounded in Steps 1–2 and validate trigger/behavior evals via `skill-creator`.
-4. **Deterministic CI Reconcile (`reconcile_skills.py` / `SKILL-GOV-005`):** Parse code fences in `odoo*` skills against `odoo_<series>_core_index.json.gz`, `profile.yaml`, and `01_base/` exports on every CI run so hallucinated or removed APIs fail with `exit 1`.
+4. **Deterministic CI Reconcile (`reconcile_skills.py` / `SKILL-GOV-005`):** In the Odoo-enabled CI profile, provision the version-matched `01_base/` checkout and reconcile against its exports, `odoo_<series>_core_index.json.gz`, and `profile.yaml`. Record the upstream revision and identify the index and profile in the report. A missing or mismatched required source fails the full check, as do unknown or removed APIs. Profiles without `odoo-stack` skip this check.
 
 ---
+
+### 1.5 Host capabilities for worker and reviewer roles
+
+Resolve worker and reviewer roles against the capabilities of the host running the task. Prefer a native read-only reviewer session with fresh context. Use an operator-configured runner when it provides the same isolation and scope controls. When neither is available, provide a review packet and keep the QA gate pending until independent reviewers return valid evidence. No provider CLI or tool name is required by the canonical skill.
+
+Pass each reviewer its assigned lens, allowed read scope, baseline, and output contract. Record the actual isolation mode and the host or model when available. The trusted Harness validates the returned evidence against the current task, phase, round, and approved inputs. Apply the same lens counts, two-round limit, and `PLUG-003` gates on every host. A host capability authorizes its use only within the approved task and does not authorize new provider accounts, installations, or external transfer of repository content.
 
 ## 2. Data Contracts (Draft 2020-12, `additionalProperties: false`)
 
@@ -152,7 +158,7 @@ Composite primary key `(task_id, phase, qa_round)` writes separate immutable fil
 
 ---
 
-## 4. Binary Acceptance Criteria (`AC-01..17`)
+## 4. Binary Acceptance Criteria (`AC-01..18`)
 
 - [ ] **AC-01**: *(Core + active `verifiers`/`dev-pipeline` in `T-016`, full multi-plugin sweep in `T-009`)* Git-tracked `harness/core/skills/` contains strictly curated Agentic Core skills (`.agents/skills/` is gitignored projection only); all active domain skills reside under `harness/plugins/<id>/skills/`, declare in `plugin.json`, and pass `plugin.v1.json` validation (`SKILL-GOV-002`).
 - [ ] **AC-02**: Non-official third-party workflow and unrelated skills are pruned and replaced in `scripts/harness-install-files.txt` by explicit curated core skill paths under `harness/core/skills/`.
@@ -173,6 +179,8 @@ Composite primary key `(task_id, phase, qa_round)` writes separate immutable fil
 - [ ] **AC-17**: The **Self-Reconciled Odoo Skill Pipeline** (`sync-standards` `scope=standards` + `skill-creator` + `reconcile_skills.py` querying `odoo_<series>_core_index.json.gz`, `profile.yaml`, & `01_base/` directly without a duplicate `extract_odoo_facts.py` or `generated_facts.{md,json}`) runs deterministically (`drift == 0` across 2 runs) and fails (`exit 1`) on any synthetic hallucinated API injected into an `odoo-stack` skill fence (`SKILL-GOV-005`), ahead of `T-009` `M2`.
 
 ---
+
+- [ ] **AC-18**: A host with native isolated reviewers completes the required review without a provider CLI. A configured isolated runner can produce the same QA contract. If neither capability exists, the Harness supplies a review packet and leaves the gate pending. Both review phases reject missing or stale evidence. Verify the isolation metadata and expected lens count for each `work_kind` and demonstrate the same review contract on two approved host configurations.
 
 ## 5. Vertical Slices (`S1`–`S4`) & Ordering
 

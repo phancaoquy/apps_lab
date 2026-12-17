@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from harness.core.fsm.store import resolve_harness_dir
 from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
 
 
@@ -58,7 +59,7 @@ def _git_diff_stat(root: Path) -> str:
 def render_review_report(repo_root: Path, task_id: str, target_unit: str) -> dict[str, Any]:
     """Render .harness/runs/<tid>/REVIEW_REPORT.md deterministically from PROVED proof_state."""
     root = repo_root.resolve()
-    run_dir = root / ".harness" / "runs" / task_id
+    run_dir = resolve_harness_dir(root) / "runs" / task_id
     proof_path = run_dir / "proof_state.json"
     if not proof_path.is_file():
         return {"status": "FAIL", "exit_code": 1, "message": "Missing proof_state.json"}

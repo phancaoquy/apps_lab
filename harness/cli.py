@@ -657,15 +657,20 @@ def _cmd_context(args: argparse.Namespace) -> int:
     return 0
 
 
-def _run_aadr01_plugin_check(root: Path, args: argparse.Namespace) -> int | None:
-    ac_path = root / "docs" / "02_specs" / args.module_name / "ac_contract.json"
+def _run_aadr01_plugin_check(root: Path, args: argparse.Namespace, *, task_id: str | None = None) -> int | None:
+    from harness.core.fsm.store import StateStore
+
+    task = StateStore.from_repo(root).get_task(task_id) if task_id else StateStore.from_repo(root).find_task_for_unit(args.module_name)
+    effective_root = (root / str(task["worktree_path"])).resolve() if task and task.get("worktree_path") else root
+    active_task_id = str(task["task_id"]) if task else None
+    ac_path = effective_root / "docs" / "02_specs" / args.module_name / "ac_contract.json"
     if not ac_path.is_file():
         return None
     import importlib.util
 
     from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
 
-    plugins = load_enabled_plugins(root)
+    plugins = load_enabled_plugins(effective_root)
     pmap = {p.plugin_id: p for p in plugins}
     handlers = ordered_handlers(plugins, "AADR-01")
     if not handlers:
@@ -678,7 +683,16 @@ def _run_aadr01_plugin_check(root: Path, args: argparse.Namespace) -> int | None
         spec = importlib.util.spec_from_file_location(f"aadr01_{h.plugin_id}", (pdir / rel_file).resolve())
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        res = getattr(mod, fn_name)({"repo_root": str(root), "unit": args.module_name, "require_lock": not args.no_lock})
+        res = getattr(mod, fn_name)(
+            {
+                "repo_root": str(effective_root),
+                "unit": args.module_name,
+                "target_unit": args.module_name,
+                "active_task_id": active_task_id,
+                "task_id": active_task_id,
+                "require_lock": not args.no_lock,
+            }
+        )
         all_viols.extend(res.get("violations") or [])
         rc = int(res.get("exit_code", 0))
         if rc != 0:
@@ -700,11 +714,15 @@ def _cmd_check_ba(args: argparse.Namespace) -> int:
     from harness.checks.ba_diagram_gate import check_ba_gate
 
     root = get_repo_root()
-    if (plugin_rc := _run_aadr01_plugin_check(root, args)) is not None:
+    if (plugin_rc := _run_aadr01_plugin_check(root, args, task_id=getattr(args, "tid", None))) is not None:
         return plugin_rc
+    from harness.core.fsm.store import StateStore
+
+    task = StateStore.from_repo(root).get_task(args.tid) if getattr(args, "tid", None) else StateStore.from_repo(root).find_task_for_unit(args.module_name)
+    check_root = (root / str(task["worktree_path"])).resolve() if task and task.get("worktree_path") else root
     violations = check_ba_gate(
         args.module_name,
-        root,
+        check_root,
         require_lock=not args.no_lock,
         kind=getattr(args, "kind", None),
     )
@@ -1725,6 +1743,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_ba = sub.add_parser("check-ba", help="Validate docs/02_specs/<module>/ BA artifacts & APPROVED.lock")
     p_ba.add_argument("module_name", help="Addon technical name")
+    p_ba.add_argument("--tid", default=None, help="Task ID for linked worktree resolution")
     p_ba.add_argument("--no-lock", action="store_true", help="Skip APPROVED.lock checksum check")
     p_ba.add_argument(
         "--kind",
@@ -1998,22 +2017,25 @@ def build_parser() -> argparse.ArgumentParser:
 def _run_stage_validate(root: Path, stage: str, unit: str | None) -> int:
     import importlib.util
 
+    from harness.core.fsm.store import StateStore
     from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
+
+    task = StateStore.from_repo(root).find_task_for_unit(unit or "") if unit else None
+    stage_root = (root / str(task["worktree_path"])).resolve() if task and task.get("worktree_path") else root
+    task_id = str(task["task_id"]) if task else None
 
     if stage == "AADR-05":
         from harness.core.verify.runner import validate_aadr05_stage
 
-        return validate_aadr05_stage(root, unit or "")
+        return validate_aadr05_stage(stage_root, unit or "")
     if stage == "AADR-06":
         from harness.core.fsm.store import StateStore
         from harness.core.review.decide import validate_aadr06
 
-        task = StateStore.from_repo(root).find_task_for_unit(unit or "") if unit else None
-        tid = str(task["task_id"]) if task else ""
-        return int(validate_aadr06(root, tid, unit or "").get("exit_code", 1)) if tid else 1
+        return int(validate_aadr06(stage_root, task_id or "", unit or "").get("exit_code", 1)) if task_id else 1
 
     event = {"AADR-02": "DesignValidate"}.get(stage, stage)
-    plugins = load_enabled_plugins(root)
+    plugins = load_enabled_plugins(stage_root)
     pmap = {p.plugin_id: p for p in plugins}
     worst = 0
     for h in ordered_handlers(plugins, event):
@@ -2021,7 +2043,15 @@ def _run_stage_validate(root: Path, stage: str, unit: str | None) -> int:
         spec = importlib.util.spec_from_file_location(f"vc_{h.plugin_id}", (pmap[h.plugin_id].plugin_dir / rel_py).resolve())
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        res = getattr(mod, fn_name)({"repo_root": str(root), "target_unit": unit or ""})
+        res = getattr(mod, fn_name)(
+            {
+                "repo_root": str(stage_root),
+                "unit": unit or "",
+                "target_unit": unit or "",
+                "active_task_id": task_id,
+                "task_id": task_id,
+            }
+        )
         rc = int(res.get("exit_code", 0)) if isinstance(res, dict) else (1 if res else 0)
         if rc != 0:
             worst = rc
@@ -2114,13 +2144,20 @@ def _add_review_parser(sub: argparse._SubParsersAction) -> None:
 
 
 def _cmd_fsm(args: argparse.Namespace) -> int:
-    """Thin Orchestrator FSM CLI (start, status, unlock, abort)."""
+    """Thin Orchestrator FSM lifecycle CLI."""
     from harness.core.fsm.engine import FsmStartOpts, fsm_start, fsm_status
     from harness.core.fsm.recovery import UnlockOpts, fsm_abort, fsm_unlock
 
     root = get_repo_root()
+    witness = None
+    if args.fsm_action != "status":
+        witness = _fsm_cli_checkpoint(root, args.task_id, start=args.fsm_action == "start")
     if args.fsm_action == "start":
         res = fsm_start(root, args.task_id, FsmStartOpts(target_unit=args.unit, target_env=args.target_env, deployed_baseline=args.deployed_baseline))
+    elif args.fsm_action == "resume":
+        from harness.core.fsm.resume import fsm_resume
+
+        res = fsm_resume(root, args.task_id)
     elif args.fsm_action == "unlock":
         res = fsm_unlock(root, args.task_id, UnlockOpts(by_user=args.by, deployed_baseline=args.deployed_baseline))
     elif args.fsm_action == "abort":
@@ -2130,9 +2167,53 @@ def _cmd_fsm(args: argparse.Namespace) -> int:
         if getattr(args, "json_output", False):
             print(json.dumps(res, indent=2))
         return 0
+    if witness is not None and (args.fsm_action != "start" or res.get("state") == "AADR01_WAIT_APPROVAL"):
+        _save_fsm_cli_checkpoint(root, args.task_id, witness)
     if getattr(args, "json_output", False):
         print(json.dumps(res, indent=2))
+    elif res.get("message"):
+        print(res["message"])
     return int(res.get("exit_code", 1))
+
+
+def _fsm_cli_checkpoint(root: Path, task_id: str, *, start: bool) -> tuple[Path, str] | None:
+    from harness.checks.memory_lock import _m2_arch_inputs, canonical_sha256, m2_trace_checkpoint
+    from harness.core.fsm.store import StateStore
+    from harness.core.plugin_loader import load_enabled_plugins
+
+    try:
+        path, checkpoint = m2_trace_checkpoint(root, task_id)
+    except (OSError, ValueError):
+        return None
+    if not checkpoint and not start:
+        return None
+    fingerprint = canonical_sha256(_m2_arch_inputs(root, load_enabled_plugins(root)))
+    store = StateStore.from_repo(root)
+    count = len(store.list_transitions(task_id))
+    if start and not checkpoint and count == 0 and store.get_task(task_id) is None:
+        return path, fingerprint
+    if not start and checkpoint == {
+        "task_id": task_id,
+        "arch_inputs_sha256": fingerprint,
+        "transition_count": count,
+    }:
+        return path, fingerprint
+    return None
+
+
+def _save_fsm_cli_checkpoint(root: Path, task_id: str, witness: tuple[Path, str]) -> None:
+    from harness.checks.memory_lock import _m2_arch_inputs, canonical_sha256
+    from harness.core.fsm.store import StateStore
+    from harness.core.plugin_loader import load_enabled_plugins
+
+    path, fingerprint = witness
+    if canonical_sha256(_m2_arch_inputs(root, load_enabled_plugins(root))) != fingerprint:
+        return
+    count = len(StateStore.from_repo(root).list_transitions(task_id))
+    path.write_text(
+        json.dumps({"task_id": task_id, "arch_inputs_sha256": fingerprint, "transition_count": count}) + "\n",
+        encoding="utf-8",
+    )
 
 
 def _add_fsm_parser(sub: argparse._SubParsersAction) -> None:
@@ -2146,6 +2227,11 @@ def _add_fsm_parser(sub: argparse._SubParsersAction) -> None:
     p_fs.add_argument("--deployed-baseline", default=None)
     p_fs.add_argument("--json", dest="json_output", action="store_true")
     p_fs.set_defaults(func=_cmd_fsm)
+
+    p_fr = fsub.add_parser("resume", help="Continue a tracked task from its persisted stage")
+    p_fr.add_argument("task_id", help="Task ID")
+    p_fr.add_argument("--json", dest="json_output", action="store_true")
+    p_fr.set_defaults(func=_cmd_fsm)
 
     p_fu = fsub.add_parser("unlock", help="HITL-3 unlock CIRCUIT_OPEN via RESUME_ROUTER")
     p_fu.add_argument("task_id", help="Task ID")

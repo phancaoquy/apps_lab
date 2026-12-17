@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import subprocess
 from pathlib import Path
@@ -118,28 +117,35 @@ def test_ac07_decide_ssh_sig_and_commit_tamper_invalidation(tmp_path: Path) -> N
     root, _w_sha = _setup_review_repo(tmp_path, mode="backend_only", status="PROVED")
     assert render_review_report(root, "T-701", "demo_mod")["exit_code"] == 0
 
-    def _signer(p: Path) -> bytes:
-        return hashlib.sha256(p.read_bytes()).digest()
+    key = root / ".harness" / "review-key"
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)], check=True, capture_output=True)
+    allowed = root / ".github" / "allowed_signers"
+    allowed.parent.mkdir(parents=True, exist_ok=True)
+    allowed.write_text(
+        'alice namespaces="odoo-harness-review" ' + key.with_suffix(".pub").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
 
     paused = record_review_decision(
         root,
-        ReviewDecisionInput(task_id="T-701", target_unit="demo_mod", decision="APPROVED", release_approved=False, signer_fn=_signer),
+        ReviewDecisionInput(task_id="T-701", target_unit="demo_mod", decision="APPROVED", release_approved=False, decided_by="alice", sign_key_path=key),
     )
     assert paused["exit_code"] == 0 and paused["review_round"] == 1
     assert validate_aadr06(root, "T-701", "demo_mod")["exit_code"] == 10
 
     rec = record_review_decision(
         root,
-        ReviewDecisionInput(task_id="T-701", target_unit="demo_mod", decision="APPROVED", release_approved=True, signer_fn=_signer),
+        ReviewDecisionInput(task_id="T-701", target_unit="demo_mod", decision="APPROVED", release_approved=True, decided_by="alice", sign_key_path=key),
     )
     assert rec["exit_code"] == 0 and rec["review_round"] == 2
     assert validate_aadr06(root, "T-701", "demo_mod")["exit_code"] == 0
 
     # Missing .sig -> exit 10
     sig_p = Path(f"{rec['decision_path']}.sig")
+    signature = sig_p.read_bytes()
     sig_p.unlink()
     assert validate_aadr06(root, "T-701", "demo_mod")["exit_code"] == 10
-    sig_p.write_bytes(b"ok")
+    sig_p.write_bytes(signature)
 
     # 1-byte code edit & commit -> W mismatch -> exit 10
     (root / "src.py").write_text("X = 2\n", encoding="utf-8")

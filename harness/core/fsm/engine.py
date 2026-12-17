@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,7 +11,7 @@ from typing import Any
 
 import yaml
 
-from harness.core.fsm.store import StateStore, Transition, resolve_harness_dir
+from harness.core.fsm.store import ScopeLockConflictError, StateStore, Transition, resolve_harness_dir
 from harness.core.plugin_loader import load_enabled_plugins
 from harness.core.skill_sync import sync_skills, write_projected_manifest
 from harness.core.validate_contract import (
@@ -118,27 +119,17 @@ def fsm_transition(repo_root: Path, task_id: str, edge: Transition) -> dict[str,
     """Persist validated FSM transition to SQLite StateStore and append fsm_trace.jsonl."""
     root = repo_root.resolve()
     store = StateStore.from_repo(root)
-    task = store.get_task(task_id)
-    if task is None:
-        raise KeyError(f"Unknown task_id: {task_id}")
-    recorded = Transition(
-        from_state=str(task["state"]),
-        to_state=edge.to_state,
-        exit_code=edge.exit_code,
-        guard_snapshot=dict(edge.guard_snapshot or {}),
-    )
-    store.record_transition(task_id, recorded)
-    updates: dict[str, Any] = {"state": recorded.to_state}
-    if recorded.to_state not in {"CIRCUIT_OPEN", "TAMPER_ABORT", "DONE", "ABORTED"}:
-        updates["last_active_state"] = recorded.to_state
-    store.update_task(task_id, **updates)
-    _append_trace(root, task_id, recorded)
+    store.advance_task(task_id, edge)
+    _append_trace(root, task_id, edge)
     return store.get_task(task_id) or {}
 
 
 def fsm_start(repo_root: Path, task_id: str, opts: FsmStartOpts) -> dict[str, Any]:
     """Initialize FSM task, acquire unit lock, project skills, and enter AADR01_WAIT_APPROVAL."""
     root = repo_root.resolve()
+    identifiers = (task_id, opts.target_unit, opts.target_env)
+    if not all(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", value) for value in identifiers):
+        return {"status": "CONTRACT_ERROR", "exit_code": 2, "message": "Invalid task ID, target unit, or target environment"}
     if _is_harness_unsealed(root):
         return {
             "status": "CONTRACT_ERROR",
@@ -149,24 +140,30 @@ def fsm_start(repo_root: Path, task_id: str, opts: FsmStartOpts) -> dict[str, An
         return {"status": "CONTRACT_ERROR", "exit_code": 2, "message": "stage2.enabled=false while enabled plugin or UI probe requires Stage 2"}
 
     store = StateStore.from_repo(root)
-    wt_rel = "."
-    if opts.create_worktree and (root / ".git").exists():
-        wt_dir = root / ".worktrees" / task_id
-        wt_dir.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["git", "worktree", "add", "-b", f"fsm/{task_id}", str(wt_dir)], cwd=str(root), check=True, capture_output=True)
-        wt_rel = f".worktrees/{task_id}"
-
-    store.create_task(
-        task_id=task_id,
-        feature_id=opts.feature_id,
-        target_unit=opts.target_unit,
-        target_env=opts.target_env,
-        deployed_baseline=opts.deployed_baseline,
-        worktree_path=wt_rel,
-        state="INIT",
-        last_active_state="INIT",
-    )
-    store.acquire_unit_lock(task_id, opts.target_unit)
+    cfg = _load_config(root).get("fsm") or {}
+    worktree_root = (root / str(cfg.get("worktree_root", ".worktrees"))).resolve()
+    create_wt = opts.create_worktree and (root / ".git").exists()
+    wt_dir = worktree_root / task_id if create_wt else root
+    wt_rel = wt_dir.relative_to(root).as_posix() if wt_dir.is_relative_to(root) else str(wt_dir)
+    try:
+        store.claim_new_task(
+            task_id, opts.target_unit, feature_id=opts.feature_id, target_env=opts.target_env,
+            deployed_baseline=opts.deployed_baseline, worktree_path=wt_rel, last_active_state="INIT",
+        )
+    except ScopeLockConflictError as exc:
+        return {"status": "LOCK_CONFLICT", "exit_code": 2, "message": str(exc)}
+    if create_wt:
+        try:
+            wt_dir.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["git", "worktree", "add", "-b", f"fsm/{task_id}", str(wt_dir)], cwd=root, capture_output=True, text=True, check=True)
+        except (OSError, subprocess.CalledProcessError) as exc:
+            store.cancel_unstarted_task(task_id, opts.target_unit)
+            return {"status": "CONTRACT_ERROR", "exit_code": 2, "message": str(exc)}
+        if (root / "harness" / "core" / "skills").is_dir():
+            try:
+                project_stage_skills(root, wt_dir, task_id, "AADR01_WAIT_APPROVAL")
+            except (OSError, ValueError) as exc:
+                return {"status": "CONTRACT_ERROR", "state": "INIT", "exit_code": 2, "message": str(exc)}
     fsm_transition(root, task_id, Transition("INIT", "AADR01_WAIT_APPROVAL", 10, {"hitl1_locked": False}))
     return {"task_id": task_id, "state": "AADR01_WAIT_APPROVAL", "exit_code": 10, "worktree_path": wt_rel}
 
@@ -243,22 +240,39 @@ def fsm_status(repo_root: Path, task_id: str | None = None) -> dict[str, Any]:
     return {"found": bool(rows), "tasks": rows}
 
 
-def validate_qa_review_round(repo_root: Path, task_id: str, phase: str) -> dict[str, Any]:
+def validate_qa_review_round(
+    repo_root: Path, task_id: str, phase: str, *, ac_path: Path | None = None, commit_sha: str | None = None,
+) -> dict[str, Any]:
     """Validate max(r<N>) qa_review.<phase>.r<N>.json against qa_review.v1.json and upstream SHAs."""
     root = repo_root.resolve()
     run_dir = resolve_harness_dir(root) / "runs" / task_id
-    cands = sorted(run_dir.glob(f"qa_review.{phase}.r*.json"), key=lambda p: int(p.stem.split(".r")[-1]))
+    cands = sorted(
+        (p for p in run_dir.glob(f"qa_review.{phase}.r*.json") if p.stem.rsplit(".r", 1)[-1].isdigit()),
+        key=lambda p: int(p.stem.rsplit(".r", 1)[-1]),
+    )
     if not cands:
         return {"status": "BLOCKED", "exit_code": 10, "errors": [f"Missing qa_review.{phase}.r<N>.json"]}
     qa_file = cands[-1]
-    qa = json.loads(qa_file.read_text(encoding="utf-8"))
+    try:
+        qa = json.loads(qa_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return {"status": "BLOCKED", "exit_code": 1, "errors": [f"Invalid QA record: {exc}"]}
     reg_root = root if (root / "harness" / "core" / "schemas" / "registry.json").is_file() else Path(__file__).resolve().parents[3]
     errs = validate_artifact(load_schema_registry(reg_root)["qa_review"], qa)
+    if errs:
+        return {"status": "BLOCKED", "exit_code": 1, "errors": errs}
+    round_number = int(qa_file.stem.rsplit(".r", 1)[-1])
+    if qa["task_id"] != task_id or qa["phase"] != phase or qa["qa_round"] != round_number or not 1 <= round_number <= 2:
+        errs.append("QA review task, phase, or round mismatch")
+    if ac_path is not None and (not ac_path.is_file() or qa["ac_contract_sha256"] != sha256_file(ac_path)):
+        errs.append("QA review ac_contract_sha256 mismatch")
     if int(qa.get("blocking_count", 0)) > 0 or qa.get("status") != "PASS":
         errs.append(f"PLUG-003 blocked: status={qa.get('status')} blocking_count={qa.get('blocking_count')}")
     if phase == "pre_tdd" and qa.get("qa_edge_cases_checked") is not True:
         errs.append("pre_tdd PASS requires qa_edge_cases_checked == true")
     if phase == "post_code":
+        if commit_sha is not None and qa["commit_sha"] != commit_sha:
+            errs.append("post_code qa_review commit_sha mismatch")
         ps_file = run_dir / "proof_state.json"
         if not ps_file.is_file() or qa.get("proof_state_sha256") != sha256_file(ps_file):
             errs.append("post_code qa_review proof_state_sha256 mismatch")

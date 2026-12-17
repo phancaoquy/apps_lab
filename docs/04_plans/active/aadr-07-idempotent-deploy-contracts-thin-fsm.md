@@ -56,6 +56,12 @@ harness/
     └── odoo-i18n/schemas/i18n_report.v1.json                                    # #18 (loaded ONLY when odoo-i18n enabled)
 ```
 
+### Target adapter for deploy and rollback
+
+In the sealed Harness configuration, set `plugins.deploy_harden.targets.<target_env>.executable` to an absolute path on the trusted host. An optional `timeout_seconds` accepts 1–120 seconds. The merge train checks that the adapter is available before changing Git. Install and authorize the adapter through the target environment's existing process.
+
+The adapter reads one JSON request from standard input and emits one JSON object. The request supplies `schema_version`, `operation`, `target_env`, `target_unit`, and `revision`. Deploy requests include `run_index`. Return the same identity and revision, the observed `changed` count, and the second-run `smoke_probes` counts. Rollback requests include `rollback_target`. Return the same target identity, the observed rollback target, and `restored: true` only after confirmation. The merge-only profile with no deployment hook uses the Core Branch A passthrough.
+
 ## 2. Core Data Contracts (`AADR-07`)
 
 ### 2.1 `.harness/runs/<tid>/deploy_receipt.<target_env>.json` (`deploy_receipt.v1.json`)

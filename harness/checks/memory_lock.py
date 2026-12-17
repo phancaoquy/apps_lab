@@ -735,21 +735,52 @@ def approve_artifact(
         _require_current_m3_adr(root)
         m3_evidence = validate_m3_acceptance_evidence(root, m3_evidence_path)
     if atype == "spec" and target_id:
-        ac_contract = get_specs_dir(root) / target_id.strip() / "ac_contract.json"
+        from harness.core.fsm.store import StateStore
+
+        unit = target_id.strip()
+        store = StateStore.from_repo(root)
+        task = store.get_task(task_id) if task_id else store.find_task_for_unit(unit)
+        if task_id and (task is None or task["target_unit"] != unit):
+            raise ValueError("The requested task does not target this spec")
+        effective_root = (root / str(task["worktree_path"])).resolve() if task and task.get("worktree_path") else root
+        ac_contract = get_specs_dir(effective_root) / unit / "ac_contract.json"
+        if task and not ac_contract.is_file():
+            raise ValueError("The active task has no AC contract in its worktree")
         if ac_contract.is_file():
             import importlib.util
 
-            ba_dir = root / "harness" / "plugins" / "ba-pipeline" / "scripts"
-            g_spec = importlib.util.spec_from_file_location("ba_gate_lock", ba_dir / "ba_gate.py")
-            l_spec = importlib.util.spec_from_file_location("approval_lock_mod", ba_dir / "approval_lock.py")
-            assert g_spec and g_spec.loader and l_spec and l_spec.loader
-            g_mod, l_mod = importlib.util.module_from_spec(g_spec), importlib.util.module_from_spec(l_spec)
-            g_spec.loader.exec_module(g_mod)
+            from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
+            plugins = load_enabled_plugins(effective_root)
+            plugin_map = {plugin.plugin_id: plugin for plugin in plugins}
+            context = {
+                "repo_root": str(effective_root),
+                "unit": target_id.strip(),
+                "target_unit": target_id.strip(),
+                "active_task_id": str(task["task_id"]) if task else None,
+                "task_id": str(task["task_id"]) if task else None,
+                "require_lock": False,
+            }
+            gate_errors: list[str] = []
+            for handler in ordered_handlers(plugins, "AADR-01"):
+                rel_file, function_name = handler.entrypoint.split(":", 1)
+                gate_spec = importlib.util.spec_from_file_location(
+                    f"ba_gate_lock_{handler.plugin_id}", (plugin_map[handler.plugin_id].plugin_dir / rel_file).resolve()
+                )
+                assert gate_spec and gate_spec.loader
+                gate_module = importlib.util.module_from_spec(gate_spec)
+                gate_spec.loader.exec_module(gate_module)
+                gate_res = getattr(gate_module, function_name)(context)
+                if not gate_res.get("passed"):
+                    gate_errors.extend(v["message"] for v in gate_res.get("violations", []))
+            if gate_errors:
+                raise ValueError("; ".join(gate_errors))
+            l_spec = importlib.util.spec_from_file_location(
+                "approval_lock_mod", effective_root / "harness" / "plugins" / "ba-pipeline" / "scripts" / "approval_lock.py"
+            )
+            assert l_spec and l_spec.loader
+            l_mod = importlib.util.module_from_spec(l_spec)
             l_spec.loader.exec_module(l_mod)
-            gate_res = g_mod.run_aadr01({"repo_root": str(root), "unit": target_id.strip(), "require_lock": False})
-            if not gate_res.get("passed"):
-                raise ValueError("; ".join(v["message"] for v in gate_res.get("violations", [])))
-            lock_rec = l_mod.write_approval_lock(target_id.strip(), root, approved_by=actor)
+            lock_rec = l_mod.write_approval_lock(target_id.strip(), effective_root, approved_by=actor)
             return {
                 "artifact_type": "spec",
                 "artifact_id": target_id.strip(),

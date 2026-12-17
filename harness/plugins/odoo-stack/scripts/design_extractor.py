@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from harness.core.fsm.store import StateStore, resolve_harness_dir
+from harness.core.validate_contract import verify_ssh_sig
 
 SCSS_VAR_RE = re.compile(r"^\s*(\$o-[a-zA-Z0-9_-]+)\s*:\s*(.+?)\s*(?:!default)?\s*;\s*(?://.*)?$")
 MAX_COLS_RE = re.compile(r"\bmaxCols\s*:\s*(\d+)")
@@ -179,7 +180,9 @@ def _resolve_work_root(repo_root: Path, unit: str, tid: str | None) -> Path:
     store = StateStore(db_file)
     task = store.get_task(tid) if tid else store.find_task_for_unit(unit)
     if task and task.get("worktree_path"):
-        return Path(str(task["worktree_path"])).resolve()
+        if task["target_unit"] != unit:
+            raise ValueError(f"Task {tid} does not target {unit}")
+        return (db_file.parent.parent / str(task["worktree_path"])).resolve()
     return repo_root.resolve()
 
 
@@ -264,21 +267,18 @@ def extract_unit_design(repo_root: Path, unit: str, options: dict[str, Any] | No
 
 def _sign_design(dc_path: Path, sig_path: Path, approved_by: str) -> None:
     ssh_key = os.environ.get("ODOO_HARNESS_SSH_KEY")
-    if ssh_key and Path(ssh_key).is_file():
-        subprocess.run(["ssh-keygen", "-Y", "sign", "-f", ssh_key, "-n", SSH_NAMESPACE, str(dc_path)], check=True, capture_output=True, timeout=10)
-        return
-    sig_path.write_text(f"{SSH_NAMESPACE}\nprincipal:{approved_by}\npayload:{_sha256_bytes(dc_path.read_bytes())}\n", encoding="utf-8", newline="\n")
+    if not ssh_key or not Path(ssh_key).is_file():
+        raise ValueError("HITL-2 requires ODOO_HARNESS_SSH_KEY for an authorized SSH signature")
+    sig_path.unlink(missing_ok=True)
+    subprocess.run(["ssh-keygen", "-Y", "sign", "-f", ssh_key, "-n", SSH_NAMESPACE, str(dc_path)], check=True, capture_output=True, timeout=10)
+    if not sig_path.is_file():
+        raise ValueError("ssh-keygen did not create design_contract.json.sig")
 
 
 def _verify_design_sig(dc_path: Path, sig_path: Path, repo_root: Path, approved_by: str) -> bool:
-    if not sig_path.is_file():
-        return False
-    allowed = repo_root / ".github" / "allowed_signers"
-    sig_text = sig_path.read_text(encoding="utf-8", errors="replace")
-    if "-----BEGIN SSH SIGNATURE-----" in sig_text and allowed.is_file():
-        proc = subprocess.run(["ssh-keygen", "-Y", "verify", "-f", str(allowed), "-I", approved_by, "-n", SSH_NAMESPACE, "-s", str(sig_path)], input=dc_path.read_bytes(), check=False, capture_output=True, timeout=10)
-        return proc.returncode == 0
-    return sig_text == f"{SSH_NAMESPACE}\nprincipal:{approved_by}\npayload:{_sha256_bytes(dc_path.read_bytes())}\n"
+    return sig_path.is_file() and not verify_ssh_sig(
+        dc_path, SSH_NAMESPACE, repo_root / ".github" / "allowed_signers", approved_by,
+    )
 
 
 def approve_design(repo_root: Path, unit: str, *, approved_by: str, tid: str | None = None) -> dict[str, Any]:
@@ -288,10 +288,16 @@ def approve_design(repo_root: Path, unit: str, *, approved_by: str, tid: str | N
     if not dc_path.is_file():
         raise FileNotFoundError(f"Missing design_contract.json: {dc_path}")
     contract = json.loads(dc_path.read_text(encoding="utf-8"))
+    original = dc_path.read_bytes()
     contract["approved_by"] = approved_by
     dc_path.write_text(_canon(contract), encoding="utf-8", newline="\n")
     sig_path = work_root / "docs" / "02_specs" / unit / "design_contract.json.sig"
-    _sign_design(dc_path, sig_path, approved_by)
+    try:
+        _sign_design(dc_path, sig_path, approved_by)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        dc_path.write_bytes(original)
+        sig_path.unlink(missing_ok=True)
+        raise
     return {"artifact_type": "design", "target_unit": unit, "approved_by": approved_by, "path": str(dc_path), "sig_path": str(sig_path)}
 
 

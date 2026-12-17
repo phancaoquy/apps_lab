@@ -8,6 +8,9 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
+from harness.core.fsm.resume import TaskRun
 from harness.core.plugin_loader import load_enabled_plugins, scan_core_imports
 from harness.core.skill_governance import (
     audit_ssot_and_projection,
@@ -37,8 +40,13 @@ def test_two_zone_ssot_and_idempotent_projection(tmp_path: Path) -> None:
     assert not (REPO_ROOT / ".agents" / "skills" / "create-formal-verification-skill").exists()
     assert not (REPO_ROOT / ".agents" / "skills" / "perfect-docs").exists()
 
-    rep1 = sync_skills(REPO_ROOT)
+    projected = tmp_path / "projected"
+    sync_skills(REPO_ROOT, target_dir=projected)
+    rep1 = sync_skills(REPO_ROOT, target_dir=projected)
     assert rep1["changed"] == 0
+    skill = (projected / "adversarial-review" / "SKILL.md").read_text(encoding="utf-8")
+    assert "portability: generic" in skill
+    assert "agy --mode" not in skill
 
     proj_dir = tmp_path / "wt_skills"
     rep2 = sync_skills(REPO_ROOT, target_dir=proj_dir, allowed_skills=["agentic-state-output", "ste80-humanizer"])
@@ -99,6 +107,11 @@ def test_dev_pipeline_qa_gate_and_work_kind_lenses(tmp_path: Path) -> None:
 
     run_dir = tmp_path / "run"
     run_dir.mkdir()
+    assert qa_gate.review_route({"native_isolated_review": True}) == "cold_subagent"
+    assert qa_gate.review_route({"configured_isolated_runner": True}) == "configured_runner"
+    pending = qa_gate.run_qa({"repo_root": str(REPO_ROOT), "run_dir": str(run_dir), "task_id": "T-16"})
+    assert pending["status"] == "BLOCKED"
+    assert pending["review_request"]["route"] == "review_packet"
     qa_pass = {
         "schema_version": 1,
         "task_id": "T-16",
@@ -126,6 +139,13 @@ def test_dev_pipeline_qa_gate_and_work_kind_lenses(tmp_path: Path) -> None:
         }
     )
     assert res_ok["status"] == "PASS" and res_ok["errors"] == []
+    (run_dir / "qa_review.pre_tdd.r3.json").write_text(
+        json.dumps({**qa_pass, "qa_round": 3}), encoding="utf-8",
+    )
+    assert qa_gate.run_qa({
+        "repo_root": str(REPO_ROOT), "run_dir": str(run_dir), "phase": "pre_tdd",
+        "work_kind": "workflow", "ac_contract_path": str(ac_file),
+    })["status"] == "BLOCKED"
 
     # Blocking post_code fails closed
     (run_dir / "qa_review.post_code.r1.json").write_text(
@@ -153,3 +173,37 @@ def test_dev_pipeline_qa_gate_and_work_kind_lenses(tmp_path: Path) -> None:
         }
     )
     assert res_blk["status"] == "BLOCKED" and res_blk["lenses"] == ["Skeptic"]
+
+
+@pytest.mark.parametrize("phase", ["pre_tdd", "post_code"])
+@pytest.mark.parametrize(
+    ("native", "configured", "route"),
+    [
+        ("1", "1", "cold_subagent"),
+        ("", "1", "configured_runner"),
+        ("0", "false", "review_packet"),
+    ],
+)
+def test_fsm_qa_review_dispatches_using_trusted_host_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, phase: str,
+    native: str, configured: str, route: str,
+) -> None:
+    monkeypatch.setenv("ODOO_HARNESS_NATIVE_ISOLATED_REVIEW", native)
+    monkeypatch.setenv("ODOO_HARNESS_CONFIGURED_ISOLATED_RUNNER", configured)
+    run = TaskRun(REPO_ROOT, tmp_path, tmp_path, "sample", "T-18")
+
+    code, failures = run.hook(
+        "QAReview", phase=phase, work_kind="small_feature",
+        # Task context is not authority to select its own reviewers.
+        review_capabilities={"native_isolated_review": True},
+    )
+
+    assert code != 0
+    [failure] = failures
+    assert failure["plugin_id"] == "dev-pipeline"
+    request = failure["review_request"]
+    assert request["route"] == route
+    assert request["phase"] == phase
+    assert request["lenses"] == ["Skeptic", "Architect", "Minimalist"]
+    assert request["fresh_context"] and request["read_only"]
+    assert not list(tmp_path.glob("qa_review.*.json"))

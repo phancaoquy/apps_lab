@@ -90,7 +90,9 @@ def merge_train_lock(repo_root: Path, timeout_sec: float = 30.0) -> Iterator[Pat
         fh.close()
 
 
-def _invoke_plugin_event(root: Path, event: str, ctx: dict[str, Any]) -> list[dict[str, Any]]:
+def _invoke_plugin_event(
+    root: Path, event: str, ctx: dict[str, Any], *, preflight: bool = False
+) -> list[dict[str, Any]]:
     if not ((root / "harness" / "config.yaml").is_file() and (root / "harness" / "plugins").is_dir()):
         return []
     plugins = load_enabled_plugins(root)
@@ -108,10 +110,54 @@ def _invoke_plugin_event(root: Path, event: str, ctx: dict[str, Any]) -> list[di
             mod = importlib.util.module_from_spec(spec)
             sys.modules[key] = mod
             spec.loader.exec_module(mod)
+        if preflight:
+            # An event handler may expose a side-effect-free companion check.
+            check = getattr(mod, f"{fn_name}_preflight", None)
+            if callable(check):
+                error = check(ctx)
+                if error:
+                    out.append({"plugin_id": h.plugin_id, "errors": [str(error)]})
+            continue
         res = getattr(mod, fn_name)(ctx)
         if isinstance(res, dict):
             out.append({"plugin_id": h.plugin_id, **res})
+        elif event == "ReleaseValidate" and isinstance(res, list):
+            out.append({"plugin_id": h.plugin_id, "errors": res})
     return out
+
+
+def _release_errors(root: Path, context: dict[str, Any]) -> list[str]:
+    return [
+        str(error)
+        for result in _invoke_plugin_event(root, "ReleaseValidate", context)
+        for error in (result.get("errors") or [])
+    ]
+
+
+def _release_proof_errors(root: Path, run_dir: Path, task: dict[str, Any], commit_sha: str) -> list[str]:
+    from harness.core.verify.runner import validate_aadr05_proved
+
+    worktree = (root / str(task["worktree_path"])).resolve()
+    unit = str(task["target_unit"])
+    proof_path = run_dir / "proof_state.json"
+    spec_dir = worktree / "docs" / "02_specs" / unit
+    paths = {
+        "approval_lock_sha256": spec_dir / "approval_lock.json",
+        "static_gate_sha256": run_dir / "static_gate.json",
+        "dep_manifest_sha256": run_dir / "dep_manifest.json",
+    }
+    if not proof_path.is_file() or not all(path.is_file() for key, path in paths.items() if key != "dep_manifest_sha256"):
+        return ["Release proof is missing a required artifact"]
+    proof = json.loads(proof_path.read_text(encoding="utf-8"))
+    gate = json.loads(paths["static_gate_sha256"].read_text(encoding="utf-8"))
+    if proof.get("commit_sha") != commit_sha or proof.get("task_id") != task["task_id"]:
+        return ["Kernel proof does not match the approved task and commit"]
+    if gate.get("status") != "PASS" or gate.get("commit_sha") != commit_sha or gate.get("task_id") != task["task_id"]:
+        return ["Static gate does not match the approved task and commit"]
+    expected = {key: sha256_file(path) if path.is_file() else None for key, path in paths.items()}
+    if any(proof.get(key) != digest for key, digest in expected.items()) or gate.get("dep_manifest_sha256") != expected["dep_manifest_sha256"]:
+        return ["Kernel proof does not bind the current approval, static gate, and dependency evidence"]
+    return validate_aadr05_proved(worktree, unit, proof)
 
 
 def _rollback_crashed_prior(root: Path, store: StateStore, default_branch: str) -> dict[str, Any] | None:
@@ -186,6 +232,14 @@ def _run_merge_step(root: Path, task_id: str, dec: dict[str, Any], opts: MergeOp
         if rel_out and rel_out[-1].get("release_commit_sha"):
             r_sha = str(rel_out[-1]["release_commit_sha"])
             rel_hash = rel_out[-1].get("release_entry_hash")
+    task = store.get_task(task_id) or {}
+    bridge = BridgeInput(
+        task_id=task_id, target_unit=str(task["target_unit"]), target_unit_path=unit_p,
+        target_env=opts.target_env or str(task["target_env"]), merged_main_sha=m_sha, release_commit_sha=r_sha,
+    )
+    run_dir = resolve_harness_dir(root) / "runs" / task_id
+    if validate_dual_sha_bridge(root, run_dir, bridge, release_validator=lambda ctx: _release_errors(root, ctx)):
+        return None, None, None, _rollback_merge_and_trip(root, store, task_id, "bridge_validation_fail")
     store.update_task(task_id, merged_main_sha=m_sha, release_commit_sha=r_sha, pre_merge_main_sha=None, expected_git_tag=None)
     return m_sha, r_sha, rel_hash, None
 
@@ -229,15 +283,46 @@ def execute_merge_train(repo_root: Path, task_id: str, opts: MergeOpts) -> dict[
     task = store.get_task(task_id)
     if task is None:
         raise KeyError(f"Unknown task_id: {task_id}")
+    resumable_merge = task["state"] == "AADR08_MERGE_RELEASE" and not task.get("merged_main_sha")
+    if task["state"] != "AADR06_WAIT_REVIEW" and not resumable_merge:
+        return {
+            "status": "BLOCKED",
+            "exit_code": 2,
+            "message": f"Merge-Train requires AADR06_WAIT_REVIEW, found {task.get('state')!r}",
+        }
     run_dir = resolve_harness_dir(root) / "runs" / task_id
     dec_p = latest_review_decision(run_dir)
     if dec_p is None:
         return {"status": "PAUSED_HITL", "exit_code": 10, "message": "Missing review_decision"}
-    dec = json.loads(dec_p.read_text(encoding="utf-8"))
-    w_sha = str(dec["approved_worktree_sha"])
-
-    fsm_transition(root, task_id, Transition(str(task["state"]), "AADR08_MERGE_RELEASE", 0, {"hitl1_locked": True, "hitl4_w": w_sha, "proved": True}))
+    env = opts.target_env or str(task.get("target_env") or "staging")
+    injected_deploy = callable((opts.deploy_extra or {}).get("deploy_fn"))
+    if not injected_deploy:
+        preflight_ctx = {
+            "repo_root": str(root), "task_id": task_id, "target_unit": task["target_unit"],
+            "target_env": env, "deployed_baseline": task.get("deployed_baseline"),
+        }
+        capability_errors = [
+            error
+            for result in _invoke_plugin_event(root, "AADR-07", preflight_ctx, preflight=True)
+            for error in result["errors"]
+        ]
+        if capability_errors:
+            return {"status": "PAUSED_HITL", "exit_code": 10, "errors": capability_errors}
     with merge_train_lock(root):
+        from harness.core.review.decide import validate_aadr06
+
+        approval = validate_aadr06(root, task_id, str(task["target_unit"]))
+        if approval.get("status") != "PASS":
+            return {"status": "PAUSED_HITL", "exit_code": 10, "errors": approval.get("errors", [])}
+        dec = approval["decision"]
+        if dec.get("decision") != "APPROVED" or dec.get("release_approved") is not True:
+            return {"status": "PAUSED_HITL", "exit_code": 10, "errors": ["Signed release approval is required before merge"]}
+        w_sha = str(dec["approved_worktree_sha"])
+        proof_errors = _release_proof_errors(root, run_dir, task, w_sha)
+        if proof_errors:
+            return {"status": "PAUSED_HITL", "exit_code": 10, "errors": proof_errors}
+        if not resumable_merge:
+            fsm_transition(root, task_id, Transition("AADR06_WAIT_REVIEW", "AADR08_MERGE_RELEASE", 0, {"hitl1_locked": True, "hitl4_w": w_sha, "proved": True}))
         m_sha, r_sha, rel_hash, err = _run_merge_step(root, task_id, dec, opts)
         if err is not None or m_sha is None:
             return err or {"status": "CIRCUIT_OPEN", "exit_code": 20}
@@ -246,7 +331,6 @@ def execute_merge_train(repo_root: Path, task_id: str, opts: MergeOpts) -> dict[
     fsm_transition(root, task_id, Transition("AADR08_MERGE_RELEASE", "AADR07_DEPLOY", 0, snap))
 
     unit = str(task["target_unit"])
-    env = opts.target_env or str(task.get("target_env") or "staging")
     bridge = BridgeInput(task_id=task_id, target_unit=unit, target_unit_path=opts.target_unit_path, target_env=env, merged_main_sha=m_sha, release_commit_sha=r_sha)
     if validate_dual_sha_bridge(root, run_dir, bridge):
         store.update_task(task_id, circuit_trip_reason="bridge_validation_fail")

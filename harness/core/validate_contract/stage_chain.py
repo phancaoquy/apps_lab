@@ -16,19 +16,20 @@ def sha256_file(path: Path) -> str:
     return f"sha256:{hashlib.sha256(path.read_bytes()).hexdigest()}"
 
 
-def verify_ssh_sig(artifact: Path, namespace: str, allowed_signers: Path | None = None) -> list[str]:
-    """Verify <artifact>.sig presence and optional ssh-keygen -Y signature."""
+def verify_ssh_sig(artifact: Path, namespace: str, allowed_signers: Path, principal: str) -> list[str]:
+    """Verify the signed artifact against an authorized exact identity."""
     sig = Path(f"{artifact}.sig")
     if not sig.is_file():
         return [f"Missing detached SSH signature: {sig.name}"]
-    if allowed_signers is None:
-        return []
-    proc = subprocess.run(
-        ["ssh-keygen", "-Y", "verify", "-f", str(allowed_signers), "-I", "*", "-n", namespace, "-s", str(sig)],
-        input=artifact.read_bytes(),
-        check=False,
-        capture_output=True,
-    )
+    if not allowed_signers.is_file() or not principal:
+        return ["Missing authorized signer list or approved identity"]
+    try:
+        proc = subprocess.run(
+            ["ssh-keygen", "-Y", "verify", "-f", str(allowed_signers), "-I", principal, "-n", namespace, "-s", str(sig)],
+            input=artifact.read_bytes(), check=False, capture_output=True, timeout=10,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return [f"SSH verification unavailable for {artifact.name}"]
     return [] if proc.returncode == 0 else [f"Invalid SSH signature for {artifact.name}"]
 
 

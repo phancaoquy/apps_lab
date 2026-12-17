@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,18 @@ from harness.core.plugin_loader import load_enabled_plugins, scan_core_imports
 from harness.hooks.pre_tool_guard import evaluate_pre_tool
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _configure_ssh_signing(root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, principal: str) -> None:
+    key_path = tmp_path / "approval_key"
+    key_path.unlink(missing_ok=True)
+    key_path.with_suffix(".pub").unlink(missing_ok=True)
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key_path)], check=True)
+    public_key = key_path.with_suffix(".pub").read_text(encoding="utf-8").split()
+    allowed = root / ".github" / "allowed_signers"
+    allowed.parent.mkdir(parents=True, exist_ok=True)
+    allowed.write_text(f"{principal} {public_key[0]} {public_key[1]}\n", encoding="utf-8")
+    monkeypatch.setenv("ODOO_HARNESS_SSH_KEY", str(key_path))
 
 
 def _load_ba_mod(rel_script: str, name: str) -> Any:
@@ -177,6 +190,7 @@ def test_ac05_ac06_ac07_ac09_approval_lock_tamper_pretool_and_standalone_non_odo
     """AC-05/06/07/09: standalone non-Odoo approve spec, golden tamper BA-LOCK-002, pre_tool_guard."""
     root, spec_dir = _setup_generic_repo(tmp_path / "standalone", with_qa_hook=False)
     monkeypatch.chdir(root)
+    _configure_ssh_signing(root, tmp_path, monkeypatch, "alice")
 
     # Missing lock with require_lock -> exit 10
     ba_gate = _load_ba_mod("ba_gate.py", "ba_gate_test")
@@ -195,6 +209,18 @@ def test_ac05_ac06_ac07_ac09_approval_lock_tamper_pretool_and_standalone_non_odo
     assert not any("design_contract" in k for k in lock_data["artifact_hashes"])
     assert not (root / "docs" / "06_project" / "approvals.jsonl").exists()
     assert rec["artifact_id"] == "billing_core"
+
+    # A human-readable envelope cannot stand in for the authorized SSH signature.
+    sig_file.write_text(
+        f"odoo-harness-spec\nprincipal:alice\npayload:{lock_data['ac_contract_sha256']}\n",
+        encoding="utf-8",
+    )
+    verify_lock = _load_ba_mod("approval_lock.py", "approval_lock_strict_sig_test")
+    code, errors = verify_lock.verify_approval_lock("billing_core", root, require_lock=True)
+    assert code == 1 and any("signature" in error["message"].lower() for error in errors)
+    _configure_ssh_signing(root, tmp_path, monkeypatch, "alice")
+    verify_lock._sign_lock_file(lock_file, sig_file, "alice")
+    assert verify_lock._verify_sig_file(lock_file, sig_file, root, "alice")
 
     # Passes check-ba cleanly with zero Odoo imports
     assert cli_main(["check-ba", "billing_core", "--json"]) == 0

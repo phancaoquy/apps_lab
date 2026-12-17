@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from harness.core.plugin_loader import has_hook, load_enabled_plugins, ordered_handlers
+from harness.core.fsm.store import StateStore, resolve_harness_dir
 from harness.core.review.render import check_required_artifacts
 from harness.core.validate_contract import (
     load_schema_registry,
@@ -105,7 +106,7 @@ def record_review_decision(repo_root: Path, req: ReviewDecisionInput) -> dict[st
     if os.environ.get("ODOO_HARNESS_AGENT") == "1":
         return {"status": "DENIED", "exit_code": 1, "message": "review decide is forbidden inside autonomous agent sessions"}
     root = repo_root.resolve()
-    run_dir = root / ".harness" / "runs" / req.task_id
+    run_dir = resolve_harness_dir(root) / "runs" / req.task_id
     proof_path = run_dir / "proof_state.json"
     if not proof_path.is_file():
         return {"status": "FAIL", "exit_code": 1, "message": "Missing proof_state.json"}
@@ -156,32 +157,42 @@ def record_review_decision(repo_root: Path, req: ReviewDecisionInput) -> dict[st
 def validate_aadr06(repo_root: Path, task_id: str, target_unit: str, *, allowed_signers: Path | None = None) -> dict[str, Any]:
     """Validate max(r<N>) review_decision against HEAD W, proof_state, QA, SSH .sig & ReviewValidate."""
     root = repo_root.resolve()
-    run_dir = root / ".harness" / "runs" / task_id
+    run_dir = resolve_harness_dir(root) / "runs" / task_id
     dec_path = latest_review_decision(run_dir)
     if dec_path is None:
         return {"status": "PAUSED_HITL", "exit_code": 10, "errors": ["Missing review_decision.r<N>.json"]}
 
     dec = json.loads(dec_path.read_text(encoding="utf-8"))
     errs = validate_artifact(_schema_reg(root)["review_decision"], dec)
-    signers = allowed_signers if allowed_signers is not None else ((root / ".github" / "allowed_signers") if (root / ".github" / "allowed_signers").is_file() else None)
-    if signers is None:
-        sig_f = Path(f"{dec_path}.sig")
-        if not sig_f.is_file():
-            errs.append(f"Missing detached SSH signature: {sig_f.name}")
-    else:
-        errs.extend(verify_ssh_sig(dec_path, "odoo-harness-review", allowed_signers=signers))
+    if errs:
+        return {"status": "PAUSED_HITL", "exit_code": 10, "errors": errs}
+    if dec.get("task_id") != task_id:
+        return {"status": "PAUSED_HITL", "exit_code": 10, "errors": ["Decision does not match the task"]}
+    signers = allowed_signers if allowed_signers is not None else root / ".github" / "allowed_signers"
+    errs.extend(verify_ssh_sig(dec_path, "odoo-harness-review", signers, str(dec.get("decided_by") or "")))
 
     proof_path = run_dir / "proof_state.json"
     if not proof_path.is_file() or dec.get("proof_state_sha256") != sha256_file(proof_path):
         errs.append("proof_state_sha256 mismatch or missing proof_state.json")
-    if (root / ".git").exists():
-        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=str(root), check=False, capture_output=True, text=True).stdout.strip()
+    task = StateStore.from_repo(root).get_task(task_id)
+    if task and task["target_unit"] != target_unit:
+        errs.append("Decision target does not match the task unit")
+    worktree = (root / str(task["worktree_path"])).resolve() if task and task.get("worktree_path") else root
+    if (worktree / ".git").exists():
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=str(worktree), check=False, capture_output=True, text=True).stdout.strip()
         if head != dec.get("approved_worktree_sha"):
             errs.append(f"Worktree HEAD {head!r} != approved_worktree_sha {dec.get('approved_worktree_sha')!r}")
 
     plugins = load_enabled_plugins(root) if ((root / "harness" / "config.yaml").is_file() and (root / "harness" / "plugins").is_dir()) else []
-    if has_hook(plugins, "QAReview") and dec.get("qa_post_code_sha256") != _latest_qa_post_code_sha(run_dir):
-        errs.append("qa_post_code_sha256 stale or missing")
+    if has_hook(plugins, "QAReview"):
+        from harness.core.fsm.engine import validate_qa_review_round
+
+        ac_path = worktree / "docs" / "02_specs" / target_unit / "ac_contract.json"
+        qa = validate_qa_review_round(
+            root, task_id, "post_code", ac_path=ac_path, commit_sha=dec.get("approved_worktree_sha"),
+        )
+        if qa["status"] != "PASS" or dec.get("qa_post_code_sha256") != qa.get("qa_sha256"):
+            errs.append("qa_post_code_sha256 stale, invalid, or missing")
     errs.extend(_run_review_validate_hooks(root, target_unit, dec))
     if errs:
         return {"status": "PAUSED_HITL", "exit_code": 10, "errors": errs}

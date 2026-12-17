@@ -128,6 +128,9 @@ def run_outer_fence(
     task_id: str,
     base_sha: str,
     target_unit_path: str,
+    *,
+    target_unit: str | None = None,
+    reset_on_violation: bool = True,
 ) -> dict[str, Any]:
     """Enforce FENCE-SCOPE-001 + EndOfTask hooks; revert TAMPER_ABORT (exit 30) on out-of-scope edits."""
     root = repo_root.resolve()
@@ -140,9 +143,13 @@ def run_outer_fence(
         if not (rel == unit_rel or rel.startswith(f"{unit_rel}/")) or _matches_any(rel, forbidden)
     ]
 
-    plugin_v = _run_plugin_fence(root, {"task_id": task_id, "base_sha": base_sha, "target_unit_path": unit_rel})
+    plugin_v = _run_plugin_fence(root, {
+        "task_id": task_id, "base_sha": base_sha, "target_unit_path": unit_rel,
+        "target_unit": target_unit or Path(unit_rel).name,
+    })
     if scope_violations or any(int(v.get("exit_code", 1)) == 30 for v in plugin_v):
-        _hard_reset_worktree(root, base_sha)
+        if reset_on_violation:
+            _hard_reset_worktree(root, base_sha)
         return {
             "status": "TAMPER_ABORT",
             "exit_code": 30,
@@ -175,7 +182,7 @@ def seal_static_gate_post_commit(
     repo_root: Path,
     task_id: str,
     commit_sha: str,
-    dep_manifest_sha256: str,
+    dep_manifest_sha256: str | None,
 ) -> Path:
     """Seal .harness/runs/<tid>/static_gate.json at stage=post_commit against commit W."""
     root = repo_root.resolve()

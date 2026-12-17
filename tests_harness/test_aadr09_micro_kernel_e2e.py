@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -11,18 +12,21 @@ from typing import Any
 
 import yaml
 
+from harness.checks.freeze_lock import collect_frozen_hashes
+from harness.checks.memory_lock import (
+    _m2_arch_inputs,
+    canonical_sha256,
+    m2_public_trace_record,
+)
 from harness.cli import build_parser
-from harness.core.fsm.engine import FsmStartOpts, fsm_start, fsm_transition
-from harness.core.fsm.merge_train import MergeOpts, execute_merge_train
-from harness.core.fsm.store import StateStore, Transition
+from harness.cli import main as cli_main
+from harness.core.fsm.store import StateStore
 from harness.core.plugin_loader import load_enabled_plugins, scan_core_imports
 from harness.core.review.decide import ReviewDecisionInput, record_review_decision
-from harness.core.review.render import render_review_report
 from harness.core.skill_governance import audit_ssot_and_projection
-from harness.core.validate_contract import load_schema_registry
-from harness.core.verify.full_tier import FullOptions
-from harness.core.verify.runner import run_verify_full
+from harness.core.validate_contract import load_schema_registry, sha256_file
 from harness.installer import InstallOptions, install_or_update
+from harness.plugins.verifiers.tla_tlc.trace_validator import validate_trace
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -100,141 +104,142 @@ def test_install_plugins_isolation_non_odoo_then_add_odoo_stack(tmp_path: Path) 
     assert "odoo-auto-develop" in projected2
 
 
-def test_non_odoo_branch_a_e2e_zero_odoo_imports(tmp_path: Path) -> None:
-    """AADR-09:AC-07: Non-Odoo repo completes INIT -> DONE (Branch A) without importing Odoo."""
-    repo = tmp_path / "non_odoo_repo"
-    _init_repo(repo)
-    install_or_update(REPO_ROOT, repo, opts=InstallOptions(plugins=("dev-pipeline",)))
-    (repo / ".gitignore").write_text(".agents/skills/\n.worktrees/\n.harness/\n.harness-core/\n__pycache__/\n.pytest_cache/\n", encoding="utf-8")
-
-    (repo / "src").mkdir()
-    (repo / "src" / "calc.py").write_text("def add(a: int, b: int) -> int:\n    return a + b\n", encoding="utf-8")
-    (repo / "tests").mkdir()
-    (repo / "tests" / "test_calc.py").write_text(
-        "from src.calc import add\ndef test_add() -> None:\n    assert add(2, 3) == 5\n",
+def test_non_odoo_branch_a_e2e_zero_odoo_imports(tmp_path: Path, monkeypatch: Any) -> None:
+    """AADR-09:AC-07: Public CLI drives a signed, tested non-Odoo task to Branch A DONE."""
+    repo = tmp_path / "generic_app"
+    (repo / "src" / "calc" / "tests").mkdir(parents=True)
+    (repo / "docs" / "02_specs" / "calc").mkdir(parents=True)
+    shutil.copytree(REPO_ROOT / "harness", repo / "harness")
+    trace_model = Path("docs/05_workflows/agentic_arch/03_orchestrator_fsm.mmd")
+    (repo / trace_model).parent.mkdir(parents=True)
+    shutil.copyfile(REPO_ROOT / trace_model, repo / trace_model)
+    (repo / "pyproject.toml").write_text("[project]\nname = 'generic-app'\nversion = '0.1.0'\n", encoding="utf-8")
+    cfg_path = repo / "harness" / "config.yaml"
+    config = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+    config["enabled_plugins"] = ["verifiers", "ba-pipeline", "dev-pipeline"]
+    config["fsm"]["worktree_root"] = ".worktrees"
+    cfg_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    (repo / ".gitignore").write_text(".agents/skills/\n.worktrees/\n.harness/\n__pycache__/\n.pytest_cache/\n", encoding="utf-8")
+    (repo / "AGENTS.md").write_text("# Generic test agent\n", encoding="utf-8")
+    (repo / "docs" / "00_raw_inputs").mkdir(parents=True)
+    (repo / "docs" / "00_raw_inputs" / "calc.md").write_text("# Calculator requirements\n", encoding="utf-8")
+    (repo / "docs" / "02_specs" / "calc" / "calc.md").write_text("# Calculator spec\n", encoding="utf-8")
+    (repo / "src" / "calc" / "__init__.py").write_text("", encoding="utf-8")
+    (repo / "src" / "calc" / "calc.py").write_text("def add(a: int, b: int) -> int:\n    return a + b\n", encoding="utf-8")
+    (repo / "src" / "calc" / "tests" / "test_calc.py").write_text(
+        "from src.calc.calc import add\ndef test_add() -> None:\n    assert add(2, 3) == 5\n",
         encoding="utf-8",
     )
-
-    spec_dir = repo / "docs" / "02_specs" / "calc"
+    task_id = "T-GEN-1"
+    run_dir = repo / ".harness" / "runs" / task_id
+    ac_path = repo / "docs" / "02_specs" / "calc" / "ac_contract.json"
     ac_sha = _write_json(
-        spec_dir / "ac_contract.json",
+        ac_path,
         {
             "schema_version": 1,
+            "task_id": task_id,
+            "feature_id": "F-GEN-1",
             "target_unit": "calc",
-            "work_kind": "tinker",
-            "tinker_eligible": True,
-            "risk_tier": "low",
-            "ui_tier": "none",
-            "execution_mode": "sequential",
-            "ui_probe": {"mode": "backend_only"},
-            "acceptance_criteria": [{"id": "AC-01", "test_node": "tests/test_calc.py::test_add", "tier": "fast"}],
+            "work_kind": "small_feature",
+            "lifecycle_mode": "new",
+            "raw_inputs": ["docs/00_raw_inputs/calc.md"],
+            "ui_probe": {"mode": "backend_only", "entry_target": None},
+            "write_scope": {"target_unit_path": "src/calc", "allowed_paths": ["src/calc/**"]},
+            "acceptance_criteria": [
+                {"ac_id": "AC-01", "type": "unit", "description": "Add two values", "depends_on": [], "test_node": "tests/test_calc.py::test_add", "max_retries": 1}
+            ],
+            "stack_extensions": {},
         },
     )
-    _write_json(
-        spec_dir / "approval_lock.json",
-        {
-            "schema_version": 1,
-            "target_unit": "calc",
-            "hitl_node": "HITL-1:spec",
-            "approved_by": "@reviewer",
-            "approved_at_utc": "2026-12-16T00:00:00Z",
-            "artifact_hashes": {"ac_contract.json": ac_sha},
-            "qa_pre_tdd_sha256": None,
-        },
+    ac_sha = sha256_file(ac_path)
+
+    (repo / ".github").mkdir()
+    key_path = repo / ".harness" / "test_spec_key"
+    key_path.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key_path)], check=True, capture_output=True)
+    public_key = key_path.with_suffix(".pub").read_text(encoding="utf-8").split()
+    (repo / ".github" / "allowed_signers").write_text(
+        f'alice namespaces="odoo-harness-spec" {public_key[0]} {public_key[1]}\n'
+        f'alice namespaces="odoo-harness-review" {public_key[0]} {public_key[1]}\n',
+        encoding="utf-8",
     )
+    monkeypatch.setenv("ODOO_HARNESS_SSH_KEY", str(key_path))
+    (repo / "HARNESS_LOCK.sha256").write_text(
+        "# disposable test seal\n" + "".join(
+            f"{digest}  {rel}\n" for rel, digest in collect_frozen_hashes(repo).items()
+        ),
+        encoding="utf-8",
+    )
+    _init_repo(repo)
+    _git(repo, "config", "core.autocrlf", "false")
     _git(repo, "add", "-A")
-    _git(repo, "commit", "-m", "chore: bootstrap non-odoo repo")
+    _git(repo, "commit", "-m", "chore: bootstrap generic app")
+    monkeypatch.chdir(repo)
 
-    task = fsm_start(repo, "T-GEN-1", FsmStartOpts(target_unit="calc", feature_id="F-1"))
-    wt = repo / str(task["worktree_path"])
-    run_dir = repo / ".harness" / "runs" / "T-GEN-1"
+    pre_qa = {
+        "schema_version": 1, "task_id": task_id, "phase": "pre_tdd", "qa_round": 1,
+        "isolation_mode": "test_signed_fixture", "blocking_count": 0, "qa_edge_cases_checked": True,
+        "status": "PASS", "findings": [], "edge_cases_added": [], "ac_contract_sha256": ac_sha,
+        "spec_bundle_sha256": "sha256:" + "0" * 64, "commit_sha": None, "proof_state_sha256": None,
+    }
+    _write_json(run_dir / "qa_review.pre_tdd.r1.json", pre_qa)
 
-    _write_json(
-        run_dir / "qa_review.pre_tdd.r1.json",
-        {
-            "schema_version": 1,
-            "task_id": "T-GEN-1",
-            "phase": "pre_tdd",
-            "qa_round": 1,
-            "reviewer_skill": "adversarial-review",
-            "ac_contract_sha256": ac_sha,
-            "spec_bundle_sha256": ac_sha,
-            "commit_sha": None,
-            "proof_state_sha256": None,
-            "edge_cases_added": [],
-            "findings": [],
-            "blocking_count": 0,
-            "qa_edge_cases_checked": True,
-            "status": "PASS",
-        },
-    )
-    fsm_transition(repo, "T-GEN-1", Transition("AADR01_WAIT_APPROVAL", "AADR02_DESIGN_GATE", 0, {"hitl1_locked": True}))
-    fsm_transition(repo, "T-GEN-1", Transition("AADR02_DESIGN_GATE", "AADR03_DEP_GATE", 0, {"hitl1_locked": True}))
-    fsm_transition(repo, "T-GEN-1", Transition("AADR03_DEP_GATE", "AADR04_EXEC_LOOP", 0, {"hitl1_locked": True}))
+    assert cli_main(["fsm", "start", task_id, "--unit", "calc", "--json"]) == 10
+    assert StateStore.from_repo(repo).get_task(task_id)["state"] == "AADR01_WAIT_APPROVAL"
+    wt = (repo / str(StateStore.from_repo(repo).get_task(task_id)["worktree_path"])).resolve()
+    ac_sha = sha256_file(wt / "docs" / "02_specs" / "calc" / "ac_contract.json")
+    pre_qa["ac_contract_sha256"] = ac_sha
+    _write_json(run_dir / "qa_review.pre_tdd.r1.json", pre_qa)
+    assert cli_main(["fsm", "resume", task_id, "--json"]) == 10
+    assert StateStore.from_repo(repo).get_task(task_id)["state"] == "AADR01_WAIT_APPROVAL"
+    assert cli_main(["approve", "spec", "calc", "--by", "alice", "--tid", task_id, "--json"]) == 0
+    assert cli_main(["fsm", "resume", task_id, "--json"]) == 10
+    assert StateStore.from_repo(repo).get_task(task_id)["state"] == "AADR03_DEP_GATE"
+    assert wt.is_dir()
+    _git(wt, "add", "docs/02_specs/calc/approval_lock.json", "docs/02_specs/calc/approval_lock.json.sig")
+    _git(wt, "commit", "-m", "chore(calc): approve specification baseline")
+    assert cli_main(["fsm", "resume", task_id, "--json"]) == 10
+    assert StateStore.from_repo(repo).get_task(task_id)["state"] == "AADR04_EXEC_LOOP"
+    run_dir = repo / ".harness" / "runs" / task_id
 
-    (wt / "src" / "calc.py").write_text("def add(a: int, b: int) -> int:\n    return a + b + 0\n", encoding="utf-8")
+    (wt / "src" / "calc" / "calc.py").write_text("def add(a: int, b: int) -> int:\n    return a + b + 0\n", encoding="utf-8")
     _git(wt, "add", "-A")
-    _git(wt, "commit", "-m", "feat(calc): AC-01 verified")
+    _git(wt, "commit", "-m", "feat(calc): implement AC-01")
     w_sha = _git(wt, "rev-parse", "HEAD")
-
-    _write_json(
-        run_dir / "static_gate.json",
-        {
-            "schema_version": 1,
-            "task_id": "T-GEN-1",
-            "stage": "post_commit",
-            "commit_sha": w_sha,
-            "dep_manifest_sha256": "sha256:" + "0" * 64,
-            "harness_lock_valid": True,
-            "outer_fence_valid": True,
-            "status": "PASS",
-            "tiers": {},
-            "violations": [],
-            "suppression_directives_found": 0,
-        },
-    )
-    fsm_transition(repo, "T-GEN-1", Transition("AADR04_EXEC_LOOP", "AADR05_KERNEL_PROOF", 0, {"hitl1_locked": True}))
-    proof = run_verify_full(wt, "calc", FullOptions(target_unit_path=str(wt / "src"), task_id="T-GEN-1", commit_sha=w_sha))
+    assert cli_main(["fsm", "resume", task_id, "--json"]) == 10
+    assert StateStore.from_repo(repo).get_task(task_id)["state"] == "AADR05_KERNEL_PROOF"
+    assert cli_main(["fsm", "resume", task_id, "--json"]) == 10
+    proof = json.loads((run_dir / "proof_state.json").read_text(encoding="utf-8"))
     assert proof["status"] == "PROVED"
-
+    assert "tests/test_calc.py::test_add" in proof["quantitative_proof"]["passed_test_nodes"]
     proof_sha = "sha256:" + hashlib.sha256((run_dir / "proof_state.json").read_bytes()).hexdigest()
     _write_json(
         run_dir / "qa_review.post_code.r1.json",
         {
-            "schema_version": 1,
-            "task_id": "T-GEN-1",
-            "phase": "post_code",
-            "qa_round": 1,
-            "reviewer_skill": "adversarial-review",
-            "ac_contract_sha256": ac_sha,
-            "spec_bundle_sha256": None,
-            "commit_sha": w_sha,
-            "proof_state_sha256": proof_sha,
-            "edge_cases_added": [],
-            "findings": [],
-            "blocking_count": 0,
-            "qa_edge_cases_checked": None,
-            "status": "PASS",
+            "schema_version": 1, "task_id": task_id, "phase": "post_code", "qa_round": 1,
+            "isolation_mode": "test_signed_fixture", "blocking_count": 0, "qa_edge_cases_checked": None,
+            "status": "PASS", "findings": [], "edge_cases_added": [], "ac_contract_sha256": ac_sha,
+            "spec_bundle_sha256": None, "commit_sha": w_sha, "proof_state_sha256": proof_sha,
         },
     )
-    fsm_transition(repo, "T-GEN-1", Transition("AADR05_KERNEL_PROOF", "AADR06_WAIT_REVIEW", 0, {"hitl1_locked": True, "proved": True}))
-    render_review_report(repo, "T-GEN-1", "calc")
-    record_review_decision(
+    assert cli_main(["fsm", "resume", task_id, "--json"]) == 10
+    assert StateStore.from_repo(repo).get_task(task_id)["state"] == "AADR06_WAIT_REVIEW"
+
+    record = record_review_decision(
         repo,
         ReviewDecisionInput(
-            task_id="T-GEN-1",
-            target_unit="calc",
-            decision="APPROVED",
-            release_approved=True,
-            approved_target_version="0.0.0",
-            decided_by="@human",
-            signer_fn=lambda _p: b"sig",
+            task_id=task_id, target_unit="calc", decision="APPROVED", release_approved=True,
+            approved_target_version="0.0.0", manual_test_completed=True,
+            decided_by="alice", sign_key_path=key_path,
         ),
     )
-
-    res = execute_merge_train(repo, "T-GEN-1", MergeOpts(default_branch="main", target_env="staging", target_unit_path="src"))
-    assert res["status"] == "DONE"
-    assert res["merged_main_sha"] is not None
-    assert res["release_commit_sha"] is None
-    assert StateStore.from_repo(repo).get_task("T-GEN-1")["state"] == "DONE"
+    assert record["exit_code"] == 0, record
+    assert cli_main(["fsm", "resume", task_id, "--json"]) == 0
+    assert StateStore.from_repo(repo).get_task(task_id)["state"] == "DONE"
+    assert cli_main(["fsm", "resume", task_id, "--json"]) == 0
+    assert validate_trace(run_dir / "fsm_trace.jsonl", REPO_ROOT, complete=True) == []
+    fingerprint = canonical_sha256(_m2_arch_inputs(repo, load_enabled_plugins(repo)))
+    receipt = m2_public_trace_record(repo, task_id, fingerprint)
+    assert receipt["path"] == f".harness/runs/{task_id}/fsm_trace.jsonl"
+    assert StateStore.from_repo(repo).find_task_for_unit("calc") is None
     assert not any(m.startswith("odoo") or "odoo_stack" in m for m in sys.modules)

@@ -13,7 +13,10 @@ from typing import Any
 import yaml
 from jsonschema import Draft202012Validator
 
+from harness.core.fsm.engine import validate_qa_review_round
+from harness.core.fsm.store import resolve_harness_dir
 from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
+from harness.core.validate_contract import verify_ssh_sig
 
 
 def _sha256_file(path: Path) -> str:
@@ -68,35 +71,23 @@ def collect_lock_artifacts(unit: str, repo_root: Path, contract: dict[str, Any])
 
 def _sign_lock_file(lock_path: Path, sig_path: Path, approved_by: str) -> None:
     ssh_key = os.environ.get("ODOO_HARNESS_SSH_KEY")
-    if ssh_key and Path(ssh_key).is_file():
-        subprocess.run(
-            ["ssh-keygen", "-Y", "sign", "-f", ssh_key, "-n", "odoo-harness-spec", str(lock_path)],
-            check=True,
-            capture_output=True,
-            timeout=10,
-        )
-        return
-    digest = _sha256_file(lock_path)
-    envelope = f"odoo-harness-spec\nprincipal:{approved_by}\npayload:{digest}\n"
-    sig_path.write_text(envelope, encoding="utf-8", newline="\n")
+    if not ssh_key or not Path(ssh_key).is_file():
+        raise ValueError("HITL-1 requires ODOO_HARNESS_SSH_KEY for an authorized SSH signature")
+    sig_path.unlink(missing_ok=True)
+    subprocess.run(
+        ["ssh-keygen", "-Y", "sign", "-f", ssh_key, "-n", "odoo-harness-spec", str(lock_path)],
+        check=True,
+        capture_output=True,
+        timeout=10,
+    )
+    if not sig_path.is_file():
+        raise ValueError("ssh-keygen did not create approval_lock.json.sig")
 
 
 def _verify_sig_file(lock_path: Path, sig_path: Path, repo_root: Path, approved_by: str) -> bool:
-    if not sig_path.is_file():
-        return False
-    allowed = repo_root / ".github" / "allowed_signers"
-    sig_text = sig_path.read_text(encoding="utf-8", errors="replace")
-    if "-----BEGIN SSH SIGNATURE-----" in sig_text and allowed.is_file():
-        proc = subprocess.run(
-            ["ssh-keygen", "-Y", "verify", "-f", str(allowed), "-I", approved_by, "-n", "odoo-harness-spec", "-s", str(sig_path)],
-            input=lock_path.read_bytes(),
-            check=False,
-            capture_output=True,
-            timeout=10,
-        )
-        return proc.returncode == 0
-    expected = f"odoo-harness-spec\nprincipal:{approved_by}\npayload:{_sha256_file(lock_path)}\n"
-    return sig_text == expected
+    return sig_path.is_file() and not verify_ssh_sig(
+        lock_path, "odoo-harness-spec", repo_root / ".github" / "allowed_signers", approved_by,
+    )
 
 
 def write_approval_lock(
@@ -116,7 +107,8 @@ def write_approval_lock(
 
     qa_sha: str | None = None
     if _has_qa_hook(root):
-        rdir = run_dir or (root / ".harness" / "runs" / task_id)
+        shared_run = resolve_harness_dir(root) / "runs" / task_id
+        rdir = run_dir or shared_run
         matches = sorted(rdir.glob("qa_review.pre_tdd.r*.json"))
         if not matches:
             raise ValueError(f"QAReview hook is registered but no qa_review.pre_tdd.r<N>.json found in {rdir}")
@@ -125,6 +117,11 @@ def write_approval_lock(
         if qa_data.get("status") != "PASS" or int(qa_data.get("blocking_count", 1)) != 0 or qa_data.get("ac_contract_sha256") != ac_sha:
             raise ValueError("Latest qa_review.pre_tdd must PASS with 0 blockers and exact ac_contract_sha256")
         qa_sha = _sha256_file(latest)
+        if rdir.resolve() == shared_run.resolve():
+            qa = validate_qa_review_round(root, task_id, "pre_tdd", ac_path=ac_path)
+            if qa["status"] != "PASS":
+                raise ValueError("Invalid pre-TDD review: " + "; ".join(qa["errors"]))
+            qa_sha = qa["qa_sha256"]
 
     lock_payload: dict[str, Any] = {
         "schema_version": 1,
@@ -139,7 +136,12 @@ def write_approval_lock(
     lock_path = spec_dir / "approval_lock.json"
     sig_path = spec_dir / "approval_lock.json.sig"
     lock_path.write_text(json.dumps(lock_payload, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
-    _sign_lock_file(lock_path, sig_path, approved_by)
+    try:
+        _sign_lock_file(lock_path, sig_path, approved_by)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        lock_path.unlink(missing_ok=True)
+        sig_path.unlink(missing_ok=True)
+        raise
     return lock_payload
 
 

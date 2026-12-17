@@ -127,11 +127,10 @@ def _utc_now() -> str:
 def resolve_harness_dir(repo_root: Path) -> Path:
     """Resolve <git-common-dir>/.harness for shared main/worktree state."""
     root = repo_root.resolve()
-    probe = root if root.is_dir() else root.parent
-    if probe.is_dir():
+    if (root / ".git").exists():
         proc = subprocess.run(
             ["git", "rev-parse", "--git-common-dir"],
-            cwd=str(probe),
+            cwd=str(root),
             check=False,
             capture_output=True,
             text=True,
@@ -140,7 +139,7 @@ def resolve_harness_dir(repo_root: Path) -> Path:
         if proc.returncode == 0 and proc.stdout.strip():
             common = Path(proc.stdout.strip())
             if not common.is_absolute():
-                common = (probe / common).resolve()
+                common = (root / common).resolve()
             else:
                 common = common.resolve()
             return common.parent / ".harness"
@@ -217,6 +216,29 @@ class StateStore:
             row = conn.execute("SELECT * FROM tasks WHERE task_id = ?", (task_id,)).fetchone()
             return dict(row) if row is not None else None
 
+    def claim_new_task(self, task_id: str, target_unit: str, **fields: Any) -> None:
+        """Reserve a task and scope before creating its Git worktree."""
+        with self._tx() as conn:
+            key = f"unit:{target_unit}"
+            owner = conn.execute("SELECT task_id FROM scope_locks WHERE scope_key = ?", (key,)).fetchone()
+            if owner is not None:
+                raise ScopeLockConflictError(f"{key} is locked by {owner['task_id']}")
+            if conn.execute("SELECT 1 FROM tasks WHERE task_id = ?", (task_id,)).fetchone():
+                raise ScopeLockConflictError(f"Task already exists: {task_id}")
+            conn.execute(INSERT_TASK_SQL, {**TASK_DEFAULTS, **fields, "task_id": task_id, "target_unit": target_unit})
+            conn.execute(
+                "INSERT INTO scope_locks (scope_key, task_id, lock_kind, acquired_at) VALUES (?, ?, 'unit', ?)",
+                (key, task_id, _utc_now()),
+            )
+
+    def cancel_unstarted_task(self, task_id: str, target_unit: str) -> None:
+        """Clear reservations after Git fails before the first transition."""
+        with self._tx() as conn:
+            row = conn.execute("SELECT state FROM tasks WHERE task_id = ?", (task_id,)).fetchone()
+            if row is not None and row["state"] == "INIT":
+                conn.execute("DELETE FROM scope_locks WHERE scope_key = ? AND task_id = ?", (f"unit:{target_unit}", task_id))
+                conn.execute("DELETE FROM tasks WHERE task_id = ?", (task_id,))
+
     def update_task(self, task_id: str, **updates: Any) -> dict[str, Any]:
         """Update whitelisted columns on an existing task row."""
         unknown = set(updates) - set(UPDATABLE_TASK_COLS)
@@ -277,6 +299,22 @@ class StateStore:
                 (task_id, edge.from_state, edge.to_state, edge.exit_code, snap, _utc_now()),
             )
             return int(cur.lastrowid or 0)
+
+    def advance_task(self, task_id: str, edge: Transition) -> None:
+        """Persist the transition and task state atomically."""
+        snapshot = json.dumps(edge.guard_snapshot or {}, sort_keys=True)
+        with self._tx() as conn:
+            row = conn.execute("SELECT * FROM tasks WHERE task_id = ?", (task_id,)).fetchone()
+            if row is None or row["state"] != edge.from_state:
+                raise ScopeLockConflictError(f"Task {task_id} no longer at {edge.from_state}")
+            updates = {**dict(row), "state": edge.to_state}
+            if edge.to_state not in {"CIRCUIT_OPEN", "TAMPER_ABORT", "DONE", "ABORTED"}:
+                updates["last_active_state"] = edge.to_state
+            conn.execute(UPDATE_TASK_SQL, updates)
+            conn.execute(
+                "INSERT INTO transitions (task_id, from_state, to_state, exit_code, guard_snapshot_json, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (task_id, edge.from_state, edge.to_state, edge.exit_code, snapshot, _utc_now()),
+            )
 
     def list_transitions(self, task_id: str) -> list[dict[str, Any]]:
         """List transitions for task_id ordered by id ascending."""

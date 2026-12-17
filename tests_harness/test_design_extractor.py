@@ -27,6 +27,16 @@ def _load_de() -> Any:
     return mod
 
 
+def _configure_ssh_signing(root: Path, tmp_path: Path, principal: str, monkeypatch: Any) -> None:
+    key_path = tmp_path / "design_key"
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key_path)], check=True)
+    public_key = key_path.with_suffix(".pub").read_text(encoding="utf-8").split()
+    allowed = root / ".github" / "allowed_signers"
+    allowed.parent.mkdir(parents=True, exist_ok=True)
+    allowed.write_text(f"{principal} {public_key[0]} {public_key[1]}\n", encoding="utf-8")
+    monkeypatch.setenv("ODOO_HARNESS_SSH_KEY", str(key_path))
+
+
 def _seed_base(root: Path, *, community_color: str = "#71639e", enterprise_color: str = "#714B67") -> None:
     web_src = root / "01_base" / "community" / "addons" / "web" / "static" / "src"
     (web_src / "scss").mkdir(parents=True, exist_ok=True)
@@ -126,13 +136,14 @@ def test_ac04_xml_only_and_none_skip_aadr02(tmp_path: Path) -> None:
     assert rc == 1
 
 
-def test_ac05_ac06_preserves_drifts_and_hitl2_sign_and_validate(tmp_path: Path) -> None:
+def test_ac05_ac06_preserves_drifts_and_hitl2_sign_and_validate(tmp_path: Path, monkeypatch: Any) -> None:
     """AADR-02:AC-05/06: Preserve matching contract, refuse dirty OpenDesign drift (exit 10), HITL-2 sign & validate."""
     de = _load_de()
     reg = load_schema_registry(REPO_ROOT)
     root = tmp_path / "repo"
     _seed_base(root)
     _seed_unit(root, "mod_owl", "owl_scss")
+    _configure_ssh_signing(root, tmp_path, "phancaoquy", monkeypatch)
 
     # Initial generation for owl_scss
     res = de.run_aadr02({"repo_root": str(root), "target_unit": "mod_owl"})
@@ -168,6 +179,8 @@ def test_ac05_ac06_preserves_drifts_and_hitl2_sign_and_validate(tmp_path: Path) 
     assert de.cli_approve_design(["mod_owl", "--repo-root", str(root), "--tid", "T-201", "--by", "phancaoquy"]) == 0
     sig_path = wt / "docs" / "02_specs" / "mod_owl" / "design_contract.json.sig"
     assert sig_path.is_file()
+    (wt / ".github").mkdir(parents=True, exist_ok=True)
+    (wt / ".github" / "allowed_signers").write_bytes((root / ".github" / "allowed_signers").read_bytes())
     assert not (root / "docs" / "06_project" / "approvals.jsonl").exists()
     assert de.run_design_validate({"repo_root": str(wt), "target_unit": "mod_owl"})["exit_code"] == 0
 
