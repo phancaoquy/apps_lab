@@ -7,6 +7,6 @@
    - `slice:views_actions` -> `views/**`, `data/**`, `report/**`
    - `slice:owl` -> `static/src/**`, `static/tests/**`
    - `slice:integration` -> `tests/**`
-3. **Hard Handback Edge**: A Peer handback MUST include `uv run odoo-harness verify <module> --scoped --fail-fast --format=goal` with `status == "PASS"` (`remaining_goals == 0`). Agent self-claims without a passing kernel check run are rejected.
+3. **Hard Handback Edge**: A Peer handback MUST include `uv run odoo-harness verify <module> --scoped --fail-fast --format goal` with `status == "PASS"` (`remaining_goals == 0`). Agent self-claims without a passing kernel check run are rejected.
 4. **Automatic Review Invalidation**: Any code or diff change inside an addon invalidates prior Peer reviews for that scope and triggers `uv run odoo-harness impact --json` to recompute required gates.
 5. **Debug Lock (`bugfix` / `CR`)**: Bugfix Peers MUST confirm a failing `RED` repro via `odoo-harness debug repro` and AC-aligned `debug propose` before modifying production files under `02_modules/`.

@@ -47,7 +47,7 @@ def _copy_minimal_harness(repo: Path, *, enable_i18n: bool) -> None:
 
 
 def test_ac10_manifest_schemas_z3_and_optional_disable(tmp_path: Path) -> None:
-    """AC-10 & SKILL-GOV-003/004: Manifest, 18 schemas, Z3 policy UNSAT when enabled; clean without it."""
+    """AC-10 & SKILL-GOV-003/004: Manifest, 19 schemas with S3, Z3 policy UNSAT when enabled; clean without it."""
     default_cfg = yaml.safe_load((REPO_ROOT / "harness" / "config.yaml").read_text(encoding="utf-8"))
     assert "odoo-i18n" not in default_cfg["enabled_plugins"]
     assert scan_core_imports(REPO_ROOT) == []
@@ -57,7 +57,7 @@ def test_ac10_manifest_schemas_z3_and_optional_disable(tmp_path: Path) -> None:
     _copy_minimal_harness(repo, enable_i18n=True)
     plugins = load_enabled_plugins(repo)
     assert "odoo-i18n" in {p.plugin_id for p in plugins}
-    assert len(load_schema_registry(repo, plugins)) == 18
+    assert len(load_schema_registry(repo, plugins)) == 19
 
     # Verify ordering >= 30 on shared hooks so odoo-i18n never preempts odoo-stack (PLUG-001).
     for ev in ("VerifyFast", "VerifyFull", "ReviewRender", "EndOfTask"):

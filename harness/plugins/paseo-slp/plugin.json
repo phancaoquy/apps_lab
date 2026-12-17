@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "paseo-slp",
+  "version": "0.1.0",
+  "kind": "execution",
+  "requires_stage2": false,
+  "cli_commands": [
+    {
+      "subcommand": "slp",
+      "entrypoint": "scripts/plan.py:main",
+      "description": "Preview peer assignments without starting workers"
+    }
+  ]
+}

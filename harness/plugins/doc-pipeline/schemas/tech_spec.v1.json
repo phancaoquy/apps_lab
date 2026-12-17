@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "S3 Technical and User Draft Input",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "target_unit", "review_status", "draft_paths", "sources"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "target_unit": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+    "review_status": {"const": "pending_human"},
+    "draft_paths": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["technical", "user_guide"],
+      "properties": {
+        "technical": {"type": "string", "minLength": 1},
+        "user_guide": {"type": "string", "minLength": 1}
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "symbol", "ac_refs", "technical_note", "user_note"],
+        "properties": {
+          "path": {"type": "string", "minLength": 1},
+          "symbol": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_.]*$"},
+          "ac_refs": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"type": "string", "pattern": "^AC-[0-9]{2,}$"}
+          },
+          "technical_note": {"type": "string", "minLength": 1, "maxLength": 2000},
+          "user_note": {"type": "string", "minLength": 1, "maxLength": 2000}
+        }
+      }
+    }
+  }
+}

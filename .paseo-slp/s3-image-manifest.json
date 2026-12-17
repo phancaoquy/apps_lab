@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "base_image_tag": "node:22-bookworm-slim",
+  "base_repo_digest": "node@sha256:7d44e1134e45410e9d513b5b0ca605e0d5b2140eee40fcf77e85f3dded87e4ce",
+  "worker_image_id": "sha256:b8f079032ed1140bf8cec356db963f2f60c21c776aba4d307b47ca6239caabb5",
+  "host_paseo_cli": "@getpaseo/cli@0.20.3",
+  "worker_cli_spec": "@openai/codex@0.155.1",
+  "status": "CODEX_EDITED_PEER_SCOPED_VERIFY_AND_DRAFTS_PROVED"
+}

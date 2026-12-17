@@ -183,7 +183,7 @@ def test_ac10_debug_repro_preseal_blocks_hygiene_violations(tmp_path: Path) -> N
     root, unit = _make_addon(tmp_path)
     (root / "harness" / "plugins" / "odoo-stack" / "checks").mkdir(parents=True)
     shutil.copy2(REPO_ROOT / "harness" / "config.yaml", root / "harness" / "config.yaml")
-    for p in ("verifiers", "dev-pipeline", "ba-pipeline", "deploy-harden"):
+    for p in ("verifiers", "dev-pipeline", "ba-pipeline", "deploy-harden", "paseo-slp", "doc-pipeline"):
         shutil.copytree(REPO_ROOT / "harness" / "plugins" / p, root / "harness" / "plugins" / p)
     shutil.copytree(REPO_ROOT / "harness" / "plugins" / "odoo-stack", root / "harness" / "plugins" / "odoo-stack", dirs_exist_ok=True)
     (unit / "models" / "calc.py").write_text("def sub(a: int, b: int) -> int:\n    return a + b\n", encoding="utf-8")

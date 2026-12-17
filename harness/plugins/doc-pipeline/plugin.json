@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "doc-pipeline",
+  "version": "0.1.0",
+  "kind": "execution",
+  "requires_stage2": false,
+  "schemas": ["schemas/tech_spec.v1.json"],
+  "cli_commands": [
+    {
+      "subcommand": "doc-draft",
+      "entrypoint": "scripts/draft.py:main",
+      "description": "Build grounded technical and user guide drafts for human review"
+    }
+  ]
+}

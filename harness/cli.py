@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -819,6 +820,9 @@ def _cmd_approve(args: argparse.Namespace) -> int:
             kind=getattr(args, "kind", None),
             note=getattr(args, "note", None),
             force=bool(getattr(args, "force", False)),
+            task_id=getattr(args, "tid", None),
+            m2_evidence_path=Path(args.m2_evidence) if getattr(args, "m2_evidence", None) else None,
+            m3_evidence_path=Path(args.m3_evidence) if getattr(args, "m3_evidence", None) else None,
         )
     except ValueError as exc:
         if getattr(args, "json_output", False):
@@ -854,19 +858,121 @@ def _cmd_sync_skills(args: argparse.Namespace) -> int:
 
 def _cmd_verify_arch(args: argparse.Namespace) -> int:
     """Run enabled Phase 0 formal verifier plugins (tla_tlc, cedar_policy, z3_smt)."""
+    from harness.checks.memory_lock import (
+        _m2_arch_inputs,
+        _m3_arch_inputs,
+        _m2_schema_hashes,
+        _m3_runtime_receipts,
+        _sha256_file,
+        canonical_sha256,
+        m2_public_trace_record,
+        validate_m2_acceptance_evidence,
+        validate_m3_acceptance_evidence,
+    )
+    from harness.core.fsm.store import resolve_harness_dir
+    from harness.core.plugin_loader import load_enabled_plugins
+    from harness.core.validate_contract import load_schema_registry
     from harness.plugins.verifiers.cedar_policy import run as cedar_run
     from harness.plugins.verifiers.tla_tlc import run as tla_run
     from harness.plugins.verifiers.z3_smt import run as z3_run
 
+    root = get_repo_root()
     runners = {"tla_tlc": tla_run.main, "cedar_policy": cedar_run.main, "z3_smt": z3_run.main}
     targets = list(runners.keys()) if args.verifier == "all" else [args.verifier]
     mode = "sabotage" if args.sabotage else "arch"
     fmt = args.output_format if args.output_format in {"goal", "json"} else "goal"
     overall = 0
+    evidence_dir = Path(args.evidence_dir).resolve() if args.evidence_dir else None
+    task_id = args.trace_task_id
+    milestone = getattr(args, "milestone", "M2")
+    if evidence_dir:
+        runs_root = (resolve_harness_dir(root) / "runs").resolve()
+        if not evidence_dir.is_relative_to(runs_root):
+            print("Milestone evidence requires an --evidence-dir under .harness/runs/.", file=sys.stderr)
+            return 2
+        if args.sabotage or args.verifier != "all":
+            print("Milestone evidence requires an architecture run of all three verifiers.", file=sys.stderr)
+            return 2
+        if milestone == "M2" and (not task_id or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", task_id)):
+            print("M2 evidence requires --trace-task-id.", file=sys.stderr)
+            return 2
+        if milestone == "M3" and task_id:
+            print("M3 evidence uses live S3 receipts; omit --trace-task-id.", file=sys.stderr)
+            return 2
+    plugins = load_enabled_plugins(root)
+    before_inputs = (
+        (_m2_arch_inputs if milestone == "M2" else _m3_arch_inputs)(root, plugins)
+        if evidence_dir and not args.sabotage else None
+    )
+    initial_trace = None
+    if evidence_dir and milestone == "M2":
+        try:
+            initial_trace = m2_public_trace_record(root, task_id, canonical_sha256(before_inputs))
+        except (OSError, ValueError) as exc:
+            print(f"M2 evidence blocked: {exc}", file=sys.stderr)
+            return 1
+    results: list[dict[str, object]] = []
     for vid in targets:
-        rc = runners[vid](["--mode", mode, "--task-id", f"ARCH-{vid}", "--format", fmt])
+        result_path = evidence_dir / f"{vid}.json" if evidence_dir and not args.sabotage else None
+        argv = ["--mode", mode, "--task-id", f"ARCH-{vid}", "--format", fmt]
+        if result_path:
+            argv.extend(["--output", str(result_path), "--log-dir", str(evidence_dir)])
+        rc = runners[vid](argv)
         if rc != 0:
             overall = rc
+        if result_path:
+            try:
+                result = json.loads(result_path.read_text(encoding="utf-8"))
+                result["arch_inputs_sha256"] = canonical_sha256(before_inputs)
+                result_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+                results.append({"plugin_id": vid, "path": result_path.relative_to(root).as_posix(), "status": result.get("status"), "exit_code": result.get("exit_code"), "sha256": _sha256_file(result_path)})
+            except (OSError, ValueError):
+                overall = 1
+    if evidence_dir and not args.sabotage and overall == 0 and len(results) == 3:
+        after_inputs = (_m2_arch_inputs if milestone == "M2" else _m3_arch_inputs)(root, plugins)
+        if before_inputs != after_inputs:
+            print("Milestone evidence blocked: candidate inputs changed during verification.", file=sys.stderr)
+            return 1
+        if milestone == "M2":
+            try:
+                trace = m2_public_trace_record(root, task_id, canonical_sha256(after_inputs))
+            except (OSError, ValueError) as exc:
+                print(f"M2 evidence blocked: {exc}", file=sys.stderr)
+                return 1
+            if initial_trace != trace:
+                print("M2 evidence blocked: trace changed during verification.", file=sys.stderr)
+                return 1
+        registry = load_schema_registry(root, plugins)
+        bundle = {
+            "schema_version": 1,
+            "milestone": milestone,
+            "formal_mode": "arch",
+            "active_plugins": sorted(plugin.plugin_id for plugin in plugins),
+            "arch_inputs": after_inputs,
+            "arch_inputs_sha256": canonical_sha256(after_inputs),
+            "schema_inventory": {"ids": sorted(registry), "files": _m2_schema_hashes(root, plugins)},
+            "verifiers": results,
+        }
+        if milestone == "M2":
+            bundle.update({"trace_mode": "complete", "trace_task_id": task_id, "traces": [trace]})
+        else:
+            try:
+                bundle["runtime_receipts"] = _m3_runtime_receipts(root)
+            except (OSError, ValueError) as exc:
+                print(f"M3 evidence blocked: {exc}", file=sys.stderr)
+                return 1
+        evidence_dir.mkdir(parents=True, exist_ok=True)
+        temporary = evidence_dir / f"{milestone.lower()}_evidence.pending.json"
+        temporary.write_text(json.dumps(bundle, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+        try:
+            validator = validate_m2_acceptance_evidence if milestone == "M2" else validate_m3_acceptance_evidence
+            validator(root, temporary)
+            temporary.replace(evidence_dir / f"{milestone.lower()}_evidence.json")
+        except (OSError, ValueError) as exc:
+            print(f"{milestone} evidence blocked: {exc}", file=sys.stderr)
+            return 1
+        finally:
+            temporary.unlink(missing_ok=True)
     return overall
 
 
@@ -1669,6 +1775,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_app.add_argument("--note", default=None, help="Optional approval note")
     p_app.add_argument("--force", action="store_true", help="Force recording re-approval")
+    p_app.add_argument("--m2-evidence", default=None, help="Evidence bundle required to record M2 acceptance")
+    p_app.add_argument("--m3-evidence", default=None, help="Evidence bundle required to record M3 acceptance")
     p_app.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_app.set_defaults(func=_cmd_approve)
 
@@ -1684,6 +1792,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="Verifier plugin to run",
     )
     p_va.add_argument("--sabotage", action="store_true", help="Run sabotage regression check")
+    p_va.add_argument("--evidence-dir", default=None, help="Write M2 formal results and evidence bundle to this run directory")
+    p_va.add_argument("--trace-task-id", default=None, help="Task ID for a complete lifecycle trace when writing M2 evidence")
+    p_va.add_argument("--milestone", choices=["M2", "M3"], default="M2", help="Milestone evidence profile")
     p_va.add_argument("--format", dest="output_format", choices=["goal", "json", "text"], default="goal")
     p_va.set_defaults(func=_cmd_verify_arch)
 
