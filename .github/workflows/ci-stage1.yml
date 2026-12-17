@@ -32,8 +32,29 @@ jobs:
       - name: Install Python toolchain
         run: uv sync --frozen
 
+      - name: Resolve Odoo series
+        id: odoo-series
+        run: |
+          series="$(uv run python -c 'from harness.standards import detect_project_odoo_version; from harness.core.plugin_loader import load_enabled_plugins; from pathlib import Path; root = Path.cwd(); print(detect_project_odoo_version(root).version if any(p.plugin_id == "odoo-stack" for p in load_enabled_plugins(root)) else "")')"
+          echo "series=$series" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout version-matched Odoo Community source
+        if: steps.odoo-series.outputs.series != ''
+        uses: actions/checkout@v4
+        with:
+          repository: odoo/odoo
+          ref: ${{ steps.odoo-series.outputs.series }}
+          path: 01_base/community
+          fetch-depth: 1
+
       - name: Install Node linters
         run: npm ci
 
       - name: Run unified Stage 1 premerge gate
         run: uv run odoo-harness premerge ${{ github.event_name == 'pull_request' && format('--pr-base origin/{0}', github.base_ref) || '' }}
+
+      - name: Reconcile Odoo skills against all three sources
+        if: steps.odoo-series.outputs.series != ''
+        env:
+          ODOO_SKILL_CI_SERIES: ${{ steps.odoo-series.outputs.series }}
+        run: uv run python harness/plugins/odoo-stack/scripts/reconcile_skills.py --repo-root . --series "$ODOO_SKILL_CI_SERIES" --require-sources --json

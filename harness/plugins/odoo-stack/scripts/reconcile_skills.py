@@ -16,6 +16,7 @@ import yaml
 
 from harness.core.skill_governance import validate_skill_dir
 from harness.standards import detect_project_odoo_version
+from harness.standards.detector import _detect_from_release_py
 
 _PLACEHOLDER_PREFIXES = ("my.", "my_", "example.", "example_", "demo.", "demo_", "custom.", "custom_", "test.", "test_", "x_")
 _ODOO_ENV_RE = re.compile(r"\$ODOO_[A-Z0-9_]+")
@@ -34,19 +35,25 @@ class _GroundingSources:
     known_models: frozenset[str]
     known_addons: frozenset[str]
     odoo_subpkgs: frozenset[str]
+    identities: dict[str, str]
 
 
-def _load_sources(repo_root: Path, series: str | None) -> _GroundingSources:
+def _load_sources(repo_root: Path, series: str | None, *, require_all: bool = False) -> _GroundingSources:
     root = repo_root.resolve()
     active = series or detect_project_odoo_version(root).version
     prof_path = root / "harness" / "standards" / "versions" / active / "profile.yaml"
-    profile = yaml.safe_load(prof_path.read_text(encoding="utf-8")) if prof_path.is_file() else {}
+    if require_all and not prof_path.is_file():
+        raise FileNotFoundError(f"Required Odoo profile is missing: {prof_path}")
+    profile_bytes = prof_path.read_bytes() if prof_path.is_file() else b""
+    profile = yaml.safe_load(profile_bytes.decode("utf-8")) if profile_bytes else {}
     models: set[str] = set()
     addons: set[str] = set()
     idx_path = root / "harness" / "data" / f"odoo_{active}_core_index.json.gz"
-    if idx_path.is_file():
-        with gzip.open(idx_path, "rt", encoding="utf-8") as fh:
-            data = json.load(fh)
+    if require_all and not idx_path.is_file():
+        raise FileNotFoundError(f"Required Odoo core index is missing: {idx_path}")
+    index_bytes = idx_path.read_bytes() if idx_path.is_file() else b""
+    if index_bytes:
+        data = json.loads(gzip.decompress(index_bytes))
         if isinstance(data, dict):
             addons.update(data.keys())
             for entry in data.values():
@@ -54,6 +61,12 @@ def _load_sources(repo_root: Path, series: str | None) -> _GroundingSources:
                     models.update(str(m) for m in entry.get("models", []))
     subpkgs = set(_CORE_SUBPKGS)
     odoo_dir = root / "01_base" / "community" / "odoo"
+    if require_all and not (odoo_dir / "release.py").is_file():
+        raise FileNotFoundError(f"Required Odoo source checkout is missing: {odoo_dir}")
+    if require_all:
+        checkout_series, _ = _detect_from_release_py(odoo_dir.parent)
+        if checkout_series != active or str((profile or {}).get("odoo_version")) != active:
+            raise ValueError(f"Odoo source or profile version does not match requested series {active}")
     if odoo_dir.is_dir():
         for item in odoo_dir.iterdir():
             if item.is_dir() or item.suffix == ".py":
@@ -61,7 +74,27 @@ def _load_sources(repo_root: Path, series: str | None) -> _GroundingSources:
     for base_addons in (root / "01_base" / "community" / "addons", odoo_dir / "addons", root / "01_base" / "enterprise"):
         if base_addons.is_dir():
             addons.update(d.name for d in base_addons.iterdir() if d.is_dir())
-    return _GroundingSources(active, profile or {}, frozenset(models), frozenset(addons), frozenset(subpkgs))
+    if require_all and (not models or not addons):
+        raise ValueError(f"Odoo sources contain no model or addon inventory for {active}")
+    base_identity = "missing"
+    if (odoo_dir / "release.py").is_file():
+        import subprocess
+
+        checkout = odoo_dir.parent
+        if require_all and not (checkout / ".git").exists():
+            raise ValueError(f"Odoo source does not have its own Git checkout: {checkout}")
+        proc = subprocess.run(["git", "-C", str(checkout), "rev-parse", "HEAD"], capture_output=True, text=True, check=False)
+        if proc.returncode == 0:
+            base_identity = proc.stdout.strip()
+        elif require_all:
+            raise ValueError(f"Odoo source checkout has no readable Git revision: {odoo_dir}")
+    identities = {
+        "series": active,
+        "profile_sha256": hashlib.sha256(profile_bytes).hexdigest() if profile_bytes else "missing",
+        "core_index_sha256": hashlib.sha256(index_bytes).hexdigest() if index_bytes else "missing",
+        "odoo_source_revision": base_identity,
+    }
+    return _GroundingSources(active, profile or {}, frozenset(models), frozenset(addons), frozenset(subpkgs), identities)
 
 
 def _iter_fences(text: str) -> list[tuple[str, int, str]]:
@@ -144,11 +177,22 @@ def _scan_markdown(md_file: Path, rel_root: Path, src: _GroundingSources) -> lis
     return found
 
 
-def reconcile_skills(repo_root: Path, *, skills_dir: Path | None = None, series: str | None = None) -> dict[str, Any]:
+def reconcile_skills(
+    repo_root: Path, *, skills_dir: Path | None = None, series: str | None = None, require_sources: bool = False,
+) -> dict[str, Any]:
     """Reconcile odoo-stack skills directly against core_index, profile.yaml, and 01_base/."""
     root = repo_root.resolve()
     target_skills = (skills_dir or (root / "harness" / "plugins" / "odoo-stack" / "skills")).resolve()
-    src = _load_sources(root, series)
+    try:
+        src = _load_sources(root, series, require_all=require_sources)
+    except (OSError, ValueError, gzip.BadGzipFile, json.JSONDecodeError) as exc:
+        payload = {
+            "series": series or "unknown", "checked_files": 0,
+            "issues": [{"rule_id": "SKILL-GOV-005", "path": "harness/data", "message": str(exc)}],
+            "status": "FAIL", "source_identities": {},
+        }
+        payload["report_sha256"] = "sha256:" + hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
+        return payload
     issues: list[dict[str, str]] = []
     checked = 0
     for sdir in sorted(d for d in target_skills.iterdir() if d.is_dir()) if target_skills.is_dir() else []:
@@ -163,7 +207,10 @@ def reconcile_skills(repo_root: Path, *, skills_dir: Path | None = None, series:
             checked += 1
             issues.extend(_scan_markdown(md, target_skills, src))
     ordered = sorted(issues, key=lambda x: (x["path"], x["rule_id"], x["message"]))
-    core_payload = {"series": src.series, "checked_files": checked, "issues": ordered, "status": "FAIL" if ordered else "PASS"}
+    core_payload = {
+        "series": src.series, "checked_files": checked, "issues": ordered,
+        "status": "FAIL" if ordered else "PASS", "source_identities": src.identities,
+    }
     digest = "sha256:" + hashlib.sha256(json.dumps(core_payload, sort_keys=True).encode("utf-8")).hexdigest()
     return {**core_payload, "report_sha256": digest}
 
@@ -173,9 +220,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo-root", type=Path, default=Path("."))
     parser.add_argument("--skills-dir", type=Path, default=None)
     parser.add_argument("--series", default=None)
+    parser.add_argument("--require-sources", action="store_true")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
-    report = reconcile_skills(args.repo_root, skills_dir=args.skills_dir, series=args.series)
+    report = reconcile_skills(args.repo_root, skills_dir=args.skills_dir, series=args.series, require_sources=args.require_sources)
     if args.json:
         print(json.dumps(report, indent=2, sort_keys=True))
     return 0 if report["status"] == "PASS" else 1

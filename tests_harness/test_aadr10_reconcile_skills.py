@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,58 @@ def test_reconcile_skills_deterministic_and_zero_drift() -> None:
     assert rep1["issues"] == []
     assert rep1 == rep2
     assert rep1["report_sha256"] == rep2["report_sha256"]
+    assert set(rep1["source_identities"]) == {
+        "series", "profile_sha256", "core_index_sha256", "odoo_source_revision"
+    }
+
+
+def test_reconcile_skills_requires_all_sources_in_ci_mode(tmp_path: Path) -> None:
+    """The strict CI mode fails closed when the Odoo checkout or inventories are absent."""
+    mod = _load_reconcile()
+    root = tmp_path / "repo"
+    (root / "harness" / "standards" / "versions" / "19.0").mkdir(parents=True)
+    (root / "harness" / "standards" / "versions" / "19.0" / "profile.yaml").write_text("{}\n", encoding="utf-8")
+    (root / "harness" / "data").mkdir(parents=True)
+    with (root / "harness" / "data" / "odoo_19.0_core_index.json.gz").open("wb") as handle:
+        import gzip
+
+        handle.write(gzip.compress(b'{"base": {"models": ["res.users"]}}'))
+
+    report = mod.reconcile_skills(root, series="19.0", require_sources=True)
+    assert report["status"] == "FAIL"
+    assert "source checkout is missing" in report["issues"][0]["message"]
+
+
+def test_reconcile_skills_strict_report_binds_input_identities(tmp_path: Path) -> None:
+    """Strict reports bind hashes for the profile/index and the checked Odoo Git revision."""
+    mod = _load_reconcile()
+    for rel in (
+        "harness/standards/versions/19.0/profile.yaml",
+        "harness/data/odoo_19.0_core_index.json.gz",
+    ):
+        target = tmp_path / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO_ROOT / rel, target)
+    checkout = tmp_path / "01_base" / "community"
+    release = checkout / "odoo" / "release.py"
+    release.parent.mkdir(parents=True)
+    release.write_text("version_info = (19, 0, 0, 'final', 0)\n", encoding="utf-8")
+    subprocess.run(["git", "init"], cwd=checkout, check=True, capture_output=True)
+    subprocess.run(["git", "add", "odoo/release.py"], cwd=checkout, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "fixture"],
+        cwd=checkout, check=True, capture_output=True,
+    )
+    report = mod.reconcile_skills(tmp_path, series="19.0", require_sources=True)
+    assert report["status"] == "PASS", report["issues"]
+    assert report["source_identities"]["profile_sha256"] != "missing"
+    assert report["source_identities"]["core_index_sha256"] != "missing"
+    assert report["source_identities"]["odoo_source_revision"] != "missing"
+    assert mod.reconcile_skills(tmp_path, series="19.0", require_sources=True) == report
+    release.write_text("version_info = (18, 0, 0, 'final', 0)\n", encoding="utf-8")
+    wrong_series = mod.reconcile_skills(tmp_path, series="19.0", require_sources=True)
+    assert wrong_series["status"] == "FAIL"
+    assert "does not match requested series" in wrong_series["issues"][0]["message"]
 
 
 def test_reconcile_skills_fails_on_hallucinated_api_fence_or_dead_link(tmp_path: Path) -> None:
