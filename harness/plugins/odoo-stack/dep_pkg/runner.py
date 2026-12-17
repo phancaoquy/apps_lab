@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from harness.core.fsm.store import resolve_harness_dir
+
 
 def _pkg() -> Any:
     pkg_name = "_aadr03_dep_pkg"
@@ -63,6 +65,15 @@ def _build_dep_manifest_payload(ctx: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _write_dep_manifest(root: Path, task_id: str, result: dict[str, Any]) -> Path:
+    """Write dependency evidence to the Git-common task run directory."""
+    out_path = resolve_harness_dir(root) / "runs" / task_id / "dep_manifest.json"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    artifact = {key: value for key, value in result.items() if key != "exit_code"}
+    out_path.write_text(_pkg().canonical_json(artifact), encoding="utf-8", newline="\n")
+    return out_path
+
+
 def check_deps(repo_root: Path, target_unit: str, options: dict[str, Any] | None = None, **kwargs: Any) -> dict[str, Any]:
     """Run DEP-001..009 returning dep_manifest.v1.json-compliant dict + exit_code."""
     pkg = _pkg()
@@ -97,10 +108,7 @@ def check_deps(repo_root: Path, target_unit: str, options: dict[str, Any] | None
         {"task_id": task_id, "target_unit": target_unit, "lock_sha": lock_sha, "allowed_deps": allowed_deps, "tpaths": tpaths, "cycles": cycles, "layer_msgs": layer_msgs, "coup": coup, "drift_deps": drift_deps, "all_v": all_v, "role": role, "base_res": base_res, "depends": depends, "app_v": app_v, "ext_ok": ext_ok, "ext_bad": ext_bad}
     )
     if opts.get("write_artifact") and os.environ.get("ODOO_HARNESS_AGENT") != "1":
-        out_p = root / ".harness" / "runs" / task_id / "dep_manifest.json"
-        out_p.parent.mkdir(parents=True, exist_ok=True)
-        artifact = {k: v for k, v in result.items() if k != "exit_code"}
-        out_p.write_text(_pkg().canonical_json(artifact), encoding="utf-8", newline="\n")
+        _write_dep_manifest(root, task_id, result)
     return result
 
 

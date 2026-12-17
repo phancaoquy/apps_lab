@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -157,6 +158,37 @@ def test_ac01_ac02_ac07_ac08_clean_base_integrity_determinism_and_parse_err(tmp_
     r_bad = runner.check_deps(root, "sale_custom_x", task_id="T-bad")
     assert r_bad["exit_code"] == 2
     assert not (root / ".harness" / "runs" / "T-bad" / "dep_manifest.json").exists()
+
+
+def test_end_of_task_manifest_uses_shared_run_dir_from_linked_worktree(tmp_path: Path) -> None:
+    """EndOfTask writes dependency evidence where Full Tier reads it for linked worktrees."""
+    runner = _load_dep("runner")
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / "seed.txt").write_text("seed\n", encoding="utf-8")
+
+    def git(cwd: Path, *args: str) -> None:
+        proc = subprocess.run(["git", *args], cwd=cwd, check=False, capture_output=True, text=True, timeout=20)
+        assert proc.returncode == 0, proc.stderr
+
+    hooks = tmp_path / "empty-hooks"
+    hooks.mkdir()
+    git(root, "init", "-b", "main")
+    git(root, "config", "user.email", "test@example.com")
+    git(root, "config", "user.name", "Test")
+    git(root, "config", "core.hooksPath", str(hooks))
+    git(root, "add", "-A")
+    git(root, "commit", "-m", "seed dependency test repo")
+    worktree = root / ".worktrees" / "T-linked"
+    worktree.parent.mkdir(parents=True)
+    git(root, "worktree", "add", "-b", "fsm/T-linked", str(worktree))
+
+    result = {"task_id": "T-linked", "status": "PASS", "exit_code": 0}
+    artifact = runner._write_dep_manifest(worktree, "T-linked", result)
+    artifact = root / ".harness" / "runs" / "T-linked" / "dep_manifest.json"
+    assert artifact.is_file()
+    assert json.loads(artifact.read_text(encoding="utf-8")) == {"task_id": "T-linked", "status": "PASS"}
+    assert not (worktree / ".harness" / "runs" / "T-linked" / "dep_manifest.json").exists()
 
 
 def test_ac03_ac04_ac05_ac06_cycles_apps_custom_ext_deps_and_pretool(tmp_path: Path) -> None:

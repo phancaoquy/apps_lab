@@ -540,6 +540,7 @@ def run_runtime_gate(
     *,
     upgrade: bool = True,
     keep_db: bool = False,
+    test_tags: str | None = None,
     repo_root: Path | None = None,
 ) -> list[GateResult]:
     """Run Odoo Docker install + test-enable + optional upgrade verification."""
@@ -619,7 +620,7 @@ def run_runtime_gate(
             "-i",
             module_name,
             "--test-tags",
-            f"/{module_name}",
+            test_tags or f"/{module_name}",
             "--test-enable",
             "--stop-after-init",
             "--log-level=test",
@@ -698,7 +699,18 @@ def run_runtime_gate(
                 "-c",
                 f'DROP DATABASE IF EXISTS "{test_db}" WITH (FORCE);',
             ]
-            _run_cmd(drop_cmd, cwd=root, timeout=30)
+            drop_rc, drop_dur, drop_out, drop_err = _run_cmd(drop_cmd, cwd=root, timeout=30)
+            results.append(
+                GateResult(
+                    name="odoo19-database-cleanup",
+                    passed=drop_rc == 0,
+                    duration_s=drop_dur,
+                    command=drop_cmd,
+                    stdout=drop_out,
+                    stderr=drop_err,
+                    details={"test_db": test_db, "cleanup_confirmed": drop_rc == 0},
+                )
+            )
 
     return results
 

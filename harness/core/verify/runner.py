@@ -12,7 +12,7 @@ from typing import Any
 
 from harness.core.fsm.store import StateStore, resolve_harness_dir
 from harness.core.plugin_loader import has_hook, load_enabled_plugins, ordered_handlers
-from harness.core.validate_contract import load_schema_registry, validate_artifact
+from harness.core.validate_contract import load_schema_registry, sha256_file, validate_artifact
 from harness.core.verify.fast_tier import FastOptions, run_fast_tier
 from harness.core.verify.full_tier import FullOptions, run_full_tier
 
@@ -118,6 +118,14 @@ def validate_aadr05_proved(
 
     has_plugins = (root / "harness" / "config.yaml").is_file() and (root / "harness" / "plugins").is_dir()
     plugins = load_enabled_plugins(root) if has_plugins else []
+    if has_hook(plugins, "AADR-03"):
+        task_id = proof.get("task_id")
+        if not isinstance(task_id, str) or not task_id or Path(task_id).name != task_id:
+            errs.append("Kernel proof has an invalid task ID for dependency evidence")
+        else:
+            dep_path = resolve_harness_dir(root) / "runs" / task_id / "dep_manifest.json"
+            if not dep_path.is_file() or proof.get("dep_manifest_sha256") != sha256_file(dep_path):
+                errs.append("Missing or unbound dependency manifest for AADR-03")
     errs.extend(_check_acs_and_nodes(qp, contract))
     errs.extend(_check_ui_ux(qp.get("ui_ux_metrics"), contract, proof, has_hook(plugins, "VerifyEvidence")))
 

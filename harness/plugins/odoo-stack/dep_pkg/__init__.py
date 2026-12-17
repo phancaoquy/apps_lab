@@ -74,6 +74,8 @@ def sha256_file(path: Path) -> str:
 def resolve_primary_repo_root(repo_root: Path) -> Path:
     """Resolve primary repo root across worktrees via git rev-parse --git-common-dir."""
     root = repo_root.resolve()
+    if not (root / ".git").exists():
+        return root
     proc = subprocess.run(["git", "rev-parse", "--git-common-dir"], cwd=str(root), check=False, capture_output=True, text=True, encoding="utf-8")
     if proc.returncode == 0 and proc.stdout.strip():
         gdir = Path(proc.stdout.strip())

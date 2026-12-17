@@ -113,3 +113,50 @@ def test_ac06_ac11_golden_runner_strips_blackbox_and_redacts_expected(tmp_path: 
     assert "777777" not in json.dumps(res)
     assert validate_artifact(load_schema_registry(REPO_ROOT)["proof_state"], res) == []
     assert os.environ.get("ODOO_HARNESS_AGENT") != "1"
+
+
+def test_property_ac_without_measured_hypothesis_results_cannot_be_proved(tmp_path: Path) -> None:
+    root, _unit, w_sha = _setup_pure_unit(tmp_path)
+    contract_path = root / "docs" / "02_specs" / "calc_unit" / "ac_contract.json"
+    contract = json.loads(contract_path.read_text(encoding="utf-8"))
+    contract["acceptance_criteria"].append(
+        {"ac_id": "AC-03", "type": "property_invariant", "test_node": "tests/test_math.py::test_add"}
+    )
+    contract_path.write_text(json.dumps(contract), encoding="utf-8")
+
+    result = run_verify_full(
+        root,
+        "calc_unit",
+        FullOptions(target_unit_path="src/calc_unit", task_id="T-PROP"),
+    )
+
+    assert result["status"] == "FAIL"
+    assert result["active_goal"]["rule_id"] == "PROPERTY-EVIDENCE-MISSING"
+
+
+def test_property_evidence_is_attributed_to_each_locked_node(tmp_path: Path) -> None:
+    root, unit, _ = _setup_pure_unit(tmp_path)
+    spec = root / "docs" / "02_specs" / "calc_unit" / "ac_contract.json"
+    contract = json.loads(spec.read_text(encoding="utf-8"))
+    contract["acceptance_criteria"].append({
+        "ac_id": "AC-03", "type": "property_invariant", "test_node": "tests/test_math.py::test_identity",
+    })
+    spec.write_text(json.dumps(contract), encoding="utf-8")
+    tests = unit / "tests" / "test_math.py"
+    with tests.open("a", encoding="utf-8") as stream:
+        stream.write(
+            "\nfrom hypothesis import given, strategies as st\n"
+            "\n@given(st.integers())\ndef test_identity(value):\n"
+            "    assert add(value, 0) == value\n"
+        )
+    opts = FullOptions(target_unit_path="src/calc_unit", task_id="T-PROP")
+    result = run_verify_full(root, "calc_unit", opts)
+    assert result["status"] == "PROVED", result
+    assert result["quantitative_proof"]["property_invariants"]["executed_property_ac_ids"] == ["AC-03"]
+    assert result["quantitative_proof"]["property_invariants"]["examples_tested"] >= 10
+
+    contract["acceptance_criteria"].append({
+        "ac_id": "AC-04", "type": "property_invariant", "test_node": "tests/test_math.py::test_add",
+    })
+    spec.write_text(json.dumps(contract), encoding="utf-8")
+    assert run_verify_full(root, "calc_unit", opts)["active_goal"]["rule_id"] == "PROPERTY-EVIDENCE-MISSING"

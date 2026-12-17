@@ -17,7 +17,7 @@ from typing import Any
 from harness.core.checks.anti_gaming import check_unit_anti_gaming
 from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
 
-_NODE_INLINE_RE = re.compile(r"^(\S+::\S+)\s+(PASSED|FAILED|ERROR)\b", re.MULTILINE)
+_NODE_INLINE_RE = re.compile(r"^(\S+::\S+)\s+(PASSED|FAILED|ERROR|SKIPPED)\b", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -139,11 +139,11 @@ def run_pure_pytest(root: Path, files: list[Path], unit_rel: str, *, seed: int |
         return {"passed": 0, "failed": 0, "skipped": 0, "errors": 0, "nodes": [], "failed_nodes": [], "raw": ""}
     cmd = [sys.executable, "-m", "pytest", "-v", "--tb=line", "--no-header"]
     if seed is not None:
-        cmd.extend(["--hypothesis-seed", str(seed)])
+        cmd.extend(["--hypothesis-seed", str(seed), "--hypothesis-show-statistics"])
     cmd.extend(f.relative_to(root).as_posix() for f in files)
     proc = subprocess.run(cmd, cwd=str(root), check=False, capture_output=True, text=True, encoding="utf-8", errors="replace")
     raw = proc.stdout + "\n" + proc.stderr
-    counts = {"PASSED": 0, "FAILED": 0, "ERROR": 0}
+    counts = {"PASSED": 0, "FAILED": 0, "ERROR": 0, "SKIPPED": 0}
     passed_nodes: list[str] = []
     failed_nodes: list[str] = []
     pfx = unit_rel.strip("/") + "/"
@@ -157,7 +157,7 @@ def run_pure_pytest(root: Path, files: list[Path], unit_rel: str, *, seed: int |
     return {
         "passed": counts["PASSED"],
         "failed": counts["FAILED"] + (1 if proc.returncode not in (0, 5) and counts["FAILED"] + counts["ERROR"] == 0 else 0),
-        "skipped": 0,
+        "skipped": counts["SKIPPED"],
         "errors": counts["ERROR"],
         "nodes": passed_nodes,
         "failed_nodes": failed_nodes,

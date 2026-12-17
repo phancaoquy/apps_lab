@@ -28,7 +28,24 @@ from harness.core.verify.golden_runner import (
     run_stripped_golden_suite,
 )
 
-_HYP_EXAMPLES_RE = re.compile(r"(\d+)\s+passing examples", re.IGNORECASE)
+_HYP_EXAMPLES_RE = re.compile(r"(\d+)\s+passing(?: examples\b|,\s+\d+\s+failing)", re.IGNORECASE)
+_HYP_NODE_RE = re.compile(r"^([^\s].*\.py::.*):\s*$")
+
+
+def _measured_property_examples(raw: str, unit_rel: str) -> dict[str, int]:
+    """Group Hypothesis statistics by the pytest node that emitted them."""
+    totals: dict[str, int] = {}
+    current: str | None = None
+    prefix = unit_rel.strip("/") + "/"
+    for line in raw.splitlines():
+        if line.startswith(("=", "_")):
+            current = None
+        if match := _HYP_NODE_RE.fullmatch(line):
+            reported = match.group(1).replace("\\", "/")
+            current = reported.rsplit("/" + prefix, 1)[-1].removeprefix(prefix)
+        if current is not None:
+            totals[current] = totals.get(current, 0) + sum(int(n) for n in _HYP_EXAMPLES_RE.findall(line))
+    return totals
 
 
 @dataclass(frozen=True)
@@ -40,6 +57,9 @@ class FullOptions:
     commit_sha: str | None = None
     deployed_baseline: str | None = None
     target_env: str = "staging"
+    orm_test_runner: Any = None
+    hoot_runner: Any = None
+    teardown_fn: Any = None
 
 
 def _sha256_or_zero(path: Path) -> str:
@@ -120,11 +140,12 @@ def _execute_plugin_pipeline(root: Path, unit: str, contract: dict[str, Any], op
     state: dict[str, Any] = {
         "stack_unit": None, "passed_nodes": [], "golden_ids": [], "datasets_checked": 0,
         "stack_ext": {}, "precheck_passed": None, "evidence_dir": None, "media_sha256": None,
-        "ui_ux_metrics": None, "orphaned_dbs": 0,
+        "ui_ux_metrics": None, "orphaned_dbs": 0, "teardown_observed": False,
     }
     ctx: dict[str, Any] = {
         "repo_root": str(root), "target_unit": unit, "task_id": opts.task_id, "ac_contract": contract,
         "deployed_baseline": opts.deployed_baseline, "target_env": opts.target_env, "verify_full_artifacts": artifacts,
+        "orm_test_runner": opts.orm_test_runner, "hoot_runner": opts.hoot_runner, "teardown_fn": opts.teardown_fn,
     }
     try:
         for res in _invoke_event(plugins, "VerifyFull", ctx):
@@ -145,8 +166,16 @@ def _execute_plugin_pipeline(root: Path, unit: str, contract: dict[str, Any], op
                 state["ui_ux_metrics"] = ev.get("ui_ux_metrics")
     finally:
         td_ctx = {**ctx, "teardown_handle": artifacts.get("teardown_handle")}
-        for td in _invoke_event(plugins, "VerifyTeardown", td_ctx):
-            state["orphaned_dbs"] += int(td.get("orphaned_dbs", 0))
+        try:
+            for td in _invoke_event(plugins, "VerifyTeardown", td_ctx):
+                state["teardown_observed"] = True
+                state["orphaned_dbs"] += int(td.get("orphaned_dbs", 0))
+                if td.get("status") == "FAIL" or int(td.get("exit_code", 0)) != 0:
+                    raise RuntimeError(str(td.get("message") or "VerifyTeardown failed"))
+            if artifacts.get("teardown_handle") and not state["teardown_observed"]:
+                raise RuntimeError("VerifyTeardown provider is required to prove database cleanup")
+        except Exception as exc:
+            return state, build_fail_delta(opts.task_id, "full", {"rule_id": "TEARDOWN-UNPROVED", "location": unit, "message": str(exc)[:380], "hint": "Provide measured cleanup evidence before PROVED"}, opts.commit_sha)
     return state, None
 
 
@@ -164,8 +193,8 @@ def _run_single_full_pass(root: Path, unit: str, opts: FullOptions) -> tuple[dic
     pure_ac, _ = partition_tests_by_prefixes(unit_dir, prefixes, ("tests/ac/test_*.py",))
     prop_acs = [ac["ac_id"] for ac in contract.get("acceptance_criteria", []) if ac.get("type") == "property_invariant"]
     py_main = run_pure_pytest(root, pure_main, unit_rel, seed=0 if prop_acs else None)
-    py_ac = run_pure_pytest(root, pure_ac, unit_rel)
-    if py_ac["failed"] > 0 or py_ac["errors"] > 0:
+    py_ac = run_pure_pytest(root, pure_ac, unit_rel, seed=0 if prop_acs else None)
+    if py_main["failed"] > 0 or py_main["skipped"] > 0 or py_main["errors"] > 0 or py_ac["failed"] > 0 or py_ac["skipped"] > 0 or py_ac["errors"] > 0:
         msg = redact_golden_diff(py_ac["raw"][-260:])
         return None, build_fail_delta(opts.task_id, "full", {"rule_id": "AC-TEST-FAIL", "location": (py_ac["failed_nodes"] or [unit_rel])[0], "message": msg, "hint": "Fix blackbox AC failure"}, opts.commit_sha)
 
@@ -179,8 +208,20 @@ def _run_single_full_pass(root: Path, unit: str, opts: FullOptions) -> tuple[dic
     if not _check_toctou_clean(root, opts.commit_sha):
         return None, {"status": "TAMPER_ABORT", "exit_code": 30, "rule_id": "FENCE-TOCTOU-001"}
 
-    hyp_hits = [int(n) for n in _HYP_EXAMPLES_RE.findall(py_main["raw"])]
-    examples = sum(hyp_hits) if hyp_hits else (100 * len(prop_acs) if prop_acs else 0)
+    measured = {
+        **_measured_property_examples(py_main["raw"], unit_rel),
+        **_measured_property_examples(py_ac["raw"], unit_rel),
+    }
+    passed_node_set = {*py_main["nodes"], *py_ac["nodes"]}
+    property_nodes = {
+        str(ac["ac_id"]): str(ac.get("test_node") or "")
+        for ac in contract.get("acceptance_criteria", [])
+        if ac.get("type") == "property_invariant"
+    }
+    executed_properties = [aid for aid, node in property_nodes.items() if node in passed_node_set and measured.get(node, 0) >= 10]
+    examples = sum(measured.get(node, 0) for node in set(property_nodes.values()))
+    if len(executed_properties) != len(prop_acs):
+        return None, build_fail_delta(opts.task_id, "full", {"rule_id": "PROPERTY-EVIDENCE-MISSING", "location": unit_rel, "message": "Measured Hypothesis statistics and a passing property test node are required", "hint": "Run each locked property AC and capture its example count"}, opts.commit_sha)
     passed_nodes = sorted({*py_main["nodes"], *py_ac["nodes"], *p_state["passed_nodes"]})
     run_dir = resolve_harness_dir(root) / "runs" / opts.task_id
     spec_dir = root / "docs" / "02_specs" / unit
@@ -202,7 +243,7 @@ def _run_single_full_pass(root: Path, unit: str, opts: FullOptions) -> tuple[dic
             "unit_ac": {"passed": py_main["passed"] + py_ac["passed"], "failed": 0, "skipped": 0, "errors": 0},
             "stack_unit": p_state["stack_unit"],
             "passed_test_nodes": passed_nodes,
-            "property_invariants": {"examples_tested": examples, "executed_property_ac_ids": prop_acs, "counterexamples": 0},
+            "property_invariants": {"examples_tested": examples, "executed_property_ac_ids": executed_properties, "counterexamples": 0},
             "golden_fixtures": {"datasets_checked": g_res["datasets_checked"] + p_state["datasets_checked"], "executed_golden_ac_ids": [*g_res["executed_golden_ac_ids"], *p_state["golden_ids"]], "cell_mismatches": 0},
             "ui_ux_metrics": p_state["ui_ux_metrics"],
         },
@@ -244,6 +285,16 @@ def run_full_tier(repo_root: Path, target_unit: str, opts: FullOptions | None = 
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(fail_idemp, indent=2) + "\n", encoding="utf-8", newline="\n")
         return fail_idemp
+
+    from harness.core.verify.runner import validate_aadr05_proved
+
+    validation_errors = validate_aadr05_proved(root, target_unit, run2)
+    if validation_errors:
+        fail = build_fail_delta(opt.task_id, "full", {"rule_id": "PROOF-VALIDATION-FAIL", "location": target_unit, "message": "; ".join(validation_errors)[:380], "hint": "Resolve proof contract errors before review"}, opt.commit_sha)
+        p = h_dir / "runs" / opt.task_id / "proof_state.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(fail, indent=2) + "\n", encoding="utf-8", newline="\n")
+        return fail
 
     p = h_dir / "runs" / opt.task_id / "proof_state.json"
     p.parent.mkdir(parents=True, exist_ok=True)
