@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import tempfile
 import threading
 import uuid
@@ -10,6 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from candidate import _files
 from host_auth import CODEX_SESSION_ENDPOINT, CodexSessionAuth
 from host_ipc import HostIPC, HostIPCServer, IPCPolicy
 from host_proxy import ProxyLimits, ProxyPolicy, ProxyServer
@@ -23,6 +25,33 @@ CodeSearch = Callable[[dict[str, str]], dict[str, Any]]
 class CodexHostConfig(NamedTuple):
     pin: dict
     auth_file: Path
+
+
+def _publish_verified_peer(repo_root: Path, peer: Path, stage: dict) -> None:
+    """Leave an accepted diff in the scheduler-owned worktree for human merge."""
+    unit_path = stage["unit_path"]
+    base_commit = stage["base_commit"]
+    baseline = stage["files"]
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo_root, check=True, capture_output=True, text=True).stdout.strip()
+    dirty = subprocess.run(
+        ["git", "status", "--porcelain", "--untracked-files=all"],
+        cwd=repo_root, check=True, capture_output=True, text=True,
+    ).stdout
+    if head != base_commit or dirty:
+        raise ValueError("scheduler worktree changed before publication")
+    current = _files(peer, unit_path)
+    for relative in baseline.keys() - current.keys():
+        (repo_root / relative).unlink()
+    for relative, content in current.items():
+        destination = repo_root / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(content)
+
+
+def _read_handback(path: Path) -> dict:
+    if not path.is_file():
+        raise ValueError("worker did not submit a handback")
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def run_codex_peer(
@@ -77,10 +106,11 @@ def run_codex_peer(
                     server.shutdown()
                 for thread in threads:
                     thread.join(timeout=5)
-        if not handback_path.is_file():
-            raise ValueError("worker did not submit a handback")
-        handback = json.loads(handback_path.read_text(encoding="utf-8"))
+        handback = _read_handback(handback_path)
         result = accept_staged_handback(repo_root, peer, expected, handback)
+        if result == "ACCEPTED" and assignment.get("publish_to_worktree") is True:
+            _publish_verified_peer(repo_root, peer, stage)
         return {"status": result, "task_id": task_id, "target_unit": target_unit,
                 "base_commit": base_commit, "changed_files": handback["changed_files"],
-                "worker_image_id": config.pin["worker_image_id"]}
+                "worker_image_id": config.pin["worker_image_id"],
+                "trusted_scoped_verify": "PASS" if result == "ACCEPTED" else "FAIL"}

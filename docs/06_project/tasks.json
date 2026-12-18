@@ -666,6 +666,26 @@
       "created_utc": "2026-12-10T10:00:18+00:00",
       "updated_utc": "2026-12-16T09:41:32+00:00",
       "done_snapshot_hash": "3b8f99382ac6d22ec662fd37d801aa72becc5b6b6368870f756c096e71572887"
+    },
+    {
+      "id": "T-026",
+      "module": null,
+      "title": "Implement Stage 3 two-peer Codex worktree scheduler and verified merge queue",
+      "status": "in_progress",
+      "ac_ids": [
+        "WT-AC-01",
+        "WT-AC-02",
+        "WT-AC-03",
+        "WT-AC-04",
+        "WT-AC-05",
+        "WT-AC-06",
+        "WT-AC-07",
+        "WT-AC-08"
+      ],
+      "blocked_by": [],
+      "issue_ref": null,
+      "created_utc": "2026-12-17T23:49:19+00:00",
+      "updated_utc": "2026-12-18T00:16:16+00:00"
     }
   ]
 }

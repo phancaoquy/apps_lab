@@ -139,7 +139,8 @@ def test_trusted_acceptance_rejects_wrong_task(peer_case, monkeypatch):
         trusted.accept_staged_handback(repo, peer, expected, handback)
 
 
-def test_host_run_waits_for_dispatch_then_verifies_candidate(peer_case, monkeypatch):
+@pytest.mark.parametrize("publish", [False, True])
+def test_host_run_waits_for_dispatch_then_verifies_candidate(peer_case, monkeypatch, publish):
     repo, _peer, expected, handback = peer_case
     monkeypatch.syspath_prepend(str(SCRIPTS))
     runner = load("run_peer")
@@ -184,8 +185,12 @@ def test_host_run_waits_for_dispatch_then_verifies_candidate(peer_case, monkeypa
     output = runner.run_codex_peer(
         repo, runner.CodexHostConfig({"worker_image_id": "fixture"}, Path("unused")),
         {"task_id": "T019-A", "target_unit": "alpha", "unit_path": expected["unit_path"],
-         "base_commit": expected["base_commit"], "model": "fixture", "prompt": "fixture"},
+         "base_commit": expected["base_commit"], "model": "fixture", "prompt": "fixture",
+         "publish_to_worktree": publish},
         lambda query: query,
     )
     assert output["status"] == "ACCEPTED"
-    assert (repo / expected["unit_path"] / "models/alpha.py").read_text() == "VALUE = 1\n"
+    assert output["trusted_scoped_verify"] == "PASS"
+    assert (repo / expected["unit_path"] / "models/alpha.py").read_text() == (
+        "VALUE = 2\n" if publish else "VALUE = 1\n"
+    )
