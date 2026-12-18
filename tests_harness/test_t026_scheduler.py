@@ -111,7 +111,7 @@ def test_run_uses_pinned_separate_worktrees_and_queues_only_verified_results(tmp
     base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
     config_path = repo / "harness/config.yaml"
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
-    config["stage2"]["enabled"] = True
+    config["stage2"]["enabled"] = False
     config["outer_loop"] = {"enabled": True, "max_parallel_agents": 2}
     config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
     request = {
@@ -160,7 +160,7 @@ def test_codex_binding_runs_two_peers_through_trusted_host(tmp_path: Path, monke
     base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
     config_path = repo / "harness/config.yaml"
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
-    config["stage2"]["enabled"] = True
+    config["stage2"]["enabled"] = False
     config["outer_loop"] = {"enabled": True, "max_parallel_agents": 2}
     config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
     request = {
@@ -192,16 +192,23 @@ def test_codex_binding_runs_two_peers_through_trusted_host(tmp_path: Path, monke
     assert [item["task_id"] for item in report["merge_queue"]] == ["T-1", "T-2"]
 
 
-def test_run_refuses_live_dispatch_while_stage2_is_disabled(tmp_path: Path) -> None:
+@pytest.mark.parametrize("stage2_enabled", [False, True])
+def test_run_refuses_live_dispatch_while_outer_loop_is_disabled(
+    tmp_path: Path, stage2_enabled: bool,
+) -> None:
     source = Path(__file__).resolve().parents[1]
     repo = tmp_path / "repo"
     subprocess.run(["git", "clone", "--shared", str(source), str(repo)], check=True, capture_output=True)
     base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+    config_path = repo / "harness/config.yaml"
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    config["stage2"]["enabled"] = stage2_enabled
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
     request = {
         "base_commit": base, "max_parallel_agents": 2,
         "completed_tasks": [], "occupied_paths": [], "tasks": [_task("T-1", "alpha")],
     }
-    with pytest.raises(ValueError, match="Stage 2"):
+    with pytest.raises(ValueError, match="outer_loop"):
         run_schedule(repo, request, "blocked-run", lambda _root, _task: None)
     assert not (repo / ".harness/runs/blocked-run").exists()
 
@@ -213,7 +220,7 @@ def test_live_run_rejects_existing_scheduler_claim(tmp_path: Path) -> None:
     base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
     config_path = repo / "harness/config.yaml"
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
-    config["stage2"]["enabled"] = True
+    config["stage2"]["enabled"] = False
     config["outer_loop"] = {"enabled": True, "max_parallel_agents": 2}
     config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
     runs = repo / ".harness/runs"
@@ -235,7 +242,7 @@ def test_live_run_rejects_linked_state_parent(tmp_path: Path) -> None:
     base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
     config_path = repo / "harness/config.yaml"
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
-    config["stage2"]["enabled"] = True
+    config["stage2"]["enabled"] = False
     config["outer_loop"] = {"enabled": True, "max_parallel_agents": 2}
     config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
     outside = tmp_path / "outside"
@@ -290,7 +297,7 @@ def test_bad_handback_never_enters_queue(tmp_path: Path, bad_field: str, bad_val
     base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
     config_path = repo / "harness/config.yaml"
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
-    config["stage2"]["enabled"] = True
+    config["stage2"]["enabled"] = False
     config["outer_loop"] = {"enabled": True, "max_parallel_agents": 2}
     config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
     request = {

@@ -183,8 +183,6 @@ def _accepted_result(result: Any, assignment: dict[str, Any], base: str) -> bool
 
 def _check_live_gate(root: Path, request: dict[str, Any]) -> None:
     config = load_harness_config(root)
-    if not config.get("stage2", {}).get("enabled"):
-        raise ValueError("Stage 2 is disabled; live scheduling is blocked")
     outer = config.get("outer_loop", {})
     if not outer.get("enabled"):
         raise ValueError("outer_loop is disabled; live scheduling is blocked")

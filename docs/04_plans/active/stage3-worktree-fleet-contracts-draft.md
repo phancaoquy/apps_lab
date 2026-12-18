@@ -10,8 +10,8 @@ The archived Stage 3 criteria call for isolated per-slice Git worktrees, paralle
 
 | Proposed ID | Contract | Depends on |
 | --- | --- | --- |
-| `T-026` (formerly `S3-WT-01`) | Per-task worktree scheduling and result collection | T-019 combined trusted dispatch, handback acceptance, and scoped verification for implementation; Stage 2 proof before enabling live scheduling |
-| `S3-FLEET-01` (draft) | Registered-project batch verification and sync reporting | `T-026`; existing project registry behavior reviewed; Stage 1 and Stage 2 gates signed off before fleet activation |
+| `T-026` (formerly `S3-WT-01`) | Local per-task worktree scheduling and result collection | T-019 combined trusted dispatch, handback acceptance, and scoped verification |
+| `S3-FLEET-01` (draft) | Registered-project batch verification and sync reporting | `T-026`; existing project registry behavior reviewed before local fleet activation |
 
 The fleet label still needs a task ID and scope decision before it enters `docs/06_project/tasks.json`. Codex is the first supported worker adapter under T-019. The requested later adapters are `agy`, `opencode`, `claude`, and `dsh`; each needs its own pinned CLI, subscription auth path, and isolation proof before support. An API key is optional.
 
@@ -19,7 +19,7 @@ The fleet label still needs a task ID and scope decision before it enters `docs/
 
 ### Accepted acceptance criteria
 
-The first release may run at most **two Codex peers concurrently**. This cap is for the scheduler and must be enforced even if a broader Harness default is higher. A trusted host may add only verified handbacks to the merge queue. **Only the human reviewer may perform a merge**. Preview and implementation may proceed while remote Stage 2 is deferred; live parallel scheduling stays disabled until its Stage 2 gate passes. `outer_loop.enabled` remains false during this work.
+The first release may run at most **two Codex peers concurrently on the local host**. This cap is for the scheduler and must be enforced even if a broader Harness default is higher. A trusted host may add only verified handbacks to the merge queue. **Only the human reviewer may perform a merge**. Local live scheduling requires an explicit `outer_loop.enabled` opt-in and the local T-019 OCI, handback, and scoped-verification gates. Stage 2 tests code in the CI/CD path and does not host or gate local multi-agent execution. The main profile keeps `outer_loop.enabled` false during this work.
 
 | ID | Acceptance criterion |
 | --- | --- |
@@ -37,7 +37,7 @@ The first release may run at most **two Codex peers concurrently**. This cap is 
 - Deterministic planner tests for dependency ordering, peer limits, occupied scopes, and path overlap.
 - Disposable Git integration evidence showing isolated worktrees, pinned bases, rejected out-of-scope changes, stale handback rejection, and safe cleanup after worker failure.
 - A live Codex container run through the approved T-019 host session broker, with zero skipped Unix-socket and OCI boundary tests.
-- Stage 1 results and a reviewable merge-queue report during implementation. Stage 2 results on the supported Linux runner are required before live parallel scheduling is enabled. Do not merge worker changes as part of scheduling.
+- Stage 1 results, local OCI and trusted handback proof, and a reviewable merge-queue report before local live scheduling is enabled. Stage 2 CI/CD runtime results remain a separate code-promotion gate. Do not merge worker changes as part of scheduling.
 
 ## `S3-FLEET-01` — Multi-project batch checks and sync report
 
@@ -65,7 +65,7 @@ The first release may run at most **two Codex peers concurrently**. This cap is 
 
 1. Accepted for `T-026`: WT-AC-01..08, at most two concurrent Codex peers, and human-only merge.
 2. Open for fleet: assign a permanent task ID and define registered repositories in scope and whether the contract covers status reporting only or remote PR operations.
-3. Open for activation: sign off Stage 1 and Stage 2 results before enabling `outer_loop` or any fleet worker. Remote Stage 2 remains deferred until server connectivity returns.
+3. Open for normal local activation: review the local Stage 1, OCI, and trusted handback results before enabling `outer_loop` or any fleet worker. Remote Stage 2 code validation remains deferred until server connectivity returns; it is separate from local multi-agent execution.
 
 Accepting `T-026` changes the task registry only. It does not change `harness/config.yaml`, project registrations, branches, or remotes. The two S3 plugins are already enabled under the human-approved S3-before-S2 exception; the parallel scheduler remains disabled.
 
@@ -73,4 +73,4 @@ Accepting `T-026` changes the task registry only. It does not change `harness/co
 
 `slp-schedule` now provides a read-only JSON preview. The trusted runner creates at most two separate worktrees at one pinned commit. It holds dependencies, occupied or overlapping scopes, and unsupported adapters. A repository lock prevents two scheduler batches from claiming the same scopes at once. The T-019 Codex host path can publish an accepted, scoped-verified diff to its scheduler worktree. The report queues that worktree for human review and never merges it. Failed or unverified handbacks cannot enter the queue. Interrupted runs preserve worktrees and mark unknown results for manual review.
 
-Focused tests passed 24 with one Windows skip, and 15/15 scheduler tests passed on WSL. A disposable Git probe confirmed that T-019 can stage from a linked worktree. A one-time disposable run started two pinned Codex OCI peers with overlapping execution. The host accepted one scoped-verified docstring edit from each into separate human-only merge queue entries; see `.harness/evidence/t026-live-two-peers.json`. The larger Linux suite cannot collect because this WSL Python lacks native `rpds` and `lxml` packages. Remote Stage 2 evidence remains open. The main profile keeps `stage2.enabled` and `outer_loop.enabled` false, so normal live dispatch remains blocked. T-026 stays `in_progress`; the fleet contract remains a draft.
+Focused tests passed 24 with one Windows skip, and 15/15 scheduler tests passed on WSL before the local-only gate correction. A disposable Git probe confirmed that T-019 can stage from a linked worktree. A one-time disposable run started two pinned Codex OCI peers with overlapping execution. The host accepted one scoped-verified docstring edit from each into separate human-only merge queue entries; see `.harness/evidence/t026-live-two-peers.json`. The larger Linux suite cannot collect because this WSL Python lacks native `rpds` and `lxml` packages. Remote Stage 2 code validation remains open but does not gate the local scheduler. The main profile keeps `stage2.enabled` false and has no `outer_loop` override, so normal live dispatch remains blocked by the default local opt-in. T-026 stays `in_progress`; the fleet contract remains a draft.
