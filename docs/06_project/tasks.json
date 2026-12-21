@@ -671,7 +671,7 @@
       "id": "T-026",
       "module": null,
       "title": "Implement Stage 3 two-peer Codex worktree scheduler and verified merge queue",
-      "status": "in_progress",
+      "status": "done",
       "ac_ids": [
         "WT-AC-01",
         "WT-AC-02",
@@ -685,7 +685,8 @@
       "blocked_by": [],
       "issue_ref": null,
       "created_utc": "2026-12-17T23:49:19+00:00",
-      "updated_utc": "2026-12-18T00:16:16+00:00"
+      "updated_utc": "2026-12-21T06:50:19+00:00",
+      "done_snapshot_hash": "73b354df62181eaf87572b6c9b95b090f33e37e4a8959fd90c903dba4a9df826"
     }
   ]
 }
