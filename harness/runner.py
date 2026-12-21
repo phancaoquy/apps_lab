@@ -97,6 +97,31 @@ def find_venv_bin(name: str, repo_root: Path) -> str:
     return shutil.which(name) or name
 
 
+def _worktree_tool_root(repo_root: Path) -> Path | None:
+    """Locate shared tools in the main checkout of a linked Git worktree."""
+    if not (repo_root / ".git").is_file():
+        return None
+    try:
+        proc = subprocess.run(
+            [
+                "git", "-C", str(repo_root), "rev-parse",
+                "--path-format=absolute", "--git-common-dir",
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return None
+    common = Path(proc.stdout.strip())
+    return common.parent if common.is_absolute() and common.name == ".git" else None
+
+
 def find_node_bin(name: str, repo_root: Path) -> str:
     """Resolve an executable inside node_modules/.bin, falling back to PATH."""
     for base in (repo_root, _tool_root(repo_root)):
@@ -104,6 +129,12 @@ def find_node_bin(name: str, repo_root: Path) -> str:
             base / "node_modules" / ".bin" / f"{name}.cmd",
             base / "node_modules" / ".bin" / name,
         ):
+            if candidate.is_file():
+                return str(candidate)
+    shared_root = _worktree_tool_root(repo_root)
+    if shared_root is not None:
+        for suffix in (".cmd", ""):
+            candidate = shared_root / "node_modules" / ".bin" / f"{name}{suffix}"
             if candidate.is_file():
                 return str(candidate)
     return shutil.which(name) or name

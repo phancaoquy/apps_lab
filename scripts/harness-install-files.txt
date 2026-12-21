@@ -1,6 +1,7 @@
 # Declarative managed payload for `odoo-harness install` / `update`.
 # Consumer-owned trees (01_base/, 02_modules/, docs/00_raw_inputs..06_project/)
 # are excluded intentionally (except harness-owned diagram/plan templates).
+.python-version
 AGENTS.md
 CODING_STANDARDS.md
 pyproject.toml

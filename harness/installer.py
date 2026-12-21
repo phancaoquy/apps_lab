@@ -234,6 +234,24 @@ def _write_bytes_safe(path: Path, data: bytes) -> None:
     path.write_bytes(data)
 
 
+def _seed_missing_project_state(target_root: Path) -> None:
+    """Create valid empty consumer state files without taking ownership of them."""
+    defaults = {
+        "features.json": b'{"schema_version": 1, "features": []}\n',
+        "tasks.json": b'{"schema_version": 1, "tasks": []}\n',
+        "timeline.jsonl": b"",
+    }
+    state_dir = target_root / "docs" / "06_project"
+    for name, payload in defaults.items():
+        path = state_dir / name
+        try:
+            with path.open("xb") as state_file:
+                state_file.write(payload)
+        except FileExistsError:
+            # Project state belongs to the consumer, even in force mode.
+            continue
+
+
 def _handle_conflict(
     rel: str,
     payloads: tuple[bytes, bytes],
@@ -359,6 +377,7 @@ def install_or_update(
         dirs = CONSUMER_DIRS if include_odoo else _GENERIC_DIRS
         for rel_dir in dirs:
             (dst / rel_dir).mkdir(parents=True, exist_ok=True)
+        _seed_missing_project_state(dst)
 
     prev_files = _load_provenance(dst)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")

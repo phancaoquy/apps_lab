@@ -97,7 +97,16 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     for node_tool in ("prettier", "eslint"):
         resolved = find_node_bin(node_tool, root)
         exists = _tool_exists(resolved)
-        checks.append((node_tool, "OK" if exists else "FAIL", resolved if exists else "missing"))
+        checks.append(
+            (
+                node_tool,
+                "OK" if exists else "FAIL",
+                resolved if exists else (
+                    "missing (install Harness devDependencies in "
+                    f"{root / 'package.json'} with npm install)"
+                ),
+            )
+        )
 
     from harness.checks.odoo19_index import resolve_core_index_path
 
@@ -2471,22 +2480,33 @@ def _cmd_premerge(args: argparse.Namespace) -> int:
     py_exe = find_venv_bin("python", root)
     harness_exe = find_venv_bin("odoo-harness", root)
     steps: list[tuple[str, list[str]]] = []
-    if not getattr(args, "skip_tests", False):
-        steps.append(("pytest", [py_exe, "-m", "pytest", "-v"]))
+    if not getattr(args, "skip_tests", False) and (root / "tests_harness").is_dir():
+        steps.append(("pytest", [py_exe, "-m", "pytest", "tests_harness/", "-v"]))
     steps.extend(
         [
             ("doctor", [harness_exe, "doctor"]),
             ("check-state", [harness_exe, "check-state"]),
             ("check-memory", [harness_exe, "check-memory"]),
-            ("validate-contract", [harness_exe, "validate-contract", "--config", "--json"]),
-            (
-                ("verify-arch", [harness_exe, "verify-arch", "--verifier", "all", "--format", "json"])
-                if (shutil.which("cedar") and shutil.which("java"))
-                else ("verify-arch-z3", [harness_exe, "verify-arch", "--verifier", "z3_smt", "--format", "json"])
-            ),
-            ("guard-freeze", [harness_exe, "guard-freeze"]),
         ]
     )
+    if (root / "docs/05_workflows/agentic_arch/03_orchestrator_fsm.mmd").is_file():
+        verifier = "all" if shutil.which("cedar") and shutil.which("java") else "z3_smt"
+        steps.extend(
+            [
+                (
+                    "validate-contract",
+                    [harness_exe, "validate-contract", "--config", "--json"],
+                ),
+                (
+                    "verify-arch" if verifier == "all" else "verify-arch-z3",
+                    [
+                        harness_exe, "verify-arch", "--verifier", verifier,
+                        "--format", "json",
+                    ],
+                ),
+            ]
+        )
+    steps.append(("guard-freeze", [harness_exe, "guard-freeze"]))
     if not getattr(args, "skip_lint", False):
         steps.append(("lint", [harness_exe, "lint"]))
     pr_base = getattr(args, "pr_base", None)

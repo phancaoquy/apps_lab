@@ -4,7 +4,7 @@
 
 The human accepted WT-AC-01..08 for the worktree scheduler on 2026-12-18. The scheduler is task `T-026` in the project registry. This accepts the contract for implementation; it does not enable `outer_loop` or authorize a merge. The fleet section remains a review draft without a task ID.
 
-Scope update, 2026-12-21: the human excluded OpenCode from the remaining Stage 3 adapter contract, then opened Harness v32 for a scoped runtime disablement. [OpenCode disablement review](stage3-opencode-disablement-draft.md) records the working-tree change and remaining seal gate. The earlier OpenCode implementation and proof below remain historical.
+Scope update, 2026-12-21: OpenCode disablement was sealed in v33 (approval sequence 44, hash `e10889cfcc8b`) and is carried into v35. The human opened v34 for S3-FLEET-01 timeout/cleanup and consumer-repository install/premerge parity fixes. The consumer branch `chore/install-odoo-harness` is committed at `5174f59383621a309fde7a35e25dec0b105774e8`; `main` remains at `18ce3176315ac3c50f623d9c0dbdaf9917593274`. Fresh M3 evidence has all three verifiers `PROVED` and passes acceptance validation. Final full `tests_harness` returned **486 passed, 11 skipped, 0 failed** (461.43s). First live attempt `S3-FLEET-LIVE-20261221` failed worktree checkout at 51.22s with Windows `Filename too long`; it reported `worktree_creation_failed` / exit 128 and cleaned up. Retry `S3-FLEET-LIVE-20261221-R2` completed in 501.40s (`cli_exit: 0`, `status: FAIL`, 0 orphan worktrees) at `.harness/runs/s3-fleet/S3-FLEET-LIVE-20261221-R2/report.json`. The consumer has 80 pre-existing addons absent from `features.json`; do not bulk-register them or weaken `check-state`. ADR-0013 v6 is approved at sequence 43 (`2cca0ecf37bd`) and remains unchanged.
 
 The archived Stage 3 criteria call for isolated per-slice Git worktrees, parallel agent dispatch, verification collection, a clean merge queue, and cross-project batch `premerge` / `verify` status aggregation with PR sync. Existing foundations include `runner.py` worktree-aware `_tool_root()`, `harness/projects.py` registration and sync, and `outer_loop` defaults with `enabled: false` and `isolation_mode: "git-worktree"`.
 
@@ -15,7 +15,7 @@ The archived Stage 3 criteria call for isolated per-slice Git worktrees, paralle
 | `T-026` (formerly `S3-WT-01`) | Local per-task worktree scheduling and result collection | T-019 combined trusted dispatch, handback acceptance, and scoped verification |
 | `S3-FLEET-01` (draft) | Registered-project batch verification and sync reporting | `T-026`; existing project registry behavior reviewed before local fleet activation |
 
-The fleet label still needs a task ID and scope decision before it enters `docs/06_project/tasks.json`. Codex is the first supported worker adapter under T-019. The remaining requested adapters are `agy`, `claude`, and `dsh` (DeepSeek Harness); each needs its own pinned CLI, subscription auth path, and isolation proof before support. An API key is optional. OpenCode is excluded from the remaining scope; the v32 working tree blocks its runtime entry points pending human reseal.
+The fleet task still needs a permanent task ID and human acceptance in `docs/06_project/tasks.json`. Current intended scope is reporting-only `plan`, `preview`, and `run`; do not use `slp-fleet sync --apply`. Codex is the first supported worker adapter under T-019. The remaining requested adapters are `agy`, `claude`, and `dsh` (DeepSeek Harness); each needs its own pinned CLI, subscription auth path, and isolation proof before support. OpenCode is excluded from remaining scope.
 
 ## `T-026` — Per-task worktree scheduler
 
@@ -68,6 +68,27 @@ The first release may run at most **two Codex peers concurrently on the local ho
 1. Accepted for `T-026`: WT-AC-01..08, at most two concurrent Codex peers, and human-only merge.
 2. Open for fleet: assign a permanent task ID and define registered repositories in scope and whether the contract covers status reporting only or remote PR operations.
 3. Original local activation gate: review the local Stage 1, OCI, and trusted handback results before enabling `outer_loop`. The local Codex scheduler now meets this gate and is enabled. Fleet worker activation remains separate. Remote Stage 2 code validation remains deferred until server connectivity returns; it is separate from local multi-agent execution.
+
+## Human review commands and reconciliation
+
+After reviewing the v34 diff and final fleet evidence, create the fleet task row with the harness command. Inspect the output because the dependency resolver may assign `T-027` automatically. Keep S3-FLEET-01 reporting-only; do not run `slp-fleet sync --apply`.
+
+```powershell
+uv run odoo-harness task add "Verify registered consumer fleet checks (S3-FLEET-01)" --ac "FLEET-AC-01,FLEET-AC-02,FLEET-AC-03,FLEET-AC-04,FLEET-AC-05,FLEET-AC-06,FLEET-AC-07,FLEET-AC-08" --blocked-by T-026
+uv run odoo-harness task start T-027
+uv run odoo-harness task done T-027
+uv run odoo-harness approve task T-027 --by phancaoquy
+```
+
+`T-019` has no task row. Review the technical and user-guide drafts manually, reconcile their pending state and task registry, then record the human decision through the applicable project log workflow. Do not run `approve task T-019` until a real task row exists. `doc-draft` creates `pending_human` drafts; the module `docs release` command is unrelated.
+
+After reviewing `T-027` and the evidence, the exact human-only reseal command for expected v35 is:
+
+```powershell
+uv run odoo-harness approve harness --m3-evidence .harness/runs/stage3-fleet-consumer-m3/m3_evidence.json --by phancaoquy --note "M3 v35: scoped fleet timeout and cleanup plus consumer install and premerge parity; real consumer failure retained for onboarding; no remote sync or Stage 2 acceptance."
+```
+
+This is a proposed human action. Inspect the default Ruff baseline findings and the final consumer result before running it. Stage 2, production release, adapter breadth, and remote sync remain separate gates. Do not treat the live fleet task as accepted or `T-027` as done until the human reviews its result.
 
 At the original T-026 acceptance, the task-registry change did not change `harness/config.yaml`, project registrations, branches, or remotes. The two S3 plugins were already enabled under the human-approved S3-before-S2 exception. The parallel scheduler remained disabled at that point; the implementation status below records its later activation.
 

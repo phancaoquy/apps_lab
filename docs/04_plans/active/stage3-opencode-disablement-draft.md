@@ -1,6 +1,6 @@
 # Stage 3 OpenCode Runtime Disablement — Review Draft
 
-**Status:** Implemented in the working tree on 2026-12-21 under the human-opened Harness v32 window. Human review and M3 reseal remain open. The v31 seal is historical; `HARNESS_LOCK.sha256` is absent while v32 is `UNSEALED`. No image or manifest was changed.
+**Status:** OpenCode disablement is included in sealed Harness v33 (approval sequence 44, hash `e10889cfcc8b`): **1/1 complete**, carried into proposed v35. The human opened v34 for scoped S3-FLEET-01 timeout/cleanup and consumer-repository parity fixes. Fresh M3 evidence has all three verifiers `PROVED`, and validation passes. Full `tests_harness` and the live consumer fleet result remain pending. ADR-0013 v6 was approved at sequence 43 (`2cca0ecf37bd`) and is immutable for this work.
 
 ## Scoped behavior for review
 
@@ -21,8 +21,8 @@
 
 ## Review and verification gates
 
-- **Human decision:** The human opened Harness v32 with reason `Disable OpenCode Stage 3 runtime`. Review the implementation and whole-request block rule before reseal. Assign a task ID if this change enters `tasks.json`.
-- **Human Harness gate:** Review and approve the updated ADR-0013 hash first. The M3 seal command requires that approval before it can validate the evidence and write a new lock. Review the runtime diff and proof, then perform the human-only M3 reseal. No agent runs `odoo-harness approve`.
-- **Local proof:** Focused negative-path tests returned `43 passed, 1 skipped`; the final full `tests_harness` run returned `467 passed, 11 skipped, 0 failed`. The first full run found two stale Codex pin fixtures; both passed after the fixture update. Fresh [M3 evidence](../../../.harness/runs/stage3-opencode-disablement-m3/m3_evidence.json) reports all three verifiers `PROVED`, and its read-only acceptance validator passed. A [disposable CLI receipt](../../../.harness/evidence/t032_opencode_disablement_cli.json) records `BLOCKED` for both mixed tasks and a Codex task carrying the OpenCode manifest, with no run directory or worktree entry. The real `slp-schedule` plugin command also returned `BLOCKED`. `check-state` and `check-memory` now report `MEM-HASH-001` for the proposed ADR-0013 v6 hash until human approval. `guard-freeze` reports five violations: the absent lock and four changed frozen runtime files. Strict lock validation follows human reseal. Separate Stage 2 release proof remains open.
+- **Human decision:** OpenCode disablement was covered by v33. Current review is for the v34 fleet and consumer fixes; the fresh M3 evidence path is `.harness/runs/stage3-fleet-consumer-m3/m3_evidence.json`.
+- **Human Harness gate:** After reviewing the final v34 checks and live fleet receipt, the human may reseal as v35. Exact command is recorded in the fleet contract draft. Do not change ADR-0013 v6.
+- **Local proof:** Historical OpenCode disablement evidence is retained below. `check-state` and `check-memory` pass; fresh M3 evidence has three `PROVED` verifiers and passes acceptance validation. Full `tests_harness` is still running. Ruff `--select F` passes on nine touched files; default Ruff reports 360 baseline findings versus 366 at HEAD, with zero introduced findings. Separate Stage 2 release proof remains open.
 
 **Impact:** OpenCode assignments stop at the working-tree entry points. Codex remains available in focused tests, where dispatch is mocked; no post-change live Codex OCI run was made. The prior OpenCode OCI evidence records what worked before disablement; it does not prove current availability. The pin check assumes the host owns and reviews the manifest; it does not attest a malicious host-supplied replacement manifest or spoofed image labels against an external approval record.

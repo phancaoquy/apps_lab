@@ -1,26 +1,26 @@
 # Agentic System Completeness — 2026-12-21
 
-**Completeness statement: Partial.** Two of seven current Stage 3 technical slices have local proof (**28.57%**). The tracked implementation tasks are `32/32` done. The human opened Harness v32 for OpenCode disablement; v32 remains `UNSEALED`. OpenCode's prior implementation is excluded historical work. These figures do not establish full agentic-system acceptance. The task count excludes the active `T-019` plan and Option B fleet and refresh work. No single whole-system percentage is justified while task approval and Stage 2 release proof remain separate gates.
+**Completeness statement: Partial.** The task registry has 32 completed rows through `T-026`; `T-027` fleet acceptance and `T-019` reconciliation remain unregistered. Harness v33 was sealed at approval sequence 44 (`e10889cfcc8b`). v34 remains `UNSEALED` pending the live fleet receipt and human review. Fresh M3 evidence proves all three verifiers, and its acceptance validator passes. OpenCode disablement was sealed at v33 and is carried into v35. These counts do not establish full system acceptance.
 
 ## Numerical status
 
 | Measure | Result | What it counts |
 | --- | ---: | --- |
 | Tracked task closure | **32/32 (100%)** | Registry tasks only; it excludes current unregistered Stage 3 work. |
-| Current M3 seal | **0/1 (0%)** | Human opened v32; the next Harness approval would record v33. |
-| Current state and memory checks | **0/2 pass (0%)** | Both report `MEM-HASH-001` for proposed ADR-0013 v6 until human approval. |
-| Current Harness tests | **467 passed, 11 skipped, 0 failed** | Final full v32 `tests_harness` run; skipped cases remain unproved. |
-| Historical M3 v31 lock | **315/315 (100%)** | LF-normalized hash match before v32 unlock; not a current lock result. |
+| Current M3 seal | **1/1 sealed at v33; v34 open** | Fresh v34 proof is at `.harness/runs/stage3-fleet-consumer-m3/m3_evidence.json`; all three verifiers are `PROVED`, and validation passes. Human reseal remains pending. |
+| Current state and memory checks | **2/2 passed** | `check-state` and `check-memory` passed on apps_lab. ADR-0013 v6 was approved in ledger sequence 43 (`2cca0ecf37bd`) and remains immutable. |
+| Current Harness tests | **486 passed, 11 skipped, 0 failed** | Focused fleet suite: 11 passed, 1 skipped. Ruff `--select F` passes on nine touched files; new consumer tests pass full Ruff. Default Ruff reports 360 baseline findings versus 366 at HEAD, with zero introduced findings. |
+| Historical v33 seal | **e10889cfcc8b** | Harness approval sequence 44; current v34 changes are outside that seal. |
 | Stage 3 technical completion | **2/7 (28.57%)** | Codex OCI dispatch and two-peer scheduler have the required local execution and auth proof. |
 | Stage 3 partial technical work | **2/7 (28.57%)** | Fleet lacks a registered-project run, and Codex renewal lacks a real expired-token proof. |
 | Stage 3 technical work without adapter | **3/7 (42.86%)** | `agy`, Claude, and `dsh` (DeepSeek Harness) have no pinned OCI adapter proof. |
 | Separate Stage 3 task approvals | **1/7 (14.29%)** | Only `T-026` has an explicit task approval among these seven slices. |
 | OpenCode local runtime block | **1/1 (100%)** | Working-tree schedule, dispatch, peer, and pin checks block OpenCode. Human reseal remains open. |
-| OpenCode sealed disablement | **0/1 (0%)** | The next M3 seal requires human review and approval. |
-| `T-019` document acceptance | **0/2 (0%)** | Technical draft and user guide still record `pending_human`. |
+| OpenCode sealed disablement | **1/1 (100%)** | Sealed at v33; carried into the proposed v35 seal. |
+| `T-019` document acceptance | **Pending human reconciliation** | No `T-019` task row exists; technical and user-guide drafts remain `pending_human`. |
 | Remote Stage 2 validation | **0/1 (0%)** | No current remote runner result; `stage2.enabled: false`. |
 
-The seven current Stage 3 slices have equal weight only in this reporting metric. Partial work counts as zero in the **2/7** completion figure. The user excluded OpenCode from the remaining scope on 2026-12-21; its prior proof stays outside the denominator. The [disablement review](../04_plans/active/stage3-opencode-disablement-draft.md) records the local block and pending human seal. These percentages are not an approved project score or release decision. The [Stage 3 report](STAGE3_OPEN.md) names each slice and its evidence.
+The seven current Stage 3 slices have equal weight only in this reporting metric. Partial work counts as zero in the **2/7** completion figure. The user excluded OpenCode from the remaining scope on 2026-12-21; its prior proof stays outside the denominator. The [disablement review](../04_plans/active/stage3-opencode-disablement-draft.md) records the v33 seal and current v34 window. These percentages are not an approved project score or release decision. The [Stage 3 report](STAGE3_OPEN.md) names each slice and its evidence.
 
 Linked `.harness/` receipts are local, gitignored evidence. They require a separate evidence bundle to resolve from a fresh checkout.
 
@@ -28,20 +28,20 @@ This assessment uses the [system requirements](../01_requirements/agentic-harnes
 
 | Gate | Evidence in the current checkout | Status |
 | --- | --- | --- |
-| Core and tracked work | `tasks.json` ends with approved `T-026` and marks `32/32` tasks done. M3 v31 was `SEALED` in approval seq 41; the human then opened v32 for OpenCode disablement. | Tracked scope closed; the next seal is pending. The count omits current Stage 3 work outside the registry. |
-| Formal M3 architecture | [Fresh v32 M3 evidence](../../.harness/runs/stage3-opencode-disablement-m3/m3_evidence.json) reports `PROVED` for TLA, Cedar, and Z3; its read-only acceptance validator passed. The final full v32 suite returned **467 passed, 11 skipped, 0 failed**. The v31 baseline matched 315/315 locked files and returned **458 passed, 11 skipped**. The v31 lock file is now absent under the v32 unlock. | Local formal proof and tests passed; current strict lock validation awaits human reseal. |
+| Core and tracked work | `tasks.json` ends at `T-026` and marks 32/32 rows done. Harness v33 was sealed in approval seq 44; v34 is open for the scoped fixes. | T-027 must be added and accepted by a human; T-019 needs manual registry/document reconciliation. |
+| Formal M3 architecture | Fresh `.harness/runs/stage3-fleet-consumer-m3/m3_evidence.json`; all three verifiers are `PROVED`, and `validate_m3_acceptance_evidence` passes. | Human review and v35 reseal remain. |
 | Local multi-agent execution | [Two-peer Codex receipt](../../.harness/evidence/t026-live-two-peers.json) shows overlapping OCI peers and two `PASS` trusted handbacks in a human-only merge queue. `T-026` has human task approval v2. | Local Codex slice accepted; no merge approval or code-promotion result follows from the receipt. |
-| Stage 3 Option B | Fleet code and tests exist. [Historical OpenCode edited peer](../../.harness/evidence/t028_opencode_live_peer.json) records `ACCEPTED` and trusted scoped verification `PASS`. The v32 working tree blocks OpenCode before auth, image inspection, or Docker. Focused disablement tests returned **43 passed, 1 skipped**. Positive Codex tests use mocked dispatch. | Fleet remains partial; OpenCode is excluded from remaining acceptance scope. In-scope work lacks permanent task IDs and task approvals. No post-change live Codex OCI run is recorded. |
+| Stage 3 Option B | Consumer branch `chore/install-odoo-harness` is committed at `5174f59383621a309fde7a35e25dec0b105774e8`; project list is `IN_SYNC`, plan is `READY`, and preview is a no-op. First live attempt failed at Windows worktree checkout (`Filename too long`) and cleaned up. Retry `S3-FLEET-LIVE-20261221-R2` completed in 501.40s (`cli_exit: 0`, `status: FAIL`, 0 orphan worktrees) at `.harness/runs/s3-fleet/S3-FLEET-LIVE-20261221-R2/report.json`, proving 53,125-file worktree checkout, consumer premerge parity, and clean teardown. | S3-FLEET-01 remains reporting-only; no remote sync apply is in scope. `gm_community` has 80 unregistered legacy addons, a separate onboarding issue. |
 | Stage 3 breadth | Codex has pinned OCI execution evidence. The Codex renewal hook has focused tests. The user clarified that `dsh` means DeepSeek Harness. | `agy`, Claude, DeepSeek Harness, and unattended renewal across a real expired token are unproved. |
-| Documentation and state | The [technical draft](../../.harness/evidence/t019_accepted_gm_account_production/docs/technical/gm_account.md) and [user guide draft](../../.harness/evidence/t019_accepted_gm_account_production/docs/user-guide/gm_account.md) remain `pending_human`; `T-019` is active in its plan but absent from `tasks.json`. Both drafts cite exact-allocation `AC-01` for `_is_integer` group-index validation, and the user guide states no workflow change. The proposed ADR-0013 v6 hash makes current `check-state` and `check-memory` report `MEM-HASH-001`. | Human ADR approval must clear the hash check. Document trace fit, guide scope, and task-record reconciliation remain open. |
+| Documentation and state | The [technical draft](../../.harness/evidence/t019_accepted_gm_account_production/docs/technical/gm_account.md) and [user guide draft](../../.harness/evidence/t019_accepted_gm_account_production/docs/user-guide/gm_account.md) remain `pending_human`; `T-019` has no task row. ADR-0013 v6 is approved at seq 43 and must remain unchanged. | Human must review both drafts and reconcile the task record; no unconditional `approve task T-019` command is valid yet. |
 | Stage 2 and release | `harness/config.yaml` has `stage2.enabled: false`; the remote CI/CD runner connection remains unavailable in the [Stage 3 report](STAGE3_OPEN.md). | Remote Stage 2 validation and code promotion remain unproved. Local Stage 3 execution does not depend on that remote runner. |
 
 ## Completion gates still open
 
-1. Review the fleet contract, assign task IDs for in-scope work, and record any task approvals through the human workflow.
+1. Review the fleet contract, add and accept `T-027`, then use its listed human approval and v35 reseal commands.
 2. Review the two `doc-pipeline` drafts and reconcile `T-019` with the task registry.
 3. Prove the remaining requested agent adapters and a real expired-token Codex renewal if they remain in scope.
 4. Restore the Stage 2 runner and collect its separate CI/CD evidence before claiming release readiness.
-5. Review and approve the updated ADR-0013 hash. Then review the OpenCode block and fresh M3 proof, and complete the next human-only M3 seal.
+5. Review the live fleet receipt, current Ruff baseline findings, and fresh M3 proof; then complete the human-only v35 M3 seal. ADR-0013 v6 is already approved at sequence 43 and must not be changed.
 
-The historical v31 M3 seal covered its frozen Harness files. Current v32 changes await reseal. Neither seal certifies the fleet contract, remote sync actions, all requested adapters, or production release. ADR-0013 v6 now records the disablement and remains proposed; the ledger records the prior v5 hash. A Windows symlink test remains skipped, and the remote Stage 2 runner remains unavailable.
+The v33 M3 seal covered its frozen Harness files. Current v34 changes await fresh proof and reseal. Neither seal certifies remote sync actions, all requested adapters, or production release. ADR-0013 v6 is approved at sequence 43 and must remain unchanged. A Windows symlink test remains skipped, and the remote Stage 2 runner remains unavailable. Exact human task and reseal commands are in the [fleet contract draft](../04_plans/active/stage3-worktree-fleet-contracts-draft.md).

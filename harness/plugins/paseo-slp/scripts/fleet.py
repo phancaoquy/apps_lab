@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -19,6 +20,7 @@ _MODULE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 _COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 _MAX_OUTPUT_CHARS = 4000
 _DEFAULT_TIMEOUT_SECONDS = 600
+DEFAULT_WORKTREE_TIMEOUT_SECONDS = 600
 
 FleetExecutor = Callable[[Path, dict[str, Any], list[str]], tuple[int, str]]
 
@@ -40,7 +42,7 @@ class FleetRequest:
     fail_fast: bool = False
 
 
-def _git_cmd(cwd: Path, args: list[str]) -> tuple[int, str, str]:
+def _git_cmd(cwd: Path, args: list[str], timeout: int = 60) -> tuple[int, str, str]:
     proc = subprocess.run(
         ["git", "-C", str(cwd), *args],
         check=False,
@@ -48,7 +50,7 @@ def _git_cmd(cwd: Path, args: list[str]) -> tuple[int, str, str]:
         text=True,
         encoding="utf-8",
         errors="replace",
-        timeout=60,
+        timeout=timeout,
     )
     return proc.returncode, proc.stdout.strip(), proc.stderr.strip()
 
@@ -274,6 +276,83 @@ def _default_executor(worktree: Path, _row: dict[str, Any], cmd: list[str]) -> t
     return proc.returncode, combined
 
 
+def _worktree_registered(repo_path: Path, worktree: Path) -> bool:
+    rc, output, error = _git_cmd(
+        repo_path,
+        ["worktree", "list", "--porcelain", "-z"],
+        timeout=DEFAULT_WORKTREE_TIMEOUT_SECONDS,
+    )
+    if rc != 0:
+        raise RuntimeError(error or f"git worktree list exited {rc}")
+    target = _canonical_key(worktree)
+    return any(
+        _canonical_key(Path(field.removeprefix("worktree "))) == target
+        for field in output.split("\0")
+        if field.startswith("worktree ")
+    )
+
+
+def _cleanup_worktree(
+    repo_path: Path, worktree_root: Path, worktree: Path
+) -> list[str]:
+    errors: list[str] = []
+    try:
+        root_resolved = worktree_root.resolve()
+        candidate_resolved = worktree.resolve()
+        escapes_root = (
+            candidate_resolved == root_resolved
+            or not candidate_resolved.is_relative_to(root_resolved)
+        )
+        if escapes_root:
+            errors.append("worktree cleanup path escapes worktree root")
+        else:
+            remove_error = ""
+            try:
+                rc_remove, _, err_remove = _git_cmd(
+                    repo_path,
+                    ["worktree", "remove", "--force", str(worktree)],
+                    timeout=DEFAULT_WORKTREE_TIMEOUT_SECONDS,
+                )
+                remove_error = (
+                    err_remove or f"git worktree remove exited {rc_remove}"
+                ) if rc_remove else ""
+            except (
+                OSError, subprocess.SubprocessError, ValueError, RuntimeError
+            ) as exc:
+                remove_error = str(exc)
+                errors.append(str(exc))
+            registered = _worktree_registered(repo_path, worktree)
+            if registered:
+                # Respect Git's refusal, including locks. Only delete unregistered
+                # partial checkouts left behind by a failed worktree add.
+                errors.append(remove_error or "worktree entry remains after cleanup")
+            elif worktree.exists() and not worktree.is_symlink():
+                shutil.rmtree(worktree, ignore_errors=True)
+            if worktree.exists() or worktree.is_symlink():
+                errors.append("worktree directory remains after cleanup")
+    except (
+        OSError,
+        subprocess.SubprocessError,
+        ValueError,
+        RuntimeError,
+        TypeError,
+    ) as exc:
+        errors.append(str(exc))
+    try:
+        rc_prune, _, err_prune = _git_cmd(
+            repo_path,
+            ["worktree", "prune"],
+            timeout=DEFAULT_WORKTREE_TIMEOUT_SECONDS,
+        )
+        if rc_prune != 0:
+            errors.append(err_prune or f"git worktree prune exited {rc_prune}")
+        if _worktree_registered(repo_path, worktree):
+            errors.append("worktree entry remains after cleanup")
+    except (OSError, subprocess.SubprocessError, ValueError, RuntimeError) as exc:
+        errors.append(str(exc))
+    return errors
+
+
 def _execute_project_worktree(
     row: dict[str, Any],
     worktree_root: Path,
@@ -285,46 +364,65 @@ def _execute_project_worktree(
     revision = row["revision"]
     worktree = worktree_root / name
     cmd = list(row["command"])
-    rc_add, _, err_add = _git_cmd(repo_path, ["worktree", "add", "--detach", str(worktree), revision])
-    if rc_add != 0:
-        return {
-            "name": name,
-            "revision": revision,
-            "command": cmd,
-            "exit_code": rc_add,
-            "status": "FAIL",
-            "reason": "worktree_creation_failed",
-            "output_summary": _bound_output(err_add),
-            "evidence_path": None,
-        }
+    result: dict[str, Any] = {
+        "name": name,
+        "revision": revision,
+        "command": cmd,
+        "exit_code": 1,
+        "status": "FAIL",
+        "reason": "worktree_execution_failed",
+        "output_summary": "worktree execution did not complete",
+        "evidence_path": None,
+    }
     try:
-        rc_head, head_sha, _ = _git_cmd(worktree, ["rev-parse", "HEAD"])
-        if rc_head != 0 or head_sha != revision:
-            return {
+        rc_add, _, err_add = _git_cmd(
+            repo_path,
+            ["worktree", "add", "--detach", str(worktree), revision],
+            timeout=DEFAULT_WORKTREE_TIMEOUT_SECONDS,
+        )
+        if rc_add != 0:
+            result = {
                 "name": name,
                 "revision": revision,
                 "command": cmd,
-                "exit_code": 1,
+                "exit_code": rc_add,
                 "status": "FAIL",
-                "reason": "worktree_revision_mismatch",
-                "output_summary": f"expected {revision}, got {head_sha}",
+                "reason": "worktree_creation_failed",
+                "output_summary": _bound_output(err_add),
                 "evidence_path": None,
             }
-        exit_code, raw_out = executor(worktree, row, cmd)
-        ev_path: str | None = None
-        if module and (worktree / ".harness" / "evidence" / f"latest-{module}.md").is_file():
-            ev_path = f".harness/evidence/latest-{module}.md"
-        return {
-            "name": name,
-            "revision": revision,
-            "command": cmd,
-            "exit_code": int(exit_code),
-            "status": "PASS" if exit_code == 0 else "FAIL",
-            "output_summary": _bound_output(raw_out),
-            "evidence_path": ev_path,
-        }
-    except (OSError, subprocess.SubprocessError, ValueError, RuntimeError) as exc:
-        return {
+        else:
+            rc_head, head_sha, _ = _git_cmd(worktree, ["rev-parse", "HEAD"])
+            if rc_head != 0 or head_sha != revision:
+                result = {
+                    "name": name,
+                    "revision": revision,
+                    "command": cmd,
+                    "exit_code": 1,
+                    "status": "FAIL",
+                    "reason": "worktree_revision_mismatch",
+                    "output_summary": f"expected {revision}, got {head_sha}",
+                    "evidence_path": None,
+                }
+            else:
+                exit_code, raw_out = executor(worktree, row, cmd)
+                ev_path: str | None = None
+                evidence = worktree / ".harness" / "evidence" / f"latest-{module}.md"
+                if module and evidence.is_file():
+                    ev_path = f".harness/evidence/latest-{module}.md"
+                result = {
+                    "name": name,
+                    "revision": revision,
+                    "command": cmd,
+                    "exit_code": int(exit_code),
+                    "status": "PASS" if exit_code == 0 else "FAIL",
+                    "output_summary": _bound_output(raw_out),
+                    "evidence_path": ev_path,
+                }
+    except (
+        OSError, subprocess.SubprocessError, ValueError, RuntimeError, TypeError
+    ) as exc:
+        result = {
             "name": name,
             "revision": revision,
             "command": cmd,
@@ -335,7 +433,16 @@ def _execute_project_worktree(
             "evidence_path": None,
         }
     finally:
-        _git_cmd(repo_path, ["worktree", "remove", "--force", str(worktree)])
+        cleanup_errors = _cleanup_worktree(repo_path, worktree_root, worktree)
+        if cleanup_errors:
+            result["status"] = "FAIL"
+            result["exit_code"] = result.get("exit_code") or 1
+            result["reason"] = "worktree_cleanup_failed"
+            existing = result.get("output_summary", "")
+            result["output_summary"] = _bound_output(
+                "\n".join(filter(None, [existing, *cleanup_errors]))
+            )
+    return result
 
 
 def _not_run_row(row: dict[str, Any], reason: str) -> dict[str, Any]:
@@ -361,8 +468,7 @@ def run_fleet(
     target: FleetTarget,
     request: FleetRequest,
     run_id: str,
-    *,
-    executor: FleetExecutor | None = None,
+    *, executor: FleetExecutor | None = None,
 ) -> dict[str, Any]:
     """Run premerge or scoped verify per project in isolated detached worktrees."""
     source_root, registry_path = target

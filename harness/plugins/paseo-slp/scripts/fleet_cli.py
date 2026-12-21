@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -107,7 +108,7 @@ def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     try:
         output = _dispatch(args)
-    except (OSError, ValueError, TypeError) as exc:
+    except (OSError, ValueError, TypeError, subprocess.SubprocessError) as exc:
         print(json.dumps({"status": "BLOCKED", "message": str(exc)}, sort_keys=True))
         return 2
     print(json.dumps(output, sort_keys=True))

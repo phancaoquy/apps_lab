@@ -229,6 +229,157 @@ def test_fleet_ac07_partial_failure_and_selective_retry(tmp_path: Path) -> None:
     assert retried["results"]["p2"]["output_summary"] == "fixed"
 
 
+def test_fleet_ac07_worktree_add_timeout_cleans_orphan_and_continues(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    central = tmp_path / "central"
+    reg = _write_central(central)
+    for name in ("p1", "p2"):
+        repo = tmp_path / name
+        _init_repo(repo, version="19.0")
+        register_project(ProjectEntry(name, str(repo), "19.0"), registry_path=reg)
+
+    original_git_cmd = fleet._git_cmd
+    def timeout_first_add(
+        cwd: Path, args: list[str], timeout: int = 60
+    ) -> tuple[int, str, str]:
+        if args[:2] == ["worktree", "add"] and cwd == tmp_path / "p1":
+            orphan = Path(args[3])
+            orphan.mkdir(parents=True)
+            raise subprocess.TimeoutExpired(["git", *args], timeout)
+        return original_git_cmd(cwd, args, timeout=timeout)
+
+    monkeypatch.setattr(fleet, "_git_cmd", timeout_first_add)
+    report = fleet.run_fleet(
+        fleet.FleetTarget(central, reg), fleet.FleetRequest("premerge"), "timeout-run",
+        executor=lambda _wt, _row, _cmd: (0, "ok"),
+    )
+    assert report["status"] == "FAIL"
+    assert report["results"]["p1"]["status"] == "FAIL"
+    assert report["results"]["p1"]["reason"] == "TimeoutExpired"
+    assert report["results"]["p2"]["status"] == "PASS"
+    assert report["status"] != "RUNNING"
+    assert not (central / ".harness/runs/s3-fleet/timeout-run/worktrees/p1").exists()
+    report_path = central / ".harness/runs/s3-fleet/timeout-run/report.json"
+    persisted = json.loads(report_path.read_text(encoding="utf-8"))
+    assert persisted["status"] == "FAIL"
+
+
+def test_fleet_ac07_nonzero_add_and_remove_failure_are_structured(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repo = tmp_path / "repo"
+    revision = _init_repo(repo)
+    root = tmp_path / "worktrees"
+    root.mkdir()
+    target = root / "consumer"
+    row = {
+        "name": "consumer",
+        "toplevel": str(repo),
+        "revision": revision,
+        "command": ["check"],
+    }
+    original_git_cmd = fleet._git_cmd
+
+    def add_fails(
+        cwd: Path, args: list[str], timeout: int = 60
+    ) -> tuple[int, str, str]:
+        if args[:2] == ["worktree", "add"]:
+            target.mkdir()
+            return 1, "", "simulated add failure"
+        return original_git_cmd(cwd, args, timeout=timeout)
+
+    monkeypatch.setattr(fleet, "_git_cmd", add_fails)
+    failed_add = fleet._execute_project_worktree(row, root, None, lambda *_: (0, "ok"))
+    assert failed_add["status"] == "FAIL"
+    assert failed_add["reason"] == "worktree_creation_failed"
+    assert not target.exists()
+
+    monkeypatch.setattr(fleet, "_git_cmd", original_git_cmd)
+    result = fleet._execute_project_worktree(
+        row,
+        root,
+        None,
+        lambda *_: (0, "ok"),
+    )
+    assert result["status"] == "PASS"
+
+    def remove_fails(
+        cwd: Path, args: list[str], timeout: int = 60
+    ) -> tuple[int, str, str]:
+        if args[:3] == ["worktree", "remove", "--force"]:
+            return 1, "", "simulated remove failure"
+        return original_git_cmd(cwd, args, timeout=timeout)
+
+    monkeypatch.setattr(fleet, "_git_cmd", remove_fails)
+    result = fleet._execute_project_worktree(row, root, None, lambda *_: (0, "ok"))
+    assert result["status"] == "FAIL"
+    assert result["reason"] == "worktree_cleanup_failed"
+    assert "simulated remove failure" in result["output_summary"]
+    assert target.exists()
+    assert fleet._worktree_registered(repo, target)
+    monkeypatch.setattr(fleet, "_git_cmd", original_git_cmd)
+    assert fleet._cleanup_worktree(repo, root, target) == []
+    assert not target.exists()
+    assert not fleet._worktree_registered(repo, target)
+
+
+def test_fleet_ac07_locked_worktree_is_preserved_and_reports_failure(
+    tmp_path: Path,
+) -> None:
+    repo = tmp_path / "repo"
+    revision = _init_repo(repo)
+    root = tmp_path / "worktrees"
+    root.mkdir()
+    target = root / "consumer"
+    row = {
+        "name": "consumer",
+        "toplevel": str(repo),
+        "revision": revision,
+        "command": ["check"],
+    }
+
+    def lock_worktree(worktree: Path, _row: dict, _cmd: list[str]) -> tuple[int, str]:
+        subprocess.run(
+            ["git", "-C", str(repo), "worktree", "lock", str(worktree)],
+            check=True,
+            capture_output=True,
+        )
+        return 0, "checks passed"
+
+    try:
+        result = fleet._execute_project_worktree(row, root, None, lock_worktree)
+        assert result["status"] == "FAIL"
+        assert result["exit_code"] != 0
+        assert result["reason"] == "worktree_cleanup_failed"
+        assert "locked" in result["output_summary"]
+        assert target.is_dir()
+        assert fleet._worktree_registered(repo, target)
+    finally:
+        subprocess.run(
+            ["git", "-C", str(repo), "worktree", "unlock", str(target)],
+            check=True,
+            capture_output=True,
+        )
+        assert fleet._cleanup_worktree(repo, root, target) == []
+    assert not target.exists()
+    assert not fleet._worktree_registered(repo, target)
+
+
+def test_fleet_cli_catches_subprocess_errors(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    def fail_dispatch(_args: object) -> dict:
+        raise subprocess.SubprocessError("git timeout")
+
+    monkeypatch.setattr(fleet_cli, "_dispatch", fail_dispatch)
+    assert fleet_cli.main(["plan"]) == 2
+    assert json.loads(capsys.readouterr().out) == {
+        "message": "git timeout",
+        "status": "BLOCKED",
+    }
+
+
 def test_fleet_ac05_ac06_b3_preview_and_human_apply_guards(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
