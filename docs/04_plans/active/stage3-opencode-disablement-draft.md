@@ -1,6 +1,6 @@
 # Stage 3 OpenCode Runtime Disablement — Review Draft
 
-**Status:** OpenCode disablement is included in sealed Harness v33 (approval sequence 44, hash `e10889cfcc8b`): **1/1 complete**, carried into proposed v35. The human opened v34 for scoped S3-FLEET-01 timeout/cleanup and consumer-repository parity fixes. Fresh M3 evidence has all three verifiers `PROVED`, and validation passes. Full `tests_harness` and the live consumer fleet result remain pending. ADR-0013 v6 was approved at sequence 43 (`2cca0ecf37bd`) and is immutable for this work.
+**Status:** OpenCode disablement remains included in sealed Harness v35 (`c27f6cb09c43`, sealed 2026-12-21T12:02:43Z after commits `6ccc8de` and `8cc8f73`). The seal records 486 passed, 11 skipped, 0 failed; M3 evidence has 3/3 `PROVED` verifiers. The live fleet receipt is available at `.harness/runs/s3-fleet/S3-FLEET-LIVE-20261221-R2/report.json`: 501.40s, `cli_exit: 0`, structured `status: FAIL`, and 0 orphan worktrees. The failure is consumer baseline debt, not an OpenCode result. ADR-0013 v6 was approved at sequence 43 (`2cca0ecf37bd`) and is immutable for this work.
 
 ## Scoped behavior for review
 
@@ -21,8 +21,9 @@
 
 ## Review and verification gates
 
-- **Human decision:** OpenCode disablement was covered by v33. Current review is for the v34 fleet and consumer fixes; the fresh M3 evidence path is `.harness/runs/stage3-fleet-consumer-m3/m3_evidence.json`.
-- **Human Harness gate:** After reviewing the final v34 checks and live fleet receipt, the human may reseal as v35. Exact command is recorded in the fleet contract draft. Do not change ADR-0013 v6.
-- **Local proof:** Historical OpenCode disablement evidence is retained below. `check-state` and `check-memory` pass; fresh M3 evidence has three `PROVED` verifiers and passes acceptance validation. Full `tests_harness` is still running. Ruff `--select F` passes on nine touched files; default Ruff reports 360 baseline findings versus 366 at HEAD, with zero introduced findings. Separate Stage 2 release proof remains open.
+- **Human decision:** OpenCode disablement is included in sealed v35. The human later excluded both OpenCode and Claude from active Stage 3 scope. Claude exclusion is a scope decision; it does not claim a runtime disablement.
+- **Current Stage 3 scope:** Six slices remain active: Codex OCI, two-peer scheduler, fleet, Codex renewal, `agy`, and `dsh`. Progress is 2/6 complete, 2/6 partial, and 2/6 open. `agy` is planned under proposed ADR-0014; its default headless `PreToolUse` probe failed open on forbidden reads and writes. See [S3-AGY-01](s3-agy-01-adapter-draft.md). `dsh` headless mode requires `DEEPSEEK_API_KEY`; defer or cut it unless the human selects API-key OCI mode.
+- **Codex renewal:** The refresh hook has unit coverage but no real expired-token proof. OpenAI refresh tokens are single-use, so concurrent host refresh could revoke an active Paseo session. The proposal is to accept fail-closed behavior and close renewal work. A human may instead approve a separate renewal contract.
+- **Local proof:** Historical OpenCode disablement evidence is retained below. Harness v35's full suite returned 486 passed, 11 skipped, and 0 failed. Its M3 evidence has three `PROVED` verifiers. Separate Stage 2 release proof remains open.
 
 **Impact:** OpenCode assignments stop at the working-tree entry points. Codex remains available in focused tests, where dispatch is mocked; no post-change live Codex OCI run was made. The prior OpenCode OCI evidence records what worked before disablement; it does not prove current availability. The pin check assumes the host owns and reviews the manifest; it does not attest a malicious host-supplied replacement manifest or spoofed image labels against an external approval record.
