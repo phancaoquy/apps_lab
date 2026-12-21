@@ -68,7 +68,8 @@ def _resolve_spec_ctx(root: Path, unit: str) -> tuple[str, bool, str]:
         data = json.loads(ac_file.read_text(encoding="utf-8"))
         ext = (data.get("stack_extensions") or {}).get("odoo_stack") or {}
         ui_tier = str(ext.get("ui_tier") or data.get("ui_tier") or "")
-        unit_path = str(data.get("target_unit_path") or "")
+        ws = data.get("write_scope") if isinstance(data.get("write_scope"), dict) else {}
+        unit_path = str(ws.get("target_unit_path") or data.get("target_unit_path") or "")
     has_dc = (spec_dir / "design_contract.json").is_file()
     return ui_tier, has_dc, unit_path
 

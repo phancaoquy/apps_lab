@@ -17,25 +17,77 @@ XML_ID_ATTR_RE = re.compile(r"""(?:ref|inherit_id|parent|action)=["']([a-z0-9_]+
 JS_IMP_RE = re.compile(r"""from\s+["']@([a-z0-9_]+)/""")
 
 
+def _inherit_literals(value: Any) -> set[str]:
+    import ast
+
+    if isinstance(value, ast.Constant) and isinstance(value.value, str):
+        return {value.value}
+    if isinstance(value, (ast.List, ast.Tuple)):
+        return {e.value for e in value.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)}
+    return set()
+
+
+def _class_owned_model(node: Any) -> str | None:
+    import ast
+
+    name_val: str | None = None
+    inherits: set[str] = set()
+    for stmt in node.body:
+        if not isinstance(stmt, ast.Assign):
+            continue
+        for tgt in stmt.targets:
+            if not isinstance(tgt, ast.Name):
+                continue
+            if tgt.id == "_name" and isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str):
+                name_val = stmt.value.value
+            elif tgt.id == "_inherit":
+                inherits.update(_inherit_literals(stmt.value))
+    return name_val if name_val and name_val not in inherits else None
+
+
+def _extract_owned_models_ast(py_file: Path) -> set[str]:
+    import ast
+
+    try:
+        tree = ast.parse(py_file.read_text(encoding="utf-8", errors="replace"), filename=str(py_file))
+    except SyntaxError:
+        return set()
+    return {
+        model
+        for node in tree.body
+        if isinstance(node, ast.ClassDef) and (model := _class_owned_model(node))
+    }
+
+
+def _scan_base_model_owners(repo_root: Path, owners: dict[str, set[str]]) -> None:
+    for ed in ("community", "enterprise"):
+        for sub in ("odoo/addons", "addons"):
+            base_addons = repo_root / "01_base" / ed / sub
+            if not base_addons.is_dir():
+                continue
+            for adir in base_addons.iterdir():
+                mpath = adir / "models"
+                if not mpath.is_dir():
+                    continue
+                for py in mpath.glob("*.py"):
+                    for owned_model in _extract_owned_models_ast(py):
+                        owners.setdefault(owned_model, set()).add(adir.name)
+
+
 def _collect_model_owners(repo_root: Path, addons: dict[str, tuple[str, Path, dict[str, Any]]]) -> dict[str, set[str]]:
+    from harness.checks.odoo19_index import load_upstream_core_index
+
     facts_mod = load_docs_sibling("facts")
     owners: dict[str, set[str]] = {}
+    for mod_name, meta in load_upstream_core_index(repo_root).items():
+        for model_name in meta.get("models", []):
+            owners.setdefault(str(model_name), set()).add(mod_name)
     for unit, (_, adir, _) in addons.items():
         facts = facts_mod.extract_facts(adir, target_unit=unit, repo_root=repo_root)
         for mod in facts["models"]:
             if mod["name"] and mod["name"] not in mod["inherit"]:
                 owners.setdefault(mod["name"], set()).add(unit)
-    for ed in ("community", "enterprise"):
-        base_addons = repo_root / "01_base" / ed / "addons"
-        if not base_addons.is_dir():
-            continue
-        for adir in base_addons.iterdir():
-            mpath = adir / "models"
-            if not mpath.is_dir():
-                continue
-            for py in mpath.glob("*.py"):
-                for match in re.findall(r"""_name\s*=\s*['"]([a-z0-9_.]+)['"]""", py.read_text(encoding="utf-8", errors="replace")):
-                    owners.setdefault(match, set()).add(adir.name)
+    _scan_base_model_owners(repo_root, owners)
     return owners
 
 

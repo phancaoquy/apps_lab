@@ -63,7 +63,10 @@ def compute_grace_state(repo_root: Path, addon_dir: Path, unit: str) -> _GraceSt
         if rc_rem != 0:
             return _GraceState(in_grace=False, prior_releases=prior, main_commits=None)
         main_ref = f"origin/{base_branch}"
-    rel_addon = addon_dir.resolve().relative_to(repo_root.resolve()).as_posix()
+    try:
+        rel_addon = addon_dir.resolve().relative_to(repo_root.resolve()).as_posix()
+    except ValueError:
+        return _GraceState(in_grace=True, prior_releases=prior, main_commits=0)
     rc_cnt, cnt_str = pkg.git_out(repo_root, "rev-list", "--count", main_ref, "--", rel_addon)
     main_commits = int(cnt_str) if rc_cnt == 0 and cnt_str.isdigit() else 0
     return _GraceState(in_grace=(main_commits == 0 and prior == 0), prior_releases=prior, main_commits=main_commits)
@@ -214,8 +217,15 @@ def check_docs(repo_root: Path, target_unit: str, options: dict[str, Any] | None
     pkg = _pkg()
     facts_mod = pkg.load_sibling("facts")
     root = repo_root.resolve()
-    _, addon_dir = pkg.resolve_addon_dir(root, target_unit)
-    unit_rel = addon_dir.resolve().relative_to(root).as_posix()
+    raw_udir = opts.get("unit_dir")
+    if raw_udir and Path(str(raw_udir)).is_dir():
+        addon_dir = Path(str(raw_udir)).resolve()
+    else:
+        _, addon_dir = pkg.resolve_addon_dir(root, target_unit)
+    try:
+        unit_rel = addon_dir.resolve().relative_to(root).as_posix()
+    except ValueError:
+        unit_rel = addon_dir.name
     grace = compute_grace_state(root, addon_dir, target_unit)
     try:
         facts = facts_mod.extract_facts(addon_dir, target_unit=target_unit, repo_root=root)
@@ -249,6 +259,7 @@ def run_verify_fast(context: dict[str, Any]) -> dict[str, Any]:
     res = check_docs(
         Path(str(context["repo_root"])),
         str(context["target_unit"]),
+        unit_dir=context.get("unit_dir"),
         edited_path=context.get("edited_path"),
         stage=context.get("stage"),
         fast_only=True,

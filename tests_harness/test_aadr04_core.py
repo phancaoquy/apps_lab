@@ -6,6 +6,9 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
+
+from harness.checks.freeze_lock import collect_frozen_hashes
 from harness.core.checks.anti_gaming import check_unit_anti_gaming
 from harness.core.checks.loc_budget import check_worktree_loc_budget
 from harness.core.debug_gate import get_debug_status, run_debug_repro
@@ -152,9 +155,20 @@ def test_ac10_outer_fence_revert_and_post_commit_seal(tmp_path: Path) -> None:
     subprocess.run(["git", "add", "src/pkg/mod.py"], cwd=root, check=True)
     subprocess.run(["git", "commit", "-m", "feat: fix"], cwd=root, check=True, capture_output=True)
     w_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
+    with pytest.raises(ValueError, match="harness_lock_valid"):
+        seal_static_gate_post_commit(root, "T-902", w_sha, "sha256:" + "0" * 64)
+
+    (root / "harness").mkdir(parents=True, exist_ok=True)
+    (root / "harness" / "sample.py").write_text("X = 1\n", encoding="utf-8", newline="\n")
+    hashes = collect_frozen_hashes(root)
+    (root / "HARNESS_LOCK.sha256").write_text(
+        "".join(f"{digest}  {rel}\n" for rel, digest in hashes.items()),
+        encoding="utf-8",
+        newline="\n",
+    )
     sg_path = seal_static_gate_post_commit(root, "T-902", w_sha, "sha256:" + "0" * 64)
     sg = json.loads(sg_path.read_text(encoding="utf-8"))
-    assert sg["stage"] == "post_commit" and sg["commit_sha"] == w_sha and sg["outer_fence_valid"] is True
+    assert sg["stage"] == "post_commit" and sg["commit_sha"] == w_sha and sg["outer_fence_valid"] is True and sg["harness_lock_valid"] is True
     assert validate_artifact(load_schema_registry(REPO_ROOT)["static_gate"], sg) == []
 
 

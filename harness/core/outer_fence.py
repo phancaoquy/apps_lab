@@ -42,10 +42,14 @@ def _load_forbidden_globs(root: Path) -> list[str]:
         import yaml
 
         raw = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
-        extra = (raw.get("aadr") or {}).get("agent_forbidden_writes") or []
-        globs.extend(str(g) for g in extra if isinstance(g, str))
+        hitl_extra = (raw.get("hitl") or {}).get("agent_forbidden_writes") or []
+        legacy_extra = (raw.get("aadr") or {}).get("agent_forbidden_writes") or []
+        globs.extend(str(g) for g in (*hitl_extra, *legacy_extra) if isinstance(g, str))
+        if (root / "harness" / "plugins").is_dir():
+            for plugin in load_enabled_plugins(root):
+                globs.extend(str(g) for g in plugin.manifest.get("forbidden_writes", []) if isinstance(g, str))
     except (OSError, ValueError):
-        return globs
+        return sorted(set(globs))
     return sorted(set(globs))
 
 
@@ -178,6 +182,14 @@ def _resolve_registry(root: Path) -> dict[str, Any]:
     return load_schema_registry(Path(__file__).resolve().parents[2])
 
 
+def _is_harness_lock_valid(root: Path) -> bool:
+    if not (root / "HARNESS_LOCK.sha256").is_file():
+        return False
+    from harness.checks.freeze_lock import verify_harness_lock_file
+
+    return not verify_harness_lock_file(root)
+
+
 def seal_static_gate_post_commit(
     repo_root: Path,
     task_id: str,
@@ -195,7 +207,7 @@ def seal_static_gate_post_commit(
         "stage": "post_commit",
         "commit_sha": commit_sha,
         "dep_manifest_sha256": dep_manifest_sha256,
-        "harness_lock_valid": bool(prev.get("harness_lock_valid", True)),
+        "harness_lock_valid": _is_harness_lock_valid(root),
         "outer_fence_valid": True,
         "status": "PASS",
         "tiers": prev.get("tiers") or {"fast_ast": "PASS", "unit_pytest": "PASS", "plugin_hooks": "PASS"},

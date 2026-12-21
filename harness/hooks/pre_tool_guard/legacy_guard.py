@@ -11,14 +11,22 @@ from harness.config import get_specs_dir
 
 AGENT_FORBIDDEN_WRITE_FILENAMES = {
     "APPROVED.lock",
+    "approval_lock.json",
+    "approval_lock.json.sig",
+    "design_contract.json",
+    "design_contract.json.sig",
+    "decisions.jsonl",
+    "allowed_signers",
     "HARNESS_LOCK.sha256",
     "CODEOWNERS",
     "approvals.jsonl",
 }
 AGENT_FORBIDDEN_WRITE_RELS = {
     "docs/06_project/approvals.jsonl",
+    "docs/06_project/module_releases.jsonl",
     "project/approvals.jsonl",
     ".github/CODEOWNERS",
+    ".github/allowed_signers",
     "HARNESS_LOCK.sha256",
 }
 
@@ -40,9 +48,9 @@ DANGEROUS_COMMAND_PATTERNS = (
     (re.compile(r"\bodoo-harness\b[^\n]*\btask\b[^\n]*\bdone\b[^\n]*--no-require-verified\b"), "--no-require-verified is blocked; task completion requires verified Stage 1 evidence."),
     (
         re.compile(
-            r"(?:\b(?:rm|del|Remove-Item|mv|Move-Item|Set-Content|Out-File)\b[^\n]*(?:APPROVED\.lock|HARNESS_LOCK\.sha256|(?:docs[/\\]06_project|project)[/\\]approvals\.jsonl|\.github[/\\]CODEOWNERS)"
-            r"|\bsed\s+-i[^\n]*(?:APPROVED\.lock|HARNESS_LOCK\.sha256|(?:docs[/\\]06_project|project)[/\\]approvals\.jsonl|\.github[/\\]CODEOWNERS)"
-            r"|>\s*[\"']?[^\"'\s]*(?:APPROVED\.lock|HARNESS_LOCK\.sha256|(?:docs[/\\]06_project|project)[/\\]approvals\.jsonl|\.github[/\\]CODEOWNERS))",
+            r"(?:\b(?:rm|del|Remove-Item|mv|Move-Item|Set-Content|Out-File)\b[^\n]*(?:APPROVED\.lock|approval_lock\.json(?:\.sig)?|design_contract\.json(?:\.sig)?|decisions\.jsonl|HARNESS_LOCK\.sha256|(?:docs[/\\]06_project|project)[/\\]approvals\.jsonl|\.github[/\\](?:CODEOWNERS|allowed_signers))"
+            r"|\bsed\s+-i[^\n]*(?:APPROVED\.lock|approval_lock\.json(?:\.sig)?|design_contract\.json(?:\.sig)?|decisions\.jsonl|HARNESS_LOCK\.sha256|(?:docs[/\\]06_project|project)[/\\]approvals\.jsonl|\.github[/\\](?:CODEOWNERS|allowed_signers))"
+            r"|>\s*[\"']?[^\"'\s]*(?:APPROVED\.lock|approval_lock\.json(?:\.sig)?|design_contract\.json(?:\.sig)?|decisions\.jsonl|HARNESS_LOCK\.sha256|(?:docs[/\\]06_project|project)[/\\]approvals\.jsonl|\.github[/\\](?:CODEOWNERS|allowed_signers)))",
             re.IGNORECASE,
         ),
         "approval locks and ledgers are human-owned; shell mutations are blocked.",
@@ -115,11 +123,29 @@ def _check_legacy_write(root: Path, raw_path: str) -> dict[str, str] | None:
     parts = rel_posix.split("/")
     if len(parts) >= 4 and parts[0] == "02_modules" and parts[1] in {"apps", "custom"}:
         mod_name, sub_rel = parts[2], "/".join(parts[3:])
-        if sub_rel.startswith(("tests/golden/", "tests/ac/")) and (get_specs_dir(root) / mod_name / "APPROVED.lock").is_file():
-            return {"decision": "deny", "reason": f"{rel_posix!r} is protected by {mod_name}/APPROVED.lock."}
+        spec_mod_dir = get_specs_dir(root) / mod_name
+        has_lock = (spec_mod_dir / "approval_lock.json").is_file() or (spec_mod_dir / "APPROVED.lock").is_file()
+        if sub_rel.startswith(("tests/golden/", "tests/ac/")) and has_lock:
+            return {"decision": "deny", "reason": f"{rel_posix!r} is protected by {mod_name} approval lock."}
         dbg_reason = _active_debug_lock_reason(root, mod_name, sub_rel)
         if dbg_reason:
             return {"decision": "deny", "reason": dbg_reason}
+    return None
+
+
+def _check_legacy_read(root: Path, raw_path: str) -> dict[str, str] | None:
+    target_path = Path(raw_path)
+    if not target_path.is_absolute():
+        target_path = root / target_path
+    if _is_inside(target_path, root / "01_base") or _is_inside(target_path, root / "01_enterprise"):
+        return {"decision": "deny", "reason": "Direct raw reads on 01_base/ and 01_enterprise/ are blocked; use odoo-harness search."}
+    try:
+        rel_posix = target_path.resolve().relative_to(root).as_posix()
+    except ValueError:
+        return None
+    norm = f"/{rel_posix.lower()}"
+    if "/tests/golden/" in norm or "/tests/ac/" in norm or norm.endswith(("/tests/golden", "/tests/ac")):
+        return {"decision": "deny", "reason": f"Blackbox fixture read denied: {rel_posix!r}."}
     return None
 
 
@@ -132,6 +158,12 @@ def evaluate_legacy_pre_tool(payload: dict[str, object], root: Path) -> dict[str
     args = tool_call.get("args") or {}
     if not isinstance(args, dict):
         return {"decision": "allow"}
+    if tool_name == "read_file":
+        raw_path = args.get("Path") or args.get("TargetFile") or args.get("file_path") or ""
+        if isinstance(raw_path, str) and raw_path.strip():
+            denied = _check_legacy_read(root, raw_path)
+            if denied is not None:
+                return denied
     if tool_name in {"write_file", "edit_file"}:
         raw_path = args.get("Path") or args.get("TargetFile") or args.get("file_path") or ""
         if isinstance(raw_path, str) and raw_path.strip():

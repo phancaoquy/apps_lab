@@ -71,6 +71,17 @@ def _setup_workspace(root: Path) -> Path:
 def test_sqlite_fts5_index_incremental_sync_and_exclusions(tmp_path: Path) -> None:
     """Initial build, exclusion filters, incremental skip/update, and delete pruning."""
     addon = _setup_workspace(tmp_path)
+    (addon / "tests" / "golden").mkdir(parents=True, exist_ok=True)
+    (addon / "tests" / "golden" / "secret_case.py").write_text(
+        "GOLDENSECRETTOKEN = 999\n",
+        encoding="utf-8",
+    )
+    (addon / "tests" / "ac").mkdir(parents=True, exist_ok=True)
+    (addon / "tests" / "ac" / "test_secret_ac.py").write_text(
+        "ACSECRETTOKEN = 888\n",
+        encoding="utf-8",
+    )
+
     stats1 = sync_all_index(tmp_path, include_base=True)
     assert stats1.exists is True
     assert stats1.total_files >= 8
@@ -85,6 +96,8 @@ def test_sqlite_fts5_index_incremental_sync_and_exclusions(tmp_path: Path) -> No
     conn.close()
     assert not any(p.endswith("vi.po") for p in indexed_paths)
     assert not any(p.endswith("vendor.js") for p in indexed_paths)
+    assert not any("/tests/golden/" in f"/{p}" for p in indexed_paths)
+    assert not any("/tests/ac/" in f"/{p}" for p in indexed_paths)
 
     stats2 = sync_all_index(tmp_path, include_base=True)
     assert stats2.updated_files == 0
@@ -92,8 +105,9 @@ def test_sqlite_fts5_index_incremental_sync_and_exclusions(tmp_path: Path) -> No
 
     (addon / "domain" / "rules.py").write_text(
         "def normalize_record_title(raw_name: str) -> str:\n"
-        "    # UniqueTokenAfterEdit\n"
-        '    return " ".join(raw_name.split())\n',
+        "    # SecretCommentToken123\n"
+        '    unique_marker = "UniqueTokenAfterEdit"\n'
+        '    return " ".join(raw_name.split()) if unique_marker else raw_name\n',
         encoding="utf-8",
     )
     stats3 = sync_all_index(tmp_path, include_base=True)
@@ -106,6 +120,13 @@ def test_sqlite_fts5_index_incremental_sync_and_exclusions(tmp_path: Path) -> No
     )
     assert res["total"] == 1
     assert res["hits"][0]["path"].endswith("domain/rules.py")
+
+    comment_res = search_index(
+        tmp_path,
+        "SecretCommentToken123",
+        options=SearchQueryOptions(scope="modules", auto_sync_workspace=False),
+    )
+    assert comment_res["total"] == 0
 
     (addon / "domain" / "rules.py").unlink()
     stats4 = sync_all_index(tmp_path, include_base=True)

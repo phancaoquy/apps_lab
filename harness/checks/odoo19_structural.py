@@ -16,6 +16,7 @@ from lxml import etree
 
 from harness.checks.odoo19_index import load_combined_index, transitive_depends
 from harness.config import get_effective_edition, load_harness_config
+from harness.core.decisions_store import read_decisions
 from harness.standards import get_effective_odoo_version, load_standards_profile
 
 ALLOWED_LICENSES = {"LGPL-3", "AGPL-3"}
@@ -28,6 +29,7 @@ EVAL_REF_RE = re.compile(r"""\bref\(\s*["']([a-z][a-z0-9_]*\.[a-zA-Z0-9_]+)["']\
 MIGRATION_FILE_RE = re.compile(r"^(pre|post|end)-.*\.py$")
 MODEL_DOT_NAME_RE = re.compile(r"^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$")
 SLOP_COMMENT_RE = re.compile(r"#\s*(?:TODO|FIXME|HACK|XXX|WORKAROUND)\b", re.IGNORECASE)
+WAIVER_COMMENT_RE = re.compile(r"#\s*WAIVER\(([a-z-]+)\):\s*(DEC-\d{4}-\d{3})\b")
 RELATIONAL_FIELDS = {"Many2one", "One2many", "Many2many"}
 SHARED_COMODELS = {
     "res.company",
@@ -62,9 +64,19 @@ class Violation:
         return asdict(self)
 
 
-def discover_addon_dirs(targets: Iterable[Path], repo_root: Path | None = None) -> list[Path]:
+def discover_addon_dirs(
+    targets: Iterable[Path],
+    repo_root: Path | None = None,
+    *,
+    include_third_party: bool = False,
+) -> list[Path]:
     """Discover Odoo addon directories (containing __manifest__.py) from target paths."""
     root = repo_root or Path.cwd()
+    ignored = (
+        set()
+        if include_third_party
+        else {str(x) for x in (load_harness_config(root).get("odoo", {}).get("third_party_addons") or [])}
+    )
     candidates = list(targets)
     if not candidates:
         candidates = [root / rel for rel in ADDON_SEARCH_ROOTS if (root / rel).exists()]
@@ -84,7 +96,11 @@ def discover_addon_dirs(targets: Iterable[Path], repo_root: Path | None = None) 
             continue
         for manifest in sorted(resolved.rglob("__manifest__.py")):
             addons[manifest.parent.resolve()] = None
-    return sorted(addons.keys())
+    return sorted(
+        p
+        for p in addons
+        if include_third_party or not (p.parent.name == "apps" and p.name in ignored)
+    )
 
 
 def _find_enclosing_addon(file_path: Path) -> Path | None:
@@ -817,35 +833,65 @@ def _extract_name_and_inherits(class_node: ast.ClassDef) -> tuple[str | None, li
     return name_val, inherit_vals
 
 
-def _has_comment_tag(lines: list[str], lineno: int, tag_regex: str) -> bool:
-    """Check if line or preceding line carries the given comment annotation."""
-    for idx in (lineno - 1, lineno - 2):
-        if 0 <= idx < len(lines) and re.search(tag_regex, lines[idx], re.IGNORECASE):
-            return True
-    return False
+@dataclass(frozen=True)
+class _WaiverCtx:
+    repo_root: Path
+    addon_name: str
+    rel_path: str
 
 
-def _has_route_review_tag(
-    lines: list[str],
-    dec_lineno: int,
-    func_lineno: int,
-    tag_regex: str,
+def _decision_matches_waiver(
+    rec: dict[str, object],
+    dec_ids: list[str],
+    kind: str,
+    wctx: _WaiverCtx,
 ) -> bool:
-    """Check decorator/def lines and contiguous leading comment block for a review tag."""
-    start = max(1, dec_lineno)
-    end = min(len(lines), max(dec_lineno, func_lineno))
-    for idx in range(start - 1, end):
-        if re.search(tag_regex, lines[idx], re.IGNORECASE):
-            return True
-    idx = dec_lineno - 2
-    while idx >= 0:
-        stripped = lines[idx].strip()
-        if not stripped.startswith("#"):
-            break
-        if re.search(tag_regex, stripped, re.IGNORECASE):
-            return True
+    if (
+        rec.get("decision_id") not in dec_ids
+        or rec.get("waiver_kind") != kind
+        or rec.get("target_unit") != wctx.addon_name
+    ):
+        return False
+    scope_f = rec.get("scope_file")
+    if not scope_f:
+        return True
+    rel_norm = wctx.rel_path.replace("\\", "/").lstrip("./")
+    sf = str(scope_f).strip().replace("\\", "/").lstrip("./")
+    return rel_norm == sf or rel_norm.endswith(f"/{sf}")
+
+
+def _has_valid_waiver(
+    lines: list[str],
+    line_range: range,
+    *,
+    kind: str,
+    wctx: _WaiverCtx,
+) -> bool:
+    """Return True if any line in line_range has an active DEC waiver matching kind & unit."""
+    dec_ids = [
+        match.group(2)
+        for idx in line_range
+        if 0 <= idx < len(lines)
+        for match in WAIVER_COMMENT_RE.finditer(lines[idx])
+        if match.group(1) == kind
+    ]
+    if not dec_ids:
+        return False
+    try:
+        records = read_decisions(wctx.repo_root, wctx.addon_name)
+    except (ValueError, OSError):
+        return False
+    return any(_decision_matches_waiver(rec, dec_ids, kind, wctx) for rec in records)
+
+
+def _route_comment_range(lines: list[str], dec_lineno: int, func_lineno: int) -> range:
+    start_idx = max(0, dec_lineno - 1)
+    idx = start_idx - 1
+    while idx >= 0 and lines[idx].strip().startswith("#"):
+        start_idx = idx
         idx -= 1
-    return False
+    end_idx = min(len(lines), max(dec_lineno, func_lineno))
+    return range(start_idx, end_idx)
 
 
 def _extract_comodel(call_node: ast.Call) -> str | None:
@@ -871,11 +917,12 @@ def _check_multi_company_class(
     class_node: ast.ClassDef,
     *,
     lines: list[str],
-    rel_path: str,
+    wctx: _WaiverCtx,
 ) -> tuple[list[Violation], str | None]:
     """Check _check_company_auto and check_company=True when class defines company_id."""
+    rel_path = wctx.rel_path
     violations: list[Violation] = []
-    if _has_comment_tag(lines, class_node.lineno, r"#\s*multi-company\s*:\s*exempt"):
+    if _has_valid_waiver(lines, range(class_node.lineno - 2, class_node.lineno), kind="multi-company-exempt", wctx=wctx):
         return violations, None
 
     name_val, inherit_vals = _extract_name_and_inherits(class_node)
@@ -928,7 +975,7 @@ def _check_multi_company_class(
             comodel in SHARED_COMODELS or comodel.startswith(SHARED_COMODEL_PREFIXES)
         ):
             continue
-        if _has_comment_tag(lines, lineno, r"#\s*check-company\s*:\s*exempt"):
+        if _has_valid_waiver(lines, range(lineno - 2, lineno), kind="check-company-exempt", wctx=wctx):
             continue
         if not _has_true_kwarg(call_node, "check_company"):
             violations.append(
@@ -939,7 +986,7 @@ def _check_multi_company_class(
                     line=lineno,
                     message=(
                         f"Relational field {field_name!r} on multi-company model must set "
-                        "'check_company=True' (or annotate '# check-company: exempt <reason>')."
+                        "'check_company=True' (or annotate '# WAIVER(check-company-exempt): DEC-YYYY-NNN')."
                     ),
                 )
             )
@@ -959,10 +1006,11 @@ def _check_route_decorators(
     func_node: ast.FunctionDef | ast.AsyncFunctionDef,
     *,
     lines: list[str],
-    rel_path: str,
+    wctx: _WaiverCtx,
     forbid_type_json: bool = True,
 ) -> list[Violation]:
     """Check @http.route / @route decorators for Odoo 19 JSON-RPC and auth/CSRF reviews."""
+    rel_path = wctx.rel_path
     violations: list[Violation] = []
     for dec in func_node.decorator_list:
         if not isinstance(dec, ast.Call):
@@ -991,8 +1039,8 @@ def _check_route_decorators(
                 and isinstance(kw.value, ast.Constant)
                 and kw.value.value in {"public", "none"}
             ):
-                if not _has_route_review_tag(
-                    lines, dec.lineno, func_node.lineno, r"#\s*auth-review\s*:"
+                if not _has_valid_waiver(
+                    lines, _route_comment_range(lines, dec.lineno, func_node.lineno), kind="auth-review", wctx=wctx
                 ):
                     violations.append(
                         Violation(
@@ -1001,8 +1049,8 @@ def _check_route_decorators(
                             path=rel_path,
                             line=dec.lineno,
                             message=(
-                                f"Route with auth={kw.value.value!r} requires an explicit "
-                                "'# auth-review: <reason>' comment."
+                                f"Route with auth={kw.value.value!r} requires an active "
+                                "'# WAIVER(auth-review): DEC-YYYY-NNN' decision comment."
                             ),
                         )
                     )
@@ -1011,8 +1059,8 @@ def _check_route_decorators(
                 and isinstance(kw.value, ast.Constant)
                 and kw.value.value is False
             ):
-                if not _has_route_review_tag(
-                    lines, dec.lineno, func_node.lineno, r"#\s*csrf-review\s*:"
+                if not _has_valid_waiver(
+                    lines, _route_comment_range(lines, dec.lineno, func_node.lineno), kind="csrf-review", wctx=wctx
                 ):
                     violations.append(
                         Violation(
@@ -1021,8 +1069,8 @@ def _check_route_decorators(
                             path=rel_path,
                             line=dec.lineno,
                             message=(
-                                "Route with csrf=False requires an explicit "
-                                "'# csrf-review: <reason>' comment."
+                                "Route with csrf=False requires an active "
+                                "'# WAIVER(csrf-review): DEC-YYYY-NNN' decision comment."
                             ),
                         )
                     )
@@ -1127,6 +1175,7 @@ def _check_python_ast(
     py_prof = dict((profile or {}).get("python") or {})
 
     rel_path = _rel_posix(py_file, base)
+    wctx = _WaiverCtx(repo_root=base, addon_name=addon_dir.name, rel_path=rel_path)
     is_test_file = rel_in_addon.startswith("tests/")
     is_runtime_code = rel_in_addon.startswith(
         ("models/", "wizard/", "wizards/", "controllers/", "primitives/")
@@ -1233,7 +1282,7 @@ def _check_python_ast(
                     inherit_refs.append((inh, rel_path, node.lineno))
                 if is_runtime_code and ("Model" in bases):
                     mc_viols, mc_model = _check_multi_company_class(
-                        node, lines=lines, rel_path=rel_path
+                        node, lines=lines, wctx=wctx
                     )
                     violations.extend(mc_viols)
                     if mc_model:
@@ -1253,7 +1302,7 @@ def _check_python_ast(
                     _check_route_decorators(
                         node,
                         lines=lines,
-                        rel_path=rel_path,
+                        wctx=wctx,
                         forbid_type_json=bool(py_prof.get("forbid_route_type_json", True)),
                     )
                 )
@@ -1321,7 +1370,7 @@ def _check_python_ast(
                 _check_call_node(
                     node,
                     lines=lines,
-                    rel_path=rel_path,
+                    wctx=wctx,
                     is_test_file=is_test_file,
                     is_runtime_code=is_runtime_code,
                     is_primitive_module=is_primitive_module,
@@ -1460,13 +1509,14 @@ def _check_call_node(
     node: ast.Call,
     *,
     lines: list[str],
-    rel_path: str,
+    wctx: _WaiverCtx,
     is_test_file: bool,
     is_runtime_code: bool,
     is_primitive_module: bool = False,
     py_prof: dict[str, object] | None = None,
 ) -> list[Violation]:
     """Check dangerous or deprecated calls (sudo, execute SQL, commit, read_group, access API)."""
+    rel_path = wctx.rel_path
     violations: list[Violation] = []
     if not isinstance(node.func, ast.Attribute):
         return violations
@@ -1474,7 +1524,7 @@ def _check_call_node(
 
     attr = node.func.attr
     if attr == "sudo" and is_runtime_code and not is_test_file:
-        if not _has_sudo_justification(lines, node.lineno):
+        if not _has_valid_waiver(lines, range(node.lineno - 2, node.lineno), kind="sudo", wctx=wctx):
             violations.append(
                 Violation(
                     rule_id="ODOO19-SEC-002",
@@ -1482,9 +1532,9 @@ def _check_call_node(
                     path=rel_path,
                     line=node.lineno,
                     message=(
-                        "'.sudo()' requires an explicit '# sudo: <reason>' comment "
-                        "on the same or preceding line. [AGENT-FIX] Wrap narrow privileged "
-                        "operations in `primitives/` or document the access justification."
+                        "'.sudo()' requires an active '# WAIVER(sudo): DEC-YYYY-NNN' decision "
+                        "comment on the same or preceding line. [AGENT-FIX] Wrap narrow privileged "
+                        "operations in `primitives/` or record a human-approved waiver."
                     ),
                 )
             )
@@ -1557,7 +1607,7 @@ def _check_call_node(
                 is_runtime_code
                 and not is_test_file
                 and not is_primitive_module
-                and not _has_comment_tag(lines, node.lineno, r"#\s*sql-review\s*:")
+                and not _has_valid_waiver(lines, range(node.lineno - 2, node.lineno), kind="sql-review", wctx=wctx)
             ):
                 violations.append(
                     Violation(
@@ -1567,18 +1617,13 @@ def _check_call_node(
                         line=node.lineno,
                         message=(
                             "Direct SQL execution outside primitive_modules/primitives/ requires "
-                            "'# sql-review: <reason>' on the same or preceding line (prefer ORM methods). "
+                            "'# WAIVER(sql-review): DEC-YYYY-NNN' on the same or preceding line (prefer ORM methods). "
                             "[AGENT-FIX] Wrap parameterized SQL helpers in `primitives/`."
                         ),
                     )
                 )
 
     return violations
-
-
-def _has_sudo_justification(lines: list[str], lineno: int) -> bool:
-    """Return True if line or previous line carries '# sudo:' justification."""
-    return _has_comment_tag(lines, lineno, r"#\s*sudo\s*:")
 
 
 def _looks_like_cursor(expr: ast.AST) -> bool:

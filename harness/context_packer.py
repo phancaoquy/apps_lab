@@ -56,8 +56,11 @@ def _find_addon_dir(
 
 def _parse_spec_summary(repo_root: Path, module_name: str) -> dict[str, Any]:
     specs_root = get_specs_dir(repo_root)
-    spec_md = specs_root / f"{module_name}.md"
-    lock_file = specs_root / module_name / "APPROVED.lock"
+    canonical_md = specs_root / module_name / f"{module_name}.md"
+    spec_md = canonical_md if canonical_md.is_file() else (specs_root / f"{module_name}.md")
+    has_lock = (specs_root / module_name / "approval_lock.json").is_file() or (
+        specs_root / module_name / "APPROVED.lock"
+    ).is_file()
     try:
         spec_rel = spec_md.resolve().relative_to(repo_root.resolve()).as_posix()
     except ValueError:
@@ -69,7 +72,7 @@ def _parse_spec_summary(repo_root: Path, module_name: str) -> dict[str, Any]:
             "title": "",
             "ac_list": [],
             "unresolved_oq_count": 0,
-            "approved_lock": lock_file.is_file(),
+            "approved_lock": has_lock,
         }
     text = spec_md.read_text(encoding="utf-8", errors="replace")
     title = ""
@@ -88,7 +91,7 @@ def _parse_spec_summary(repo_root: Path, module_name: str) -> dict[str, Any]:
         "title": title,
         "ac_list": acs,
         "unresolved_oq_count": oq_count,
-        "approved_lock": lock_file.is_file(),
+        "approved_lock": has_lock,
     }
 
 
@@ -153,7 +156,7 @@ def _collect_timeline(
         matched = matched[-limit:]
     return [
         {
-            "ts": e.get("ts"),
+            "ts": e.get("timestamp_utc") or e.get("ts"),
             "event": e.get("event"),
             "module": e.get("module"),
             "summary": e.get("summary"),

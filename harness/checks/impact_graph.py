@@ -23,6 +23,7 @@ TIER_1_MICRO_GATES = [
     "naming-conventions",
     "anti-gaming",
     "odoo19-structural",
+    "verify-fast",
     "oca-checks-po",
 ]
 SLICE_CR_GATES = [

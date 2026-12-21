@@ -234,9 +234,14 @@ def _match_rule(
     unit = str(fsm_ctx.get("locked_target_unit") or "")
     has_unit_arg = bool(rule.get("allow_unit_arg"))
     if has_unit_arg:
-        if len(pos) != 1 or pos[0] not in unit_targets:
-            return None
-        unit, pos = pos[0], []
+        if rule.get("require_paths"):
+            if len(pos) < 2 or pos[0] not in unit_targets:
+                return None
+            unit, pos = pos[0], pos[1:]
+        else:
+            if len(pos) != 1 or pos[0] not in unit_targets:
+                return None
+            unit, pos = pos[0], []
 
     pos_res = _eval_positionals(pos, rule, unit, context)
     if pos_res is None:

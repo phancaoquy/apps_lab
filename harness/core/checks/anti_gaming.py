@@ -88,10 +88,33 @@ def _is_trivial_assert(test: ast.expr) -> tuple[bool, bool, bool]:
     return True, False, False
 
 
+_CONTEXT_ASSERT_SUFFIXES = (
+    ".assertRaises",
+    ".assertRaisesRegex",
+    ".assertWarns",
+    ".assertWarnsRegex",
+    ".assertLogs",
+    ".assertNoLogs",
+)
+_CONTEXT_ASSERT_EXACT = frozenset({"pytest.raises", "pytest.warns", "raises", "warns"})
+
+
+def _is_context_assert_with(stmt: ast.With | ast.AsyncWith) -> bool:
+    for item in stmt.items:
+        ctx = item.context_expr
+        if isinstance(ctx, ast.Call):
+            cname = ast.unparse(ctx.func)
+            if cname in _CONTEXT_ASSERT_EXACT or cname.endswith(_CONTEXT_ASSERT_SUFFIXES):
+                return True
+    return False
+
+
 def _is_trivial_assert_stmt(stmt: ast.stmt) -> tuple[bool, bool, bool]:
     """Return (is_assertion, is_tautology_or_notnone_only, is_fail_only)."""
     if isinstance(stmt, ast.Assert):
         return _is_trivial_assert(stmt.test)
+    if isinstance(stmt, (ast.With, ast.AsyncWith)) and _is_context_assert_with(stmt):
+        return True, False, False
     if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call):
         cname = ast.unparse(stmt.value.func)
         args = stmt.value.args
@@ -110,7 +133,10 @@ def _has_prod_call(fn: ast.FunctionDef) -> bool:
     for n in ast.walk(fn):
         if isinstance(n, ast.Call):
             cname = ast.unparse(n.func)
-            if not cname.endswith((".fail", ".assertEqual", ".assertTrue", ".assertFalse", ".assertIs", ".assertIsNotNone", ".assertRaises")) and cname != "pytest.fail":
+            if (
+                not cname.endswith((".fail", ".assertEqual", ".assertTrue", ".assertFalse", ".assertIs", ".assertIsNotNone", *_CONTEXT_ASSERT_SUFFIXES))
+                and cname not in {"pytest.fail", *_CONTEXT_ASSERT_EXACT}
+            ):
                 return True
     return False
 
@@ -126,7 +152,11 @@ def _check_test_bodies(tree: ast.AST, rel: str, *, in_debug_gate: bool) -> list[
         if not body or all(isinstance(s, ast.Pass) or (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant) and s.value.value is Ellipsis) for s in body):
             viols.append(_v("TEST-GAMING-003", rel, node.lineno, f"Empty test body in {node.name}"))
             continue
-        asserts = [_is_trivial_assert_stmt(s) for s in ast.walk(node) if isinstance(s, (ast.Assert, ast.Expr))]
+        asserts = [
+            _is_trivial_assert_stmt(s)
+            for s in ast.walk(node)
+            if isinstance(s, (ast.Assert, ast.Expr, ast.With, ast.AsyncWith))
+        ]
         real = [a for a in asserts if a[0]]
         if not real or all(a[1] for a in real):
             viols.append(_v("TEST-GAMING-003", rel, node.lineno, f"Tautological or assertionless test {node.name}"))

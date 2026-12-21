@@ -119,9 +119,9 @@ def discover_unit_targets(repo_root: Path, plugins: list[Plugin]) -> dict[str, s
                 data = json.loads(contract.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError):
                 continue
-            unit = str(data.get("unit") or contract.parent.name)
-            ws = data.get("write_scope") or {}
-            path = ws.get("target_unit_path")
+            unit = str(data.get("target_unit") or data.get("unit") or contract.parent.name)
+            ws = data.get("write_scope") if isinstance(data.get("write_scope"), dict) else {}
+            path = ws.get("target_unit_path") or data.get("target_unit_path")
             if isinstance(path, str) and path.strip():
                 units[unit] = path.replace("\\", "/").strip("/")
     for p in plugins:
@@ -160,6 +160,20 @@ def _classify_unit_path(
             zone = "target_unit_code" if (not locked_unit or uname == locked_unit) else "sibling_unit_code"
             return uname, upath, zone
     return "", "", ""
+
+
+def _match_new_unit_path(rel_posix: str, plugins: list[Plugin]) -> tuple[str, str]:
+    """Match non-existent unit path against plugin unit_path_globs in !fsm_active mode."""
+    rparts = rel_posix.replace("\\", "/").strip("/").split("/")
+    for plugin in plugins:
+        for glob in plugin.manifest.get("unit_path_globs", []):
+            norm_glob = str(glob).replace("\\", "/").strip("/")
+            gparts = norm_glob.split("/")
+            if len(rparts) >= len(gparts):
+                candidate = "/".join(rparts[: len(gparts)])
+                if match_glob(candidate, norm_glob):
+                    return rparts[len(gparts) - 1], candidate
+    return "", ""
 
 
 def _classify_doc_zone(rel_posix: str, repo_root: Path, locked_unit: str) -> tuple[str, str, bool, bool]:
@@ -218,8 +232,13 @@ def build_path_resource_attrs(raw_path: str, env: GuardEnv) -> tuple[dict[str, A
 
     is_golden = match_any_glob(rel_posix, ["**/tests/golden/**", "**/tests/ac/**"])
     path_zone, unit, is_spec_or_req, is_edit_spec = _classify_doc_zone(rel_posix, repo_root, locked_unit)
+    matched_unit_root = ""
     if not path_zone:
-        u_name, _, code_zone = _classify_unit_path(rel_posix, locked_unit, unit_targets)
+        u_name, matched_unit_root, code_zone = _classify_unit_path(rel_posix, locked_unit, unit_targets)
+        if not code_zone and not fsm_ctx.get("fsm_active"):
+            new_name, new_root = _match_new_unit_path(rel_posix, plugins)
+            if new_name and new_root:
+                u_name, matched_unit_root, code_zone = new_name, new_root, "target_unit_code"
         if code_zone:
             path_zone, unit = ("golden_fixtures_ro" if is_golden else code_zone), u_name
         elif rel_posix.startswith(".agents/skills/"):
@@ -231,7 +250,7 @@ def build_path_resource_attrs(raw_path: str, env: GuardEnv) -> tuple[dict[str, A
         else:
             path_zone = "other"
 
-    unit_path = unit_targets.get(unit or locked_unit, "")
+    unit_path = unit_targets.get(unit or locked_unit, "") or matched_unit_root
     allowed_paths, exclude_paths = load_ac_write_scope(repo_root, unit or locked_unit, unit_path)
     in_write_scope = (
         path_zone == "target_unit_code"

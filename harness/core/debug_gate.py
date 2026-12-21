@@ -45,7 +45,8 @@ def _load_ac_contract(root: Path, target_unit: str) -> dict[str, Any]:
 def _resolve_repro_files(worktree_root: Path, task: dict[str, Any]) -> tuple[Path, tuple[str, ...], list[Path]]:
     unit = str(task["target_unit"])
     contract = _load_ac_contract(worktree_root, unit)
-    unit_rel = str(contract.get("target_unit_path") or f"02_modules/custom/{unit}").strip("/")
+    ws = contract.get("write_scope") if isinstance(contract.get("write_scope"), dict) else {}
+    unit_rel = str(ws.get("target_unit_path") or contract.get("target_unit_path") or f"02_modules/custom/{unit}").strip("/")
     unit_dir = worktree_root / unit_rel
     globs: list[str] = [str(g) for g in (contract.get("repro_test_globs") or [])]
     if not globs and (worktree_root / "harness" / "config.yaml").is_file() and (worktree_root / "harness" / "plugins").is_dir():

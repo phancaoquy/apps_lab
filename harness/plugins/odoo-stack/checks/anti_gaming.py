@@ -98,7 +98,10 @@ def _check_all_py_anti_gaming(tree: ast.AST, rel: str, *, in_tests: bool) -> lis
 
 def scan_odoo_anti_gaming(root: Path, unit_name: str, fpath: Path) -> list[dict[str, Any]]:
     """Run Odoo TEST-GAMING-001 / JS TEST-GAMING-003 on a single file."""
-    rel = fpath.relative_to(root).as_posix()
+    try:
+        rel = fpath.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        rel = fpath.as_posix()
     if "/tests/ac/" in f"/{rel}" or "/tests/golden/" in f"/{rel}":
         return []
     if fpath.name.endswith(".test.js"):

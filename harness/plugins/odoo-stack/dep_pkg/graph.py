@@ -45,6 +45,54 @@ def find_cycles(target_unit: str, addons: dict[str, tuple[str, Path, dict[str, A
     return cycles
 
 
+def _load_dep_map(
+    repo_root: Path,
+    addons: dict[str, tuple[str, Path, dict[str, Any]]],
+) -> dict[str, list[str]]:
+    import ast
+
+    from harness.checks.odoo19_index import load_upstream_core_index
+
+    dep_map: dict[str, list[str]] = {}
+    core = load_upstream_core_index(repo_root)
+    for mod_name, meta in core.items():
+        dep_map[mod_name] = [str(d) for d in meta.get("depends", [])]
+    for ed in ("community", "enterprise"):
+        for sub in ("odoo/addons", "addons"):
+            base_addons = repo_root / "01_base" / ed / sub
+            if not base_addons.is_dir():
+                continue
+            for mfile in base_addons.glob("*/__manifest__.py"):
+                mod = mfile.parent.name
+                try:
+                    data = ast.literal_eval(mfile.read_text(encoding="utf-8", errors="replace"))
+                except (OSError, SyntaxError, ValueError):
+                    continue
+                if isinstance(data, dict):
+                    dep_map[mod] = [str(d) for d in data.get("depends", [])]
+    for unit, (_, _, man) in addons.items():
+        dep_map[unit] = [str(d) for d in man.get("depends", [])]
+    return dep_map
+
+
+def transitive_all_deps(
+    repo_root: Path,
+    target_unit: str,
+    addons: dict[str, tuple[str, Path, dict[str, Any]]],
+) -> list[str]:
+    """Collect sorted workspace + upstream Odoo transitive dependency names."""
+    dep_map = _load_dep_map(repo_root, addons)
+    seen: set[str] = set()
+    queue = list(dep_map.get(target_unit, []))
+    while queue:
+        cur = queue.pop(0)
+        if cur in seen or cur == target_unit:
+            continue
+        seen.add(cur)
+        queue.extend(dep_map.get(cur, []))
+    return sorted(seen)
+
+
 def transitive_workspace_deps(target_unit: str, addons: dict[str, tuple[str, Path, dict[str, Any]]]) -> list[str]:
     """Collect sorted workspace dependency unit names reachable from target_unit."""
     seen: set[str] = set()

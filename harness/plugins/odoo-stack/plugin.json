@@ -10,7 +10,7 @@
     "02_modules/custom/*"
   ],
   "repro_test_globs": [
-    "02_modules/*/*/tests/test_*.py"
+    "tests/test_bug_*.py"
   ],
   "stack_test_import_prefixes": [
     "odoo"
@@ -25,9 +25,12 @@
     "policies/odoo_stack_z3.yaml"
   ],
   "forbidden_writes": [
+    "01_base/**",
     "docs/06_project/module_releases.jsonl",
-    "docs/06_project/modules/*/releases/*.facts.json",
+    "docs/06_project/modules/**",
     "02_modules/*/*/readme/HISTORY.md",
+    "**/design_contract.json",
+    "**/design_contract.json.sig",
     "harness/plugins/odoo-stack/approved_dependencies.json"
   ],
   "skills": [

@@ -81,13 +81,17 @@ def _load_sources(repo_root: Path, series: str | None, *, require_all: bool = Fa
         import subprocess
 
         checkout = odoo_dir.parent
-        if require_all and not (checkout / ".git").exists():
-            raise ValueError(f"Odoo source does not have its own Git checkout: {checkout}")
-        proc = subprocess.run(["git", "-C", str(checkout), "rev-parse", "HEAD"], capture_output=True, text=True, check=False)
-        if proc.returncode == 0:
-            base_identity = proc.stdout.strip()
-        elif require_all:
-            raise ValueError(f"Odoo source checkout has no readable Git revision: {odoo_dir}")
+        if not (checkout / ".git").exists():
+            if require_all:
+                raise ValueError(f"Odoo source does not have its own Git checkout: {checkout}")
+            rel_sha = hashlib.sha256((odoo_dir / "release.py").read_bytes()).hexdigest()[:16]
+            base_identity = f"tree:{rel_sha}"
+        else:
+            proc = subprocess.run(["git", "-C", str(checkout), "rev-parse", "HEAD"], capture_output=True, text=True, check=False)
+            if proc.returncode == 0:
+                base_identity = proc.stdout.strip()
+            elif require_all:
+                raise ValueError(f"Odoo source checkout has no readable Git revision: {odoo_dir}")
     identities = {
         "series": active,
         "profile_sha256": hashlib.sha256(profile_bytes).hexdigest() if profile_bytes else "missing",

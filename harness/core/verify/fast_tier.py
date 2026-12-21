@@ -64,8 +64,10 @@ def resolve_unit_dir(root: Path, target_unit: str, target_unit_path: str | None)
     spec = root / "docs" / "02_specs" / target_unit / "ac_contract.json"
     if spec.is_file():
         data = json.loads(spec.read_text(encoding="utf-8"))
-        if data.get("target_unit_path"):
-            return (root / str(data["target_unit_path"]).strip("/")).resolve()
+        ws = data.get("write_scope") if isinstance(data.get("write_scope"), dict) else {}
+        raw_p = ws.get("target_unit_path") or data.get("target_unit_path")
+        if raw_p:
+            return (root / str(raw_p).strip("/")).resolve()
     for cand in (root / "src" / target_unit, root / "02_modules" / "custom" / target_unit, root / "02_modules" / "apps" / target_unit):
         if cand.is_dir():
             return cand.resolve()
@@ -125,10 +127,23 @@ def dispatch_verify_fast(root: Path, unit: str, unit_dir: Path, state: str) -> t
     plugins = load_enabled_plugins(root)
     prefixes = tuple(str(px) for p in plugins for px in p.manifest.get("stack_test_import_prefixes", []))
     pmap = {p.plugin_id: p for p in plugins}
+    resolved_unit_dir = unit_dir.resolve()
+    try:
+        unit_rel = resolved_unit_dir.relative_to(root.resolve()).as_posix()
+    except ValueError:
+        unit_rel = str(resolved_unit_dir)
     viols: list[dict[str, Any]] = []
     for h in ordered_handlers(plugins, "VerifyFast"):
         fn = _load_plugin_fn(pmap[h.plugin_id].plugin_dir, h.entrypoint, "aadr05_vf")
-        res = fn({"repo_root": str(root), "target_unit": unit, "target_unit_path": unit_dir.relative_to(root).as_posix(), "state": state})
+        res = fn(
+            {
+                "repo_root": str(root),
+                "target_unit": unit,
+                "target_unit_path": unit_rel,
+                "unit_dir": str(resolved_unit_dir),
+                "state": state,
+            }
+        )
         viols.extend((res or {}).get("violations", []))
     return viols, prefixes
 

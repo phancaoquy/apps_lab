@@ -18,8 +18,13 @@ from harness.config import (
     get_enterprise_dir,
     load_harness_config,
 )
+from harness.core.adapters.code_search import (
+    CodeSearchParseError,
+    code_stripped,
+    is_excluded_path,
+)
 
-SCHEMA_VERSION = "2"
+SCHEMA_VERSION = "3"
 SEARCH_DB_REL = Path(".harness") / "search_index.sqlite3"
 MAX_INDEX_FILE_BYTES = 512 * 1024
 MAX_BODY_CHARS = 120_000
@@ -242,6 +247,8 @@ def _walk_addon_tree(
             if fname.endswith((".min.js", ".map", ".po", ".pot")):
                 continue
             rel = fpath.resolve().relative_to(root).as_posix()
+            if is_excluded_path(rel):
+                continue
             items.append(
                 IndexedFile(
                     path=fpath,
@@ -258,12 +265,15 @@ def _collect_tier_addons(
     root: Path,
     parent_dir: Path,
     scope: str,
+    *,
+    ignored_addons: set[str] | None = None,
 ) -> list[IndexedFile]:
     if not parent_dir.is_dir():
         return []
+    skip = ignored_addons or set()
     items: list[IndexedFile] = []
     for sub in sorted(parent_dir.iterdir()):
-        if sub.is_dir() and (sub / "__manifest__.py").is_file():
+        if sub.is_dir() and sub.name not in skip and (sub / "__manifest__.py").is_file():
             items.extend(
                 _walk_addon_tree(sub, root=root, scope=scope, module_name=sub.name)
             )
@@ -343,16 +353,20 @@ def _collect_standards_files(root: Path) -> list[IndexedFile]:
 
 def _collect_scope_files(root: Path, scopes: tuple[str, ...]) -> list[IndexedFile]:
     items: list[IndexedFile] = []
+    cfg = load_harness_config(root)
+    ignored = {str(x) for x in (cfg.get("odoo", {}).get("third_party_addons") or [])}
     if "modules" in scopes:
         for tier in ("apps", "custom"):
+            tier_ignored = ignored if tier == "apps" else set()
             items.extend(
-                _collect_tier_addons(root, root / "02_modules" / tier, "modules")
+                _collect_tier_addons(
+                    root, root / "02_modules" / tier, "modules", ignored_addons=tier_ignored
+                )
             )
     if "docs" in scopes:
         items.extend(_collect_doc_files(root))
     if "standards" in scopes:
         items.extend(_collect_standards_files(root))
-    cfg = load_harness_config(root)
     if "base" in scopes:
         base_dir = get_base_dir(root, cfg)
         core_base = base_dir / "odoo" / "addons" / "base"
@@ -513,12 +527,18 @@ def _upsert_file_rows(
     text: str,
 ) -> None:
     prev_id, mtime_ns, size, sha = file_meta
-    title, symbols = _extract_content(item, text)
+    sanitized = text
+    if item.kind in {"py", "xml", "js"}:
+        try:
+            sanitized = code_stripped(item.path)
+        except (CodeSearchParseError, UnicodeDecodeError, OSError):
+            sanitized = ""
+    title, symbols = _extract_content(item, sanitized if item.kind in {"py", "xml", "js"} else text)
     symbols_text = " ".join(s.name for s in symbols)[:MAX_SCAN_SYMBOLS_TEXT]
     body_cap = (
         MAX_BASE_BODY_CHARS if item.scope in {"base", "enterprise"} else MAX_BODY_CHARS
     )
-    body_text = text[:body_cap]
+    body_text = sanitized[:body_cap]
 
     if prev_id is not None:
         conn.execute(

@@ -19,7 +19,7 @@ from harness.core.checks.anti_gaming import check_unit_anti_gaming
 from harness.runner import find_node_bin, find_venv_bin
 from harness.standards import get_effective_odoo_version
 
-WATCHED_SUFFIXES = {".py", ".xml", ".csv", ".js", ".po", ".pot"}
+WATCHED_SUFFIXES = {".py", ".xml", ".csv", ".js", ".po", ".pot", ".scss", ".css"}
 ODL_SUFFIXES = {".py", ".xml", ".csv", ".po", ".pot"}
 
 
@@ -211,9 +211,8 @@ def evaluate_post_tool(payload: dict[str, object], repo_root: Path | None = None
             findings.append(odl_msg)
 
     task_id = str(payload.get("task_id") or os.environ.get("ODOO_HARNESS_TASK_ID") or "").strip()
-    if task_id:
-        plugin_msgs = _dispatch_verify_fast_and_emit(root, target_path, payload, findings)
-        findings.extend(plugin_msgs)
+    plugin_msgs = _dispatch_verify_fast_and_emit(root, target_path, payload, findings, task_id=task_id)
+    findings.extend(plugin_msgs)
 
     if not findings:
         return {}
@@ -239,16 +238,62 @@ def _infer_unit(root: Path, target_path: Path, payload: dict[str, object]) -> tu
     return parts[0], target_path.parent
 
 
+def _is_harness_lock_valid(root: Path) -> bool:
+    if not (root / "HARNESS_LOCK.sha256").is_file():
+        return False
+    from harness.checks.freeze_lock import verify_harness_lock_file
+
+    return not verify_harness_lock_file(root)
+
+
+def _run_verify_fast_handlers(
+    root: Path,
+    unit: str,
+    rel_file: str,
+    stage: str,
+) -> tuple[str, list[dict[str, Any]], list[str]]:
+    if not ((root / "harness" / "config.yaml").is_file() and (root / "harness" / "plugins").is_dir()):
+        return "SKIP", [], []
+    from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
+
+    plugins = load_enabled_plugins(root)
+    pmap = {p.plugin_id: p for p in plugins}
+    handlers = ordered_handlers(plugins, "VerifyFast")
+    plugin_tier = "PASS" if handlers else "SKIP"
+    viols: list[dict[str, Any]] = []
+    plugin_msgs: list[str] = []
+    for h in handlers:
+        rel_py, fn_name = h.entrypoint.split(":", 1)
+        mod_name = f"vf_{h.plugin_id}_{Path(rel_py).stem}"
+        mod = sys.modules.get(mod_name)
+        if mod is None:
+            spec = importlib.util.spec_from_file_location(mod_name, str((pmap[h.plugin_id].plugin_dir / rel_py).resolve()))
+            if spec is None or spec.loader is None:
+                continue
+            mod = importlib.util.module_from_spec(spec)
+            sys.modules[mod_name] = mod
+            spec.loader.exec_module(mod)
+        res = getattr(mod, fn_name)({"repo_root": str(root), "target_unit": unit, "edited_path": rel_file, "stage": stage, "state": stage})
+        for pv in (res or {}).get("violations", []):
+            sev = str(pv.get("severity") or "ERROR")
+            viols.append({"rule_id": str(pv.get("rule_id") or "VERIFY-FAST"), "path": str(pv.get("path") or rel_file), "line": int(pv.get("line") or 1), "severity": sev, "message": str(pv.get("message") or "")})
+            if sev == "ERROR":
+                plugin_tier = "FAIL"
+                plugin_msgs.append(f"[{pv.get('rule_id')}] {pv.get('message')}")
+    return plugin_tier, viols, plugin_msgs
+
+
 def _dispatch_verify_fast_and_emit(
     root: Path,
     target_path: Path,
     payload: dict[str, object],
     ast_findings: list[str],
+    *,
+    task_id: str = "",
 ) -> list[str]:
-    task_id = str(payload.get("task_id") or os.environ.get("ODOO_HARNESS_TASK_ID") or "").strip()
     unit, unit_dir = _infer_unit(root, target_path, payload)
     rel_file = target_path.resolve().relative_to(root.resolve()).as_posix()
-    core_viols = check_unit_anti_gaming(unit_dir)
+    core_viols = check_unit_anti_gaming(unit_dir) if unit_dir.is_dir() else []
     viols: list[dict[str, Any]] = [
         {"rule_id": str(v["rule_id"]), "path": str(v["path"]), "line": int(v["line"]), "severity": str(v["severity"]), "message": str(v.get("message", ""))}
         for v in core_viols
@@ -256,30 +301,12 @@ def _dispatch_verify_fast_and_emit(
     for msg in ast_findings:
         viols.append({"rule_id": "POST-EDIT-001", "path": rel_file, "line": 1, "severity": "ERROR", "message": msg})
 
-    plugin_msgs: list[str] = []
-    plugin_tier = "SKIP"
-    if (root / "harness" / "config.yaml").is_file() and (root / "harness" / "plugins").is_dir():
-        from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
+    stage = str(payload.get("state") or os.environ.get("ODOO_HARNESS_STAGE") or "AADR04_EXEC_LOOP")
+    plugin_tier, plugin_viols, plugin_msgs = _run_verify_fast_handlers(root, unit, rel_file, stage)
+    viols.extend(plugin_viols)
 
-        plugins = load_enabled_plugins(root)
-        pmap = {p.plugin_id: p for p in plugins}
-        handlers = ordered_handlers(plugins, "VerifyFast")
-        if handlers:
-            plugin_tier = "PASS"
-        for h in handlers:
-            rel_py, fn_name = h.entrypoint.split(":", 1)
-            spec = importlib.util.spec_from_file_location(f"vf_{h.plugin_id}_{Path(rel_py).stem}", str((pmap[h.plugin_id].plugin_dir / rel_py).resolve()))
-            if spec is None or spec.loader is None:
-                continue
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
-            res = getattr(mod, fn_name)({"repo_root": str(root), "target_unit": unit, "edited_path": rel_file, "stage": payload.get("state") or os.environ.get("ODOO_HARNESS_STAGE") or "AADR04_EXEC_LOOP", "state": payload.get("state") or os.environ.get("ODOO_HARNESS_STAGE") or "AADR04_EXEC_LOOP"})
-            for pv in (res or {}).get("violations", []):
-                sev = str(pv.get("severity") or "ERROR")
-                viols.append({"rule_id": str(pv.get("rule_id") or "VERIFY-FAST"), "path": str(pv.get("path") or rel_file), "line": int(pv.get("line") or 1), "severity": sev, "message": str(pv.get("message") or "")})
-                if sev == "ERROR":
-                    plugin_tier = "FAIL"
-                    plugin_msgs.append(f"[{pv.get('rule_id')}] {pv.get('message')}")
+    if not task_id:
+        return plugin_msgs
 
     dep_p = root / ".harness" / "runs" / task_id / "dep_manifest.json"
     dep_sha = ("sha256:" + hashlib.sha256(dep_p.read_bytes()).hexdigest()) if dep_p.is_file() else None
@@ -290,7 +317,7 @@ def _dispatch_verify_fast_and_emit(
         "stage": "post_edit",
         "commit_sha": None,
         "dep_manifest_sha256": dep_sha,
-        "harness_lock_valid": True,
+        "harness_lock_valid": _is_harness_lock_valid(root),
         "outer_fence_valid": None,
         "status": "FAIL" if has_err else "PASS",
         "tiers": {

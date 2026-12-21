@@ -10,6 +10,7 @@ from pathlib import Path
 
 import cedarpy
 
+from harness.core.plugin_loader import load_enabled_plugins
 from harness.core.policies.schema_merge import (
     SchemaMergeConflictError,
     merge_cedar_schemas,
@@ -21,6 +22,7 @@ from harness.plugins.verifiers.cedar_policy.vectors import (
     AccessVector,
     build_access_matrix_vectors,
     build_dominance_vectors,
+    build_odoo_stack_overlay_vectors,
     build_sabotage_case,
 )
 from harness.plugins.verifiers.common import (
@@ -174,6 +176,33 @@ def _finish(
     return exit_code
 
 
+def _eval_real_plugin_overlays(
+    cedar_bin: str,
+    core_schema: dict[str, object],
+    core_cedar: str,
+) -> tuple[list[str], list[str]]:
+    plugins = load_enabled_plugins(REPO_ROOT)
+    overlay_schemas = [
+        json.loads((p.plugin_dir / rel).read_text(encoding="utf-8"))
+        for p in plugins
+        for rel in p.manifest.get("cedar_schemas", [])
+    ]
+    overlay_policies = [
+        (p.plugin_dir / rel).read_text(encoding="utf-8")
+        for p in plugins
+        for rel in p.manifest.get("policies", [])
+    ]
+    if not overlay_schemas and not overlay_policies:
+        return [], ["real_plugin_overlays: none"]
+    merged = merge_cedar_schemas(core_schema, overlay_schemas)
+    policies = "\n\n".join([core_cedar, *overlay_policies]) + "\n"
+    enabled_ids = {p.plugin_id for p in plugins}
+    acc_vecs, dom_vecs = build_odoo_stack_overlay_vectors() if "odoo-stack" in enabled_ids else ([], [])
+    m3, log3 = _evaluate_bundle(cedar_bin, policies, merged, acc_vecs)
+    m4, log4 = _evaluate_bundle(cedar_bin, policies + "\n" + PERMISSIVE_WORKER_PERMIT + "\n", merged, dom_vecs)
+    return m3 + m4, log3 + log4
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run P-CEDAR arch or sabotage verification and emit plugin_result.v1.json."""
     parser = argparse.ArgumentParser(description="P-CEDAR formal verifier")
@@ -214,8 +243,16 @@ def main(argv: list[str] | None = None) -> int:
         m1, log1 = _evaluate_bundle(cedar_bin, base_policies, merged_schema, build_access_matrix_vectors())
         dom_policies = base_policies + "\n" + PERMISSIVE_WORKER_PERMIT + "\n"
         m2, log2 = _evaluate_bundle(cedar_bin, dom_policies, merged_schema, build_dominance_vectors())
-        mismatches = m1 + m2
-        full_log = "\n".join(log1 + log2)
+        try:
+            m34, log34 = _eval_real_plugin_overlays(
+                cedar_bin,
+                core_schema,
+                CORE_CEDAR_PATH.read_text(encoding="utf-8"),
+            )
+        except (OSError, json.JSONDecodeError, SchemaMergeConflictError) as exc:
+            return _finish(args, log_path, ("CONTRACT_ERROR", 2, f"Plugin overlay error: {exc}"), str(exc))
+        mismatches = m1 + m2 + m34
+        full_log = "\n".join(log1 + log2 + log34)
         if not mismatches:
             return _finish(args, log_path, ("PROVED", 0, None), full_log)
         return _finish(args, log_path, ("FAIL", 1, "; ".join(mismatches)), full_log)

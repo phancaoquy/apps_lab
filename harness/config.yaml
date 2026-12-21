@@ -10,6 +10,9 @@ odoo:
   edition: "community" # Fallback default when plugins.odoo_stack.edition / ODOO_EDITION unset
   base_dir: "01_base/community"
   enterprise_dir: "01_base/enterprise"
+  third_party_addons:
+    - "base_account_budget"
+    - "base_accounting_kit"
   allowed_licenses:
     community:
       - "LGPL-3"

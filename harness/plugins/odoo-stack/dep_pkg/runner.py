@@ -95,12 +95,13 @@ def check_deps(repo_root: Path, target_unit: str, options: dict[str, Any] | None
     base_res = base_mod.check_base_integrity(root, fast_stat=bool(opts.get("fast_stat", False)))
     cycles = graph_mod.find_cycles(target_unit, addons)
     tdeps = graph_mod.transitive_workspace_deps(target_unit, addons)
+    tdeps_all = graph_mod.transitive_all_deps(root, target_unit, addons)
     tpaths = sorted(addons[d][1].resolve().relative_to(root).as_posix() for d in tdeps if d in addons)
     ext_v, ext_ok, ext_bad = graph_mod.check_external_deps(root, manifest, unit_rel)
     lock_v, lock_sha, ac_data = graph_mod.check_approval_lock(root, target_unit)
     sub_v, allowed_deps, drift_deps = graph_mod.check_subset_parity(depends, ac_data, unit_rel)
     layer_v, role, layer_msgs = layer_mod.check_layering(root, target_unit, addons)
-    coup = foot_mod.analyze_coupling_and_footprint(root, target_unit, addons, {"transitive_deps": tdeps, "end_of_task": bool(opts.get("end_of_task", False))})
+    coup = foot_mod.analyze_coupling_and_footprint(root, target_unit, addons, {"transitive_deps": tdeps_all, "end_of_task": bool(opts.get("end_of_task", False))})
     cyc_v = [{"rule_id": "DEP-002", "severity": "ERROR", "path": f"{unit_rel}/__manifest__.py", "message": f"Dependency cycle: {' -> '.join(c)}"} for c in cycles]
     app_v = graph_mod.check_apps_custom_isolation(target_unit, addons, unit_rel)
     all_v = [*base_res["violations"], *cyc_v, *app_v, *ext_v, *lock_v, *sub_v, *layer_v, *coup["violations"]]

@@ -500,11 +500,14 @@ def test_runner_and_hooks_pass_detected_odoo_version(monkeypatch, tmp_path: Path
     monkeypatch.setattr("harness.runner.check_docker_daemon", lambda _r: (True, "27.0"))
     monkeypatch.setattr("harness.runner._run_cmd", fake_rt_cmd)
     monkeypatch.delenv("ODOO_BASE_IMAGE", raising=False)
-    run_runtime_gate("demo_js", upgrade=False, repo_root=tmp_path)
+    runtime_results = run_runtime_gate("demo_js", upgrade=False, test_tags="/demo_js:TestCard.test_ok", repo_root=tmp_path)
     run_calls = [c for c in seen_rt if "run" in c[0]]
     assert run_calls
     assert run_calls[0][1] == {"ODOO_BASE_IMAGE": "odoo:17.0"}
     assert "--without-demo=all" in run_calls[0][0]
+    assert run_calls[0][0][run_calls[0][0].index("--test-tags") + 1] == "/demo_js:TestCard.test_ok"
+    cleanup = next(result for result in runtime_results if result.name == "odoo19-database-cleanup")
+    assert cleanup.passed and cleanup.details["cleanup_confirmed"] is True
 
     # 3. PostToolUse eslint receives ODOO_VERSION=17.0
     seen_hook_env: list[dict[str, str]] = []

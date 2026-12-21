@@ -149,11 +149,35 @@ def test_rejects_unjustified_sudo(tmp_path: Path) -> None:
 
 
 def test_accepts_justified_sudo(tmp_path: Path) -> None:
+    from harness.core.decisions_store import DecisionInput, append_decision
+
     addon_dir = _scaffold_demo(tmp_path)
     model_file = addon_dir / "models" / "demo_oca_sample.py"
+    base_src = model_file.read_text(encoding="utf-8")
+    # Legacy '# sudo:' tag is rejected after full waiver migration.
     model_file.write_text(
-        model_file.read_text(encoding="utf-8")
-        + '\n    def do_elevated(self):\n        # sudo: read shared reference records across companies\n        return self.sudo().search([])\n',
+        base_src
+        + "\n    def do_elevated(self):\n"
+        + "        # sudo: legacy comment rejected\n"
+        + "        return self.sudo().search([])\n",
+        encoding="utf-8",
+    )
+    assert "ODOO19-SEC-002" in _rule_ids(addon_dir)
+
+    dec = append_decision(
+        addon_dir.parent,
+        addon_dir.name,
+        DecisionInput(
+            waiver_kind="sudo",
+            reason="Read shared reference records across companies",
+            approved_by="reviewer",
+        ),
+    )
+    model_file.write_text(
+        base_src
+        + "\n    def do_elevated(self):\n"
+        + f"        # WAIVER(sudo): {dec['decision_id']}\n"
+        + "        return self.sudo().search([])\n",
         encoding="utf-8",
     )
     assert "ODOO19-SEC-002" not in _rule_ids(addon_dir)

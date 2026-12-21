@@ -9,7 +9,9 @@ from typing import Any
 _OE_CLASS_RE = re.compile(r"\.oe_[A-Za-z0-9_-]+")
 _KEBAB_O_CLASS_RE = re.compile(r"\.o-[A-Za-z0-9_-]+")
 _BAD_SCSS_VAR_RE = re.compile(r"(?<![\w-])\$(?!o-)[a-z][A-Za-z0-9_-]*\s*:")
-_BAD_CSS_PROP_RE = re.compile(r"(?<![\w-])--(?![A-Z][A-Za-z0-9]*-)[a-z][a-z0-9_-]*\s*:")
+_BAD_CSS_PROP_RE = re.compile(r"(?<![\w-])--(?!(?:[A-Z][A-Za-z0-9]*-|o-[a-z0-9]+-))[a-z][a-z0-9_-]*\s*:")
+_HEX_COLOR_RE = re.compile(r"#[0-9a-fA-F]{3,8}\b")
+_TOKEN_FILE_NAMES = frozenset({"tokens.scss", "variables.scss", "primary_variables.scss", "tokens.css", "variables.css"})
 _PRINT_MEDIA_RE = re.compile(r"@(?:media\s+print\b|include\s+media-only\s*\(\s*print\s*\))", re.IGNORECASE)
 _IMPORTANT_RE = re.compile(r"!\s*important\b", re.IGNORECASE)
 
@@ -52,21 +54,27 @@ def _check_nesting_and_important(lines: list[str], rel: str) -> list[dict[str, A
 
 
 def scan_scss_file(root: Path, unit_name: str, fpath: Path) -> list[dict[str, Any]]:
-    """Enforce SCSS-STD-001..005 on a .scss file inside an Odoo module."""
-    rel = fpath.relative_to(root).as_posix()
-    if fpath.suffix.lower() != ".scss":
+    """Enforce SCSS-STD-001..005 on a .scss or .css file inside an Odoo module."""
+    try:
+        rel = fpath.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        rel = fpath.as_posix()
+    if fpath.suffix.lower() not in {".scss", ".css"}:
         return []
     lines = fpath.read_text(encoding="utf-8", errors="replace").splitlines()
     viols: list[dict[str, Any]] = []
     if "/static/src/" not in f"/{rel}":
-        viols.append(_v("SCSS-STD-003", rel, 1, "SCSS files must reside under static/src/"))
+        viols.append(_v("SCSS-STD-003", rel, 1, "SCSS/CSS files must reside under static/src/"))
 
+    is_token_file = fpath.name.lower() in _TOKEN_FILE_NAMES
     for lineno, raw in enumerate(lines, start=1):
         clean = _strip_scss_comments(raw)
         if _OE_CLASS_RE.search(clean) or _KEBAB_O_CLASS_RE.search(clean):
             viols.append(_v("SCSS-STD-001", rel, lineno, f"Use .o_{unit_name}_* snake_case selectors (ban .oe_*/.o-*)"))
         if _BAD_SCSS_VAR_RE.search(clean) or _BAD_CSS_PROP_RE.search(clean):
-            viols.append(_v("SCSS-STD-002", rel, lineno, "Variables must use --<Component>-* or $o-*"))
+            viols.append(_v("SCSS-STD-002", rel, lineno, "Variables must use --<Component>-*, --o-<module>-*, or $o-*"))
+        if not is_token_file and _HEX_COLOR_RE.search(clean):
+            viols.append(_v("SCSS-STD-002", rel, lineno, "Hardcoded hex colors are banned outside token/variable files"))
 
     viols.extend(_check_nesting_and_important(lines, rel))
     return viols

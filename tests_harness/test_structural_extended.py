@@ -155,11 +155,36 @@ def test_route_security_and_jsonrpc_checks(tmp_path: Path) -> None:
     assert "ODOO19-PY-008" in rules
     assert "ODOO19-SEC-004" in rules
 
+    # Legacy '# auth-review:' / '# csrf-review:' tags are rejected.
     ctrl_file.write_text(
         "from odoo import http\n\n\n"
         "class DemoCtrl(http.Controller):\n"
         "    # auth-review: public health ping returns no tenant data\n"
         "    # csrf-review: stateless read-only JSON-RPC probe\n"
+        '    @http.route("/demo/ping", type="jsonrpc", auth="public", csrf=False)\n'
+        "    def ping(self):\n"
+        '        return {"ok": True}\n',
+        encoding="utf-8",
+    )
+    assert "ODOO19-SEC-004" in _rule_ids(addon_dir)
+
+    from harness.core.decisions_store import DecisionInput, append_decision
+
+    d_auth = append_decision(
+        addon_dir.parent,
+        addon_dir.name,
+        DecisionInput(waiver_kind="auth-review", reason="Public health ping", approved_by="reviewer"),
+    )
+    d_csrf = append_decision(
+        addon_dir.parent,
+        addon_dir.name,
+        DecisionInput(waiver_kind="csrf-review", reason="Stateless JSON-RPC probe", approved_by="reviewer"),
+    )
+    ctrl_file.write_text(
+        "from odoo import http\n\n\n"
+        "class DemoCtrl(http.Controller):\n"
+        f"    # WAIVER(auth-review): {d_auth['decision_id']}\n"
+        f"    # WAIVER(csrf-review): {d_csrf['decision_id']}\n"
         '    @http.route("/demo/ping", type="jsonrpc", auth="public", csrf=False)\n'
         "    def ping(self):\n"
         '        return {"ok": True}\n',

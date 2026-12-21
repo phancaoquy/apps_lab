@@ -16,6 +16,7 @@ DEFAULT_HARNESS_CONFIG: dict[str, Any] = {
         "edition": "community",
         "base_dir": "01_base/community",
         "enterprise_dir": "01_base/enterprise",
+        "third_party_addons": [],
         "allowed_licenses": {
             "community": ["LGPL-3", "AGPL-3"],
             "enterprise": ["LGPL-3", "AGPL-3", "OEEL-1"],
@@ -283,7 +284,9 @@ def get_effective_edition(
     if env_val in {"community", "enterprise"}:
         return env_val
     loaded = cfg if cfg is not None else load_harness_config(repo_root)
-    edition = str(loaded.get("odoo", {}).get("edition", "community")).strip().lower()
+    plugin_ed = str(((loaded.get("plugins") or {}).get("odoo_stack") or {}).get("edition") or "").strip().lower()
+    legacy_ed = str(loaded.get("odoo", {}).get("edition", "community")).strip().lower()
+    edition = plugin_ed or legacy_ed
     if edition == "auto":
         ent_dir = get_enterprise_dir(repo_root, loaded)
         has_ent = any(ent_dir.glob("*/__manifest__.py")) or any(

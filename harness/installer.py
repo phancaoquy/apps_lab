@@ -139,6 +139,24 @@ def _collect_plugin_files(root: Path, resolved_plugins: list[str] | None) -> lis
     return files
 
 
+def _resolve_effective_plugins(
+    source_root: Path,
+    plugins: tuple[str, ...] | None,
+) -> list[str] | None:
+    if plugins is not None:
+        return _resolve_plugins(source_root, plugins)
+    cfg_path = source_root / "harness" / "config.yaml"
+    plugins_dir = source_root / "harness" / "plugins"
+    if cfg_path.is_file() and plugins_dir.is_dir():
+        import yaml
+
+        raw = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
+        enabled = raw.get("enabled_plugins") if isinstance(raw, dict) else None
+        if isinstance(enabled, list) and enabled:
+            return _resolve_plugins(source_root, tuple(str(x) for x in enabled))
+    return None
+
+
 def expand_install_manifest(
     source_root: Path,
     *,
@@ -150,7 +168,7 @@ def expand_install_manifest(
     if not manifest_file.is_file():
         raise FileNotFoundError(f"Install manifest not found: {manifest_file}")
 
-    resolved_plugins = _resolve_plugins(root, plugins) if plugins is not None else None
+    resolved_plugins = _resolve_effective_plugins(root, plugins)
     include_odoo = resolved_plugins is None or "odoo-stack" in resolved_plugins
 
     selected: set[str] = set()
@@ -335,7 +353,7 @@ def install_or_update(
 
     src = source_root.resolve()
     dst = target_root.resolve()
-    resolved_plugins = _resolve_plugins(src, cfg.plugins) if cfg.plugins is not None else None
+    resolved_plugins = _resolve_effective_plugins(src, cfg.plugins)
     include_odoo = resolved_plugins is None or "odoo-stack" in resolved_plugins
     if not cfg.dry_run:
         dirs = CONSUMER_DIRS if include_odoo else _GENERIC_DIRS

@@ -222,7 +222,10 @@ def check_py_hygiene(tree: ast.AST, rel: str, *, is_domain: bool) -> list[dict[s
 
 def scan_hygiene_file(root: Path, unit_name: str, fpath: Path) -> list[dict[str, Any]]:
     """Run CODE-COMMENT/DOCSTRING/HYG on a single file under an Odoo unit."""
-    rel = fpath.relative_to(root).as_posix()
+    try:
+        rel = fpath.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        rel = fpath.as_posix()
     if "/tests/ac/" in f"/{rel}":
         return []
     suf = fpath.suffix.lower()

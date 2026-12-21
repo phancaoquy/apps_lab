@@ -92,14 +92,6 @@ def _check_preconditions(root: Path) -> dict[str, str] | None:
                 ),
             }
 
-    open_circuits = get_open_circuits(root)
-    if open_circuits:
-        scopes = ", ".join(str(c.get("scope_key")) for c in open_circuits)
-        return {
-            "decision": "allow",
-            "reason": f"CIRCUIT_OPEN on {scopes}: escalate to human reviewer.",
-        }
-
     unresolved_debug = list_debug_sessions(root, active_only=True)
     if unresolved_debug:
         ids = ", ".join(str(d.get("bug_id")) for d in unresolved_debug)
@@ -132,6 +124,16 @@ def evaluate_stop_gate(
         return {}
 
     impact = analyze_impact(root, ImpactOptions())
+    scope_key = ",".join(impact.affected_modules) or "workspace"
+    open_for_scope = [
+        c for c in get_open_circuits(root) if str(c.get("scope_key") or "") == scope_key
+    ]
+    if open_for_scope:
+        return {
+            "decision": "allow",
+            "reason": f"CIRCUIT_OPEN on {scope_key}: escalate to human reviewer.",
+        }
+
     addon_dirs = discover_addon_dirs(changed_paths, repo_root=root)
     if impact.affected_modules:
         extra = [
@@ -150,7 +152,6 @@ def evaluate_stop_gate(
         only_gates=set(impact.required_gates),
     )
     passed = all(g.passed for g in results)
-    scope_key = ",".join(impact.affected_modules) or "workspace"
     first_fail = next((g for g in results if not g.passed), None)
     goal_key = first_fail.name if first_fail else ""
     circuit = record_goal_outcome(

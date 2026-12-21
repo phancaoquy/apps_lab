@@ -201,6 +201,57 @@ def build_dominance_vectors() -> list[AccessVector]:
     ]
 
 
+def _make_odoo_attrs(**overrides: Any) -> dict[str, Any]:
+    base = make_attrs()
+    base["is_odoo_core_read"] = False
+    base.update(overrides)
+    return base
+
+
+def _make_odoo_context(**overrides: Any) -> dict[str, Any]:
+    base = make_context()
+    base["has_design_contract"] = True
+    base.update(overrides)
+    return base
+
+
+def _ov(
+    name: str,
+    action: str,
+    expected: str,
+    spec: dict[str, Any] | None = None,
+) -> AccessVector:
+    opts = spec or {}
+    return AccessVector(
+        name=name,
+        principal=str(opts.get("principal", 'Agent::"worker"')),
+        action=f'Action::"{action}"',
+        attrs=_make_odoo_attrs(**opts.get("attrs", {})),
+        context=_make_odoo_context(**opts.get("ctx", {})),
+        expected=expected,
+    )
+
+
+def build_odoo_stack_overlay_vectors() -> tuple[list[AccessVector], list[AccessVector]]:
+    """Return (access_vectors, dominance_vectors) proving real odoo_stack.cedar overlay."""
+    acc = [
+        _ov("odoo_core_read_deny", "RawRead", "DENY", {"attrs": {"is_odoo_core_read": True}}),
+        _ov("odoo_manifest_ver_deny", "Edit", "DENY", {"attrs": {"modifies_manifest_version": True}}),
+        _ov("odoo_ui_none_deny", "Write", "DENY", {"attrs": {"is_ui_asset": True}, "ctx": {"ui_tier": "none"}}),
+        _ov("odoo_ui_xml_only_scss_deny", "Write", "DENY", {"attrs": {"is_ui_asset": True, "is_style_or_js_asset": True}, "ctx": {"ui_tier": "xml_only"}}),
+        _ov("odoo_ui_owl_no_dc_deny", "Write", "DENY", {"attrs": {"is_ui_asset": True}, "ctx": {"ui_tier": "owl_scss", "has_design_contract": False}}),
+        _ov("odoo_ui_owl_with_dc_allow", "Write", "ALLOW", {"attrs": {"is_ui_asset": True}, "ctx": {"ui_tier": "owl_scss", "has_design_contract": True}}),
+    ]
+    dom = [
+        _ov("dom_odoo_core_read", "RawRead", "DENY", {"attrs": {"is_odoo_core_read": True}}),
+        _ov("dom_odoo_manifest_ver", "Edit", "DENY", {"attrs": {"modifies_manifest_version": True}}),
+        _ov("dom_odoo_ui_none", "Write", "DENY", {"attrs": {"is_ui_asset": True}, "ctx": {"ui_tier": "none"}}),
+        _ov("dom_odoo_ui_xml_only_scss", "Write", "DENY", {"attrs": {"is_ui_asset": True, "is_style_or_js_asset": True}, "ctx": {"ui_tier": "xml_only"}}),
+        _ov("dom_odoo_ui_owl_no_dc", "Write", "DENY", {"attrs": {"is_ui_asset": True}, "ctx": {"ui_tier": "owl_scss", "has_design_contract": False}}),
+    ]
+    return acc, dom
+
+
 def build_sabotage_case(kind: str) -> tuple[str, str, AccessVector]:
     """Return (target_needle, replacement, probe_vector) to prove 0% false negatives."""
     cases: dict[str, tuple[str, str, AccessVector]] = {

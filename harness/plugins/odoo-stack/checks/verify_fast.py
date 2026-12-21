@@ -38,7 +38,7 @@ def _scan_optional_ui(root: Path, unit: str, fpath: Path, state_ctx: dict[str, A
     suf = fpath.suffix.lower()
     checks_dir = Path(__file__).resolve().parent
     viols: list[dict[str, Any]] = []
-    if suf == ".scss" and (checks_dir / "ui_rules_scss.py").is_file():
+    if suf in {".scss", ".css"} and (checks_dir / "ui_rules_scss.py").is_file():
         mod = _load_sibling("ui_rules_scss")
         viols.extend(mod.scan_scss_file(root, unit, fpath))
     elif suf == ".xml" and (checks_dir / "ui_rules_xml.py").is_file():
@@ -59,7 +59,14 @@ def run_verify_fast(ctx: dict[str, Any]) -> dict[str, Any]:
         target = (root / edited).resolve()
         files = [target] if target.is_file() else []
     else:
-        unit_dir = _find_unit_dir(root, unit, None)
+        raw_udir = ctx.get("unit_dir")
+        raw_upath = ctx.get("target_unit_path")
+        if raw_udir and Path(str(raw_udir)).is_dir():
+            unit_dir = Path(str(raw_udir)).resolve()
+        elif raw_upath and (root / str(raw_upath).strip("/")).is_dir():
+            unit_dir = (root / str(raw_upath).strip("/")).resolve()
+        else:
+            unit_dir = _find_unit_dir(root, unit, None)
         files = sorted(p for p in unit_dir.rglob("*") if p.is_file()) if unit_dir else []
 
     viols: list[dict[str, Any]] = []

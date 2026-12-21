@@ -406,8 +406,9 @@ def _verify_single_module(
     scoped: bool = False,
     ac_id: str | None = None,
     output_format: str = "text",
+    read_only: bool = False,
 ) -> int:
-    """Verify one addon module and persist its evidence bundle."""
+    """Verify one addon module and persist its evidence bundle (unless read_only)."""
     from harness.checks.circuit_breaker import build_proof_state, record_goal_outcome
     from harness.checks.impact_graph import ImpactOptions, analyze_impact
 
@@ -452,15 +453,20 @@ def _verify_single_module(
             )
         )
 
-    json_path, md_path = write_evidence(module_name, all_results, repo_root=root)
+    json_path: Path | None = None
+    md_path: Path | None = None
+    if not read_only:
+        json_path, md_path = write_evidence(module_name, all_results, repo_root=root)
     if output_format == "goal":
-        first_fail = next((g for g in all_results if not g.passed), None)
-        goal_key = first_fail.name if first_fail else ""
-        circuit = record_goal_outcome(
-            root,
-            scope_key=module_name,
-            passed=(exit_code == 0),
-            goal_key=goal_key,
+        circuit = (
+            None
+            if read_only
+            else record_goal_outcome(
+                root,
+                scope_key=module_name,
+                passed=(exit_code == 0),
+                goal_key=(next((g.name for g in all_results if not g.passed), "")),
+            )
         )
         proof = build_proof_state(
             all_results,
@@ -475,16 +481,21 @@ def _verify_single_module(
                 {
                     "module": module_name,
                     "passed": exit_code == 0,
+                    "read_only": read_only,
                     "gates": [g.to_dict() for g in all_results],
-                    "evidence_md": str(md_path),
-                    "evidence_json": str(json_path),
+                    "evidence_md": str(md_path) if md_path else None,
+                    "evidence_json": str(json_path) if json_path else None,
                 },
                 indent=2,
             )
         )
     else:
         _print_gate_results(all_results)
-        print(f"Evidence written to: {md_path} ({json_path.name})")
+        if md_path and json_path:
+            print(f"Evidence written to: {md_path} ({json_path.name})")
+
+    if read_only:
+        return exit_code
 
     from harness.state import extract_spec_ac_ids, features_path, record_verification_result
 
@@ -497,10 +508,11 @@ def _verify_single_module(
         if tier in ("apps", "custom"):
             spec_file = get_specs_dir(root) / f"{module_name}.md"
             ac_ids = extract_spec_ac_ids(spec_file) if spec_file.is_file() else None
-            try:
-                rel_evidence = md_path.resolve().relative_to(root.resolve()).as_posix()
-            except ValueError:
-                rel_evidence = md_path.as_posix()
+            rel_evidence = (
+                md_path.resolve().relative_to(root.resolve()).as_posix()
+                if md_path is not None and md_path.resolve().is_relative_to(root.resolve())
+                else (md_path.as_posix() if md_path is not None else "")
+            )
             stage2_passed = (exit_code == 0) if (with_runtime and static_ok) else None
             record_verification_result(
                 root,
@@ -518,6 +530,13 @@ def _verify_single_module(
 def _cmd_verify(args: argparse.Namespace) -> int:
     """Run Stage 1 + Stage 2 verification and persist an evidence bundle."""
     root = get_repo_root()
+    is_agent = os.environ.get("ODOO_HARNESS_AGENT") == "1"
+    if is_agent and args.with_runtime:
+        print(
+            "Worker agent cannot run Stage 2 --with-runtime; use read-only Fast Tier --scoped.",
+            file=sys.stderr,
+        )
+        return 2
     fmt = getattr(args, "output_format", "text")
     fail_fast = bool(getattr(args, "fail_fast", False)) or fmt == "goal"
     scoped = bool(getattr(args, "scoped", False))
@@ -538,6 +557,7 @@ def _cmd_verify(args: argparse.Namespace) -> int:
                 scoped=scoped,
                 ac_id=ac_id,
                 output_format=fmt,
+                read_only=is_agent,
             )
             if rc != 0:
                 worst_rc = rc if worst_rc == 0 else worst_rc
@@ -560,6 +580,7 @@ def _cmd_verify(args: argparse.Namespace) -> int:
         scoped=scoped,
         ac_id=ac_id,
         output_format=fmt,
+        read_only=is_agent,
     )
 
 
@@ -592,10 +613,16 @@ def _cmd_build_index(args: argparse.Namespace) -> int:
 
 def _cmd_search(args: argparse.Namespace) -> int:
     """Query SQLite FTS5 + B-Tree symbol index or fail-closed ICodeSearch sanitizer."""
-    from harness.core.adapters.code_search import CodeSearchDeniedError, CodeSearchParseError, ICodeSearch
+    from harness.core.adapters.code_search import (
+        CodeSearchDeniedError,
+        CodeSearchParseError,
+        ICodeSearch,
+        is_excluded_path,
+    )
     from harness.search_index import SearchQueryOptions, search_index
 
     root = get_repo_root()
+    is_agent = os.environ.get("ODOO_HARNESS_AGENT") == "1"
     mode = getattr(args, "mode", "fts")
     if mode != "fts":
         search = ICodeSearch(root)
@@ -616,10 +643,14 @@ def _cmd_search(args: argparse.Namespace) -> int:
         kind=args.kind,
         module=args.module,
         limit=args.limit,
-        auto_sync_workspace=not getattr(args, "no_sync", False),
-        sync_base=bool(getattr(args, "sync_base", False)),
+        auto_sync_workspace=False if is_agent else not getattr(args, "no_sync", False),
+        sync_base=False if is_agent else bool(getattr(args, "sync_base", False)),
     )
     payload = search_index(root, args.query, options=opts)
+    if is_agent and isinstance(payload.get("hits"), list):
+        filtered = [h for h in payload["hits"] if not is_excluded_path(str(h.get("path", "")))]
+        payload["hits"] = filtered
+        payload["total"] = len(filtered)
     if getattr(args, "json_output", False):
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return 0
@@ -2447,6 +2478,12 @@ def _cmd_premerge(args: argparse.Namespace) -> int:
             ("doctor", [harness_exe, "doctor"]),
             ("check-state", [harness_exe, "check-state"]),
             ("check-memory", [harness_exe, "check-memory"]),
+            ("validate-contract", [harness_exe, "validate-contract", "--config", "--json"]),
+            (
+                ("verify-arch", [harness_exe, "verify-arch", "--verifier", "all", "--format", "json"])
+                if (shutil.which("cedar") and shutil.which("java"))
+                else ("verify-arch-z3", [harness_exe, "verify-arch", "--verifier", "z3_smt", "--format", "json"])
+            ),
             ("guard-freeze", [harness_exe, "guard-freeze"]),
         ]
     )

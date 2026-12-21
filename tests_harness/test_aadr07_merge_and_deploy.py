@@ -218,6 +218,14 @@ def _setup_branch_a_worktree(tmp_path: Path) -> tuple[Path, Path, str]:
     subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key_path)], check=True, capture_output=True)
     public_key = key_path.with_suffix(".pub").read_text(encoding="utf-8").strip()
     (root / ".github" / "allowed_signers").write_text(f'alice namespaces="odoo-harness-review" {public_key}\n', encoding="utf-8")
+    from harness.checks.freeze_lock import collect_frozen_hashes
+
+    (root / "HARNESS_LOCK.sha256").write_text(
+        "# disposable test seal\n"
+        + "".join(f"{digest}  {rel}\n" for rel, digest in collect_frozen_hashes(root).items()),
+        encoding="utf-8",
+        newline="\n",
+    )
     subprocess.run(["git", "init", "-b", "main"], cwd=root, check=True, capture_output=True)
     subprocess.run(["git", "config", "user.email", "alice@example.com"], cwd=root, check=True)
     subprocess.run(["git", "config", "user.name", "Alice"], cwd=root, check=True)

@@ -10,7 +10,13 @@ from harness.cli import main as cli_main
 from harness.hooks.pre_tool_guard import evaluate_pre_tool
 from harness.runner import get_repo_root
 from harness.scaffold import scaffold_module
-from harness.state import append_timeline, register_feature, render_status_markdown, save_features, save_tasks
+from harness.state import (
+    append_timeline,
+    register_feature,
+    render_status_markdown,
+    save_features,
+    save_tasks,
+)
 
 
 def _rule_ids(addon_dir: Path, repo_root: Path) -> set[str]:
@@ -70,11 +76,29 @@ def test_p2_cross_tier_arch_and_sql_primitive_gates(tmp_path: Path) -> None:
     assert "ODOO19-ARCH-001" in rules
     assert "ODOO19-ARCH-002" in rules
 
-    # Adding # sql-review clears ODOO19-ARCH-002
+    # Legacy '# sql-review:' tag is rejected after full waiver migration.
     model_file.write_text(
         model_file.read_text(encoding="utf-8").replace(
             'return self.env.execute_query(SQL("SELECT 1"))',
             '# sql-review: read-only health probe\n        return self.env.execute_query(SQL("SELECT 1"))',
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
+    assert "ODOO19-ARCH-002" in _rule_ids(app_mod, tmp_path)
+
+    # Canonical # WAIVER(sql-review): DEC-YYYY-NNN clears ODOO19-ARCH-002
+    from harness.core.decisions_store import DecisionInput, append_decision
+
+    dec = append_decision(
+        tmp_path,
+        app_mod.name,
+        DecisionInput(waiver_kind="sql-review", reason="Read-only health probe", approved_by="reviewer"),
+    )
+    model_file.write_text(
+        model_file.read_text(encoding="utf-8").replace(
+            "# sql-review: read-only health probe",
+            f"# WAIVER(sql-review): {dec['decision_id']}",
         ),
         encoding="utf-8",
         newline="\n",

@@ -46,6 +46,8 @@ const config = [
         ignores: [
             "01_base/**",
             "01_enterprise/**",
+            "02_modules/apps/base_account_budget/**",
+            "02_modules/apps/base_accounting_kit/**",
             ".venv/**",
             "node_modules/**",
             ".agents/**",

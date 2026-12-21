@@ -465,11 +465,40 @@ def _gate_spec_traceability(ctx: _GateContext) -> GateResult:
     )
 
 
+def _gate_verify_fast(ctx: _GateContext) -> GateResult:
+    from harness.core.checks.anti_gaming import check_unit_anti_gaming
+    from harness.core.verify.fast_tier import dispatch_verify_fast
+
+    start = time.monotonic()
+    all_viols: list[dict[str, object]] = []
+    for addon_dir in ctx.addon_dirs:
+        all_viols.extend(check_unit_anti_gaming(addon_dir))
+        plug_v, _ = dispatch_verify_fast(ctx.root, addon_dir.name, addon_dir, "AADR04_EXEC_LOOP")
+        all_viols.extend(plug_v)
+    dur = round(time.monotonic() - start, 3)
+    lines = [
+        f"{v.get('path', '')}:{v.get('line') or 1}: "
+        f"[{str(v.get('severity', 'ERROR')).upper()}:{v.get('rule_id', 'VERIFY-FAST')}] "
+        f"{v.get('message', '')}"
+        for v in all_viols
+    ]
+    has_err = any(str(v.get("severity", "ERROR")).upper() == "ERROR" for v in all_viols)
+    return GateResult(
+        name="verify-fast",
+        passed=not has_err,
+        duration_s=dur,
+        command=[ctx.python_exe, "-m", "harness.core.verify.fast_tier"],
+        stdout="\n".join(lines),
+        details={"violation_count": len(all_viols)},
+    )
+
+
 ORDERED_STATIC_GATES = (
     ("ruff-check", _gate_ruff_check),
     ("naming-conventions", _gate_naming_conventions),
     ("anti-gaming", _gate_anti_gaming),
     ("odoo19-structural", _gate_structural),
+    ("verify-fast", _gate_verify_fast),
     ("ruff-format", _gate_ruff_format),
     ("oca-checks-po", _gate_oca_po),
     ("oca-checks-odoo-module", _gate_oca_module),
