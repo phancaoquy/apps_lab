@@ -203,3 +203,64 @@ def test_socket_directory_rejects_regular_files_or_missing_socket(tmp_path, monk
     (socket_dir / "kernel.sock").unlink()
     with pytest.raises(ValueError, match="socket"):
         runtime.validate_socket_directory(socket_dir)
+
+
+def test_dispatch_worker_times_out_and_removes_container(tmp_path, monkeypatch):
+    import hashlib
+
+    peer = tmp_path / "peer"
+    unit_file = peer / "02_modules/apps/alpha/__manifest__.py"
+    unit_file.parent.mkdir(parents=True)
+    unit_file.write_text("name = 'alpha'\n", encoding="utf-8")
+    sock = tmp_path / "sockets"
+    sock.mkdir()
+    (sock / "llm.sock").touch()
+    (sock / "kernel.sock").touch()
+    monkeypatch.setattr(Path, "is_socket", lambda self: self.parent == sock)
+    monkeypatch.setattr(
+        runtime, "_docker_json",
+        lambda image: {"RepoDigests": [PIN["base_repo_digest"]]}
+        if image == PIN["base_repo_digest"]
+        else {"Id": PIN["worker_image_id"], "Config": {"Labels": {
+            "org.apps_lab.t019.base_repo_digest": PIN["base_repo_digest"],
+            "org.apps_lab.t019.worker_cli": PIN["worker_cli_spec"],
+        }}},
+    )
+    info = {
+        "Mounts": [
+            {"Type": "bind", "Source": str(peer), "Destination": "/workspace", "RW": True},
+            {"Type": "bind", "Source": str(sock), "Destination": runtime.SOCKET_DIR, "RW": False},
+        ],
+        "HostConfig": {
+            "Tmpfs": {runtime.TMP: "rw,nosuid,nodev,noexec"},
+            "CapDrop": ["ALL"], "SecurityOpt": ["no-new-privileges"],
+            "ReadonlyRootfs": True, "NetworkMode": "none",
+        },
+        "Config": {"User": "1000:1000", "Env": [], "Image": PIN["worker_image_id"]},
+        "Image": PIN["worker_image_id"],
+    }
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append((args, kwargs))
+        if args[:2] == ["docker", "wait"]:
+            raise subprocess.TimeoutExpired(args, kwargs["timeout"])
+        output = json.dumps([info]) if args[:2] == ["docker", "inspect"] else "0"
+        return SimpleNamespace(stdout=output, returncode=0)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    request = {
+        "name": "alpha-timeout", "task_id": "T019-A", "target_unit": "alpha",
+        "base_commit": "a" * 40, "unit_path": "02_modules/apps/alpha",
+        "endpoint": "https://api.openai.com/v1/responses", "model": "gpt-5",
+        "prompt": "work",
+        "stage_receipt": {"base_commit": "a" * 40, "unit_path": "02_modules/apps/alpha",
+                          "files": {"02_modules/apps/alpha/__manifest__.py": hashlib.sha256(unit_file.read_bytes()).hexdigest()}},
+    }
+    with pytest.raises(ValueError, match="invalid worker timeout"):
+        runtime.dispatch_worker(PIN, peer, sock, request, timeout_seconds=0)
+    with pytest.raises(ValueError, match="timed out"):
+        runtime.dispatch_worker(PIN, peer, sock, request, timeout_seconds=7)
+    wait_call = next(kw for args, kw in calls if args[:2] == ["docker", "wait"])
+    assert wait_call["timeout"] == 7
+    assert any(args == ["docker", "rm", "-f", "alpha-timeout"] for args, _ in calls)

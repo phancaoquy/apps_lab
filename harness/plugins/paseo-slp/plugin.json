@@ -14,6 +14,27 @@
       "subcommand": "slp-schedule",
       "entrypoint": "scripts/scheduler.py:main",
       "description": "Preview two-peer worktree scheduling without side effects"
+    },
+    {
+      "subcommand": "slp-dispatch",
+      "entrypoint": "scripts/dispatch_cli.py:main",
+      "description": "Dispatch, recover, or inspect a trusted two-peer Codex OCI schedule"
+    }
+  ],
+  "allowed_commands": [
+    {
+      "cmd": "odoo-harness",
+      "allow_subcommand": ["slp plan"],
+      "require_paths": true,
+      "allow_paths": ["<target_unit_path>/**", "docs/02_specs/**"],
+      "exclude_paths": ["**/tests/golden/**", "**/tests/ac/**"]
+    },
+    {
+      "cmd": "odoo-harness",
+      "allow_subcommand": ["slp-schedule"],
+      "require_paths": true,
+      "allow_paths": ["<target_unit_path>/**", "docs/02_specs/**"],
+      "exclude_paths": ["**/tests/golden/**", "**/tests/ac/**"]
     }
   ]
 }

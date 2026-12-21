@@ -13,6 +13,7 @@ BASE_REPO = "node"
 TMP = (Path("/") / "tmp").as_posix()
 SOCKET_DIR = "/run/s3-proxy"
 SOCKET_NAMES = frozenset({"llm.sock", "kernel.sock"})
+DEFAULT_WORKER_TIMEOUT_SECONDS = 600
 DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 SECRET_RE = re.compile(r"(?:KEY|TOKEN|AUTH|SECRET|PASS|CREDENTIAL)", re.IGNORECASE)
 COMMIT_RE = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?\Z")
@@ -160,8 +161,9 @@ def worker_command(request: dict) -> list[str]:
     return ["--endpoint", endpoint, "--model", request["model"], "--prompt", request["prompt"], "--task-id", request["task_id"], "--target-unit", target, "--base-commit", request["base_commit"]]
 
 
-def dispatch_worker(pin: dict, peer: Path, socket_dir: Path, request: dict) -> str:
-    """Verify digest before each create, inspect the container, then start it."""
+def _validate_dispatch_inputs(
+    pin: dict, peer: Path, socket_dir: Path, request: dict,
+) -> tuple[str, str]:
     base = pin.get("base_repo_digest")
     worker = pin.get("worker_image_id")
     if not isinstance(base, str) or not isinstance(worker, str):
@@ -173,20 +175,47 @@ def dispatch_worker(pin: dict, peer: Path, socket_dir: Path, request: dict) -> s
     if not peer.is_dir() or peer.is_symlink():
         raise ValueError("peer clone missing or linked")
     receipt = request.get("stage_receipt")
-    if not isinstance(receipt, dict) or receipt.get("base_commit") != request.get("base_commit") or receipt.get("unit_path") != request.get("unit_path"):
+    if (
+        not isinstance(receipt, dict)
+        or receipt.get("base_commit") != request.get("base_commit")
+        or receipt.get("unit_path") != request.get("unit_path")
+    ):
         raise ValueError("stage receipt does not match assignment")
     validate_peer_tree(peer, receipt)
     validate_socket_directory(socket_dir)
     name = request["name"]
-    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", name):
+    if not isinstance(name, str) or not re.fullmatch(
+        r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", name,
+    ):
         raise ValueError("invalid worker container name")
+    return worker, name
+
+
+def dispatch_worker(
+    pin: dict,
+    peer: Path,
+    socket_dir: Path,
+    request: dict,
+    *,
+    timeout_seconds: int = DEFAULT_WORKER_TIMEOUT_SECONDS,
+) -> str:
+    """Verify digest before each create, inspect the container, then start it."""
+    if type(timeout_seconds) is not int or timeout_seconds <= 0:
+        raise ValueError("invalid worker timeout")
+    worker, name = _validate_dispatch_inputs(pin, peer, socket_dir, request)
     args = worker_create_args(peer, socket_dir, worker, name)
     subprocess.run([*args, *worker_command(request)], check=True, capture_output=True, text=True)
     try:
         inspect = subprocess.run(["docker", "inspect", name], check=True, capture_output=True, text=True)
         validate_container(json.loads(inspect.stdout)[0], peer, socket_dir, worker)
         subprocess.run(["docker", "start", name], check=True, capture_output=True, text=True)
-        result = subprocess.run(["docker", "wait", name], check=True, capture_output=True, text=True)
+        try:
+            result = subprocess.run(
+                ["docker", "wait", name],
+                check=True, capture_output=True, text=True, timeout=timeout_seconds,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise ValueError("worker execution timed out") from exc
         if int(result.stdout.strip()) != 0:
             raise ValueError("worker exit status is nonzero")
     finally:

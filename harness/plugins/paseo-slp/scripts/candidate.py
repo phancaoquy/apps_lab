@@ -93,6 +93,16 @@ def _validate_private_clone(candidate: Path) -> None:
         raise ValueError("candidate Git common-dir escape")
 
 
+def _candidate_tmp_dir() -> str | None:
+    raw = os.environ.get("S3_CANDIDATE_TMPDIR", "").strip()
+    if not raw:
+        return None
+    path = Path(raw)
+    if path.is_symlink() or not path.is_dir():
+        raise ValueError("invalid candidate temp directory")
+    return str(path.resolve())
+
+
 def verify_candidate(
     repo_root: Path,
     peer_root: Path,
@@ -112,7 +122,9 @@ def verify_candidate(
     ):
         raise ValueError("invalid candidate receipt")
     peer_files = _files(peer_root, unit)
-    with tempfile.TemporaryDirectory(prefix="t019-candidate-") as scratch:
+    with tempfile.TemporaryDirectory(
+        prefix="t019-candidate-", dir=_candidate_tmp_dir(),
+    ) as scratch:
         candidate = Path(scratch) / "checkout"
         subprocess.run(
             ["git", "clone", "--local", "--no-hardlinks", "--no-checkout", "--", str(repo_root), str(candidate)],

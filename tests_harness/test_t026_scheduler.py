@@ -203,6 +203,7 @@ def test_run_refuses_live_dispatch_while_outer_loop_is_disabled(
     config_path = repo / "harness/config.yaml"
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     config["stage2"]["enabled"] = stage2_enabled
+    config["outer_loop"] = {"enabled": False, "max_parallel_agents": 2}
     config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
     request = {
         "base_commit": base, "max_parallel_agents": 2,
@@ -323,3 +324,102 @@ def test_bad_handback_never_enters_queue(tmp_path: Path, bad_field: str, bad_val
     assert report["results"]["T-1"] == {
         "status": "REJECTED", "reason": "unverified_handback", "cleanup": "manual_review",
     }
+
+
+def test_dispatch_cli_status_recover_and_code_search_fallback(tmp_path: Path, monkeypatch) -> None:
+    import dispatch_cli
+
+    run_dir = tmp_path / ".harness/runs/demo-run"
+    run_dir.mkdir(parents=True)
+    report = {
+        "status": "RUNNING", "base_commit": BASE, "pending": [],
+        "created_worktrees": {}, "results": {}, "merge_queue": [],
+    }
+    (run_dir / "report.json").write_text(json.dumps(report), encoding="utf-8")
+    assert dispatch_cli.read_run_status(tmp_path, "demo-run")["status"] == "RUNNING"
+    assert dispatch_cli.main(["status", "demo-run", "--repo-root", str(tmp_path)]) == 0
+    recovered = dispatch_cli.recover_schedule(tmp_path, "demo-run")
+    assert recovered["status"] == "INTERRUPTED"
+
+    base_py = tmp_path / "01_base/community/odoo/release.py"
+    base_py.parent.mkdir(parents=True)
+    base_py.write_text('# secret comment\n"""doc"""\ndef version():\n    return 19\n', encoding="utf-8")
+    result = dispatch_cli._stdlib_search(
+        tmp_path, {"mode": "code_stripped", "path": "01_base/community/odoo/release.py"},
+    )
+    assert result["strip_comments"] is True and result["strip_docstrings"] is True
+    assert "secret comment" not in result["text"] and "doc" not in result["text"]
+    outline = dispatch_cli._stdlib_search(
+        tmp_path, {"mode": "ast_outline", "path": "01_base/community/odoo/release.py"},
+    )
+    assert "def version()" in outline["text"]
+    with pytest.raises(ValueError, match="denied"):
+        dispatch_cli._stdlib_search(tmp_path, {"mode": "code_stripped", "path": "harness/config.yaml"})
+
+
+def test_run_codex_peer_passes_configured_proxy_limits_and_timeout(tmp_path: Path, monkeypatch) -> None:
+    import host_proxy
+    import run_peer
+
+    source = tmp_path / "repo"
+    source.mkdir()
+    subprocess.run(["git", "init"], cwd=source, check=True, capture_output=True)
+    subprocess.run(["git", "config", "user.name", "Test"], cwd=source, check=True)
+    subprocess.run(["git", "config", "user.email", "test@example.invalid"], cwd=source, check=True)
+    target = source / "02_modules/custom/alpha/__manifest__.py"
+    target.parent.mkdir(parents=True)
+    target.write_text("{}\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=source, check=True)
+    subprocess.run(["git", "commit", "-m", "base"], cwd=source, check=True, capture_output=True)
+    base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip()
+    captured: dict = {}
+
+    class FakeAuth:
+        def __init__(self, _path):
+            pass
+
+        def headers(self):
+            return {"Authorization": "Bearer test", "ChatGPT-Account-Id": "acct"}
+
+    class FakeServer:
+        def __init__(self, _path, policy=None, *_args):
+            if policy is not None:
+                captured["limits"] = policy._limits
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            pass
+
+        def serve_forever(self):
+            pass
+
+        def shutdown(self):
+            pass
+
+    def fake_dispatch(_pin, peer, socket_dir, request, *, timeout_seconds):
+        captured["timeout_seconds"] = timeout_seconds
+        handback = {
+            "schema_version": 1, "task_id": "T-1", "target_unit": "alpha",
+            "base_commit": base, "status": "PASS", "changed_files": [], "artifact_refs": [],
+        }
+        (socket_dir.parent / "handback.json").write_text(json.dumps(handback), encoding="utf-8")
+        return request["name"]
+
+    monkeypatch.setattr(run_peer, "CodexSessionAuth", FakeAuth)
+    monkeypatch.setattr(run_peer, "ProxyServer", FakeServer)
+    monkeypatch.setattr(run_peer, "HostIPCServer", lambda *_args: FakeServer(None))
+    monkeypatch.setattr(run_peer, "dispatch_worker", fake_dispatch)
+    monkeypatch.setattr(run_peer, "accept_staged_handback", lambda *_args: "ACCEPTED")
+    limits = host_proxy.ProxyLimits(25, 1024, 2048, 4096)
+    cfg = run_peer.CodexHostConfig({"worker_image_id": "sha256:" + "a" * 64}, tmp_path / "auth.json", limits, 123)
+    out = run_peer.run_codex_peer(
+        source, cfg,
+        {"task_id": "T-1", "target_unit": "alpha", "unit_path": "02_modules/custom/alpha",
+         "base_commit": base, "model": "gpt-6-luna", "prompt": "hi"},
+        lambda q: q,
+    )
+    assert out["status"] == "ACCEPTED"
+    assert captured["limits"] == limits
+    assert captured["timeout_seconds"] == 123

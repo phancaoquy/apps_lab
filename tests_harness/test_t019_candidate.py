@@ -166,7 +166,8 @@ def test_host_run_waits_for_dispatch_then_verifies_candidate(peer_case, monkeypa
         def shutdown(self):
             pass
 
-    def dispatch(_pin, peer, socket_dir, request):
+    def dispatch(_pin, peer, socket_dir, request, *, timeout_seconds=None):
+        assert timeout_seconds is None or timeout_seconds > 0
         assert request["stage_receipt"]["base_commit"] == expected["base_commit"]
         assert socket_dir.is_dir()
         (peer / expected["unit_path"] / "models/alpha.py").write_text("VALUE = 2\n")
@@ -194,3 +195,21 @@ def test_host_run_waits_for_dispatch_then_verifies_candidate(peer_case, monkeypa
     assert (repo / expected["unit_path"] / "models/alpha.py").read_text() == (
         "VALUE = 2\n" if publish else "VALUE = 1\n"
     )
+
+
+def test_candidate_tmp_dir_override_and_rejects_missing(peer_case, tmp_path, monkeypatch):
+    repo, peer, expected, _handback = peer_case
+    custom_tmp = tmp_path / "cand-tmp"
+    custom_tmp.mkdir()
+    monkeypatch.setenv("S3_CANDIDATE_TMPDIR", str(custom_tmp))
+    seen = {}
+
+    def verify(tree, unit):
+        seen["parent"] = tree.parent.parent.resolve()
+        return 0, {"status": "PASS", "scope": unit, "remaining_goals": 0}
+
+    code, _proof = candidate.verify_candidate(repo, peer, expected, verify)
+    assert code == 0 and seen["parent"] == custom_tmp.resolve()
+    monkeypatch.setenv("S3_CANDIDATE_TMPDIR", str(tmp_path / "missing"))
+    with pytest.raises(ValueError, match="candidate temp directory"):
+        candidate.verify_candidate(repo, peer, expected, verify)

@@ -14,6 +14,8 @@ RUN test "$WORKER_CLI_SPEC" = '@openai/codex@0.155.1' \
     && ! command -v git \
     && command -v codex
 COPY bridge.py /opt/s3/bridge.py
+RUN printf '#!/bin/sh\nexec python3 /opt/s3/bridge.py --code-search "$@"\n' > /usr/local/bin/s3-code-search \
+    && chmod 755 /usr/local/bin/s3-code-search
 
 USER 1000:1000
 WORKDIR /workspace

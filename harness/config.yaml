@@ -279,6 +279,11 @@ stage2:
     - "all_addons"
     - "upgrade_from_last_tag"
 
+outer_loop:
+  enabled: true # Local S3 two-peer OCI Codex scheduling opt-in (human-only merge; Stage 2 remains deferred)
+  isolation_mode: "git-worktree"
+  max_parallel_agents: 2
+
 evidence: # Legacy Stage 1 compat (retires in T-009 without config migration; superseded by ac_contract.ui_probe & VerifyEvidence)
   # Quantitative UI thresholds paired with ac_contract.ui_probe.{mode, entry_target}
   strategy: "hybrid"

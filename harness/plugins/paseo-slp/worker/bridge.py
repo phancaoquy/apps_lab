@@ -11,6 +11,7 @@ import json
 import os
 import socket
 import subprocess
+import sys
 import tempfile
 import threading
 from collections.abc import Callable
@@ -132,6 +133,45 @@ def _read_stream_frames(source: Any, on_chunk: Callable[[bytes], None]) -> bool:
             on_chunk(chunk)
 
 
+def query_code_search(socket_path: Path, mode: str, path: str) -> dict[str, Any]:
+    """Query host kernel.sock for comment/docstring-stripped base source."""
+    if mode not in {"ast_outline", "code_stripped"} or not path or "\\" in path or "\n" in path or "\r" in path:
+        return {"status": 403, "error": "forbidden"}
+    if not hasattr(socket, "AF_UNIX"):
+        return {"status": 502, "error": "ipc unavailable"}
+    frame = (json.dumps({"method": "code_search", "mode": mode, "path": path}, separators=(",", ":")) + "\n").encode()
+    if len(frame) > MAX_FRAME_BYTES:
+        return {"status": 413, "error": "request too large"}
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.settimeout(10)
+            client.connect(str(socket_path))
+            client.sendall(frame)
+            response = client.makefile("rb").readline(MAX_FRAME_BYTES + 1)
+        if len(response) > MAX_FRAME_BYTES or not response.endswith(b"\n"):
+            return {"status": 502, "error": "ipc unavailable"}
+        reply = json.loads(response)
+        return reply if isinstance(reply, dict) else {"status": 502, "error": "ipc unavailable"}
+    except (OSError, ValueError, TypeError):
+        return {"status": 502, "error": "ipc unavailable"}
+
+
+def _run_code_search_cli(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="s3-code-search")
+    parser.add_argument("mode", choices=("ast_outline", "code_stripped"))
+    parser.add_argument("path")
+    args = parser.parse_args(argv)
+    reply = query_code_search(KERNEL_SOCKET_PATH, args.mode, args.path)
+    result = reply.get("result")
+    if reply.get("status") == 200 and isinstance(result, dict) and isinstance(result.get("text"), str):
+        sys.stdout.write(result["text"])
+        if result["text"] and not result["text"].endswith("\n"):
+            sys.stdout.write("\n")
+        return 0
+    sys.stderr.write(json.dumps(reply, sort_keys=True) + "\n")
+    return 1
+
+
 def send_handback(socket_path: Path, payload: dict[str, Any]) -> bool:
     """Submit one bounded handback to the separate kernel socket."""
     if not hasattr(socket, "AF_UNIX"):
@@ -231,6 +271,9 @@ def run_codex(endpoint: str, model: str, prompt: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    raw = list(sys.argv[1:] if argv is None else argv)
+    if raw and raw[0] == "--code-search":
+        return _run_code_search_cli(raw[1:])
     parser = argparse.ArgumentParser()
     parser.add_argument("--endpoint", required=True)
     parser.add_argument("--model", required=True)
@@ -238,7 +281,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--task-id", required=True)
     parser.add_argument("--target-unit", required=True)
     parser.add_argument("--base-commit", required=True)
-    args = parser.parse_args(argv)
+    args = parser.parse_args(raw)
     before = snapshot_tree(WORKSPACE)
     rc = run_codex(args.endpoint, args.model, args.prompt)
     after = snapshot_tree(WORKSPACE)

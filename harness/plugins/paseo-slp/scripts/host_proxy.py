@@ -53,6 +53,18 @@ def public_addresses(host: str) -> list[str]:
     return addresses
 
 
+def _connect_pinned(addresses: list[str], timeout: float) -> socket.socket:
+    if not addresses or any(not ipaddress.ip_address(ip).is_global for ip in addresses):
+        raise ValueError("provider resolved to a forbidden address")
+    last_error: OSError | None = None
+    for address in addresses:
+        try:
+            return socket.create_connection((address, 443), timeout=timeout)
+        except OSError as exc:
+            last_error = exc
+    raise last_error if last_error is not None else OSError("no reachable provider IP")
+
+
 def _safe_endpoint(endpoint: str) -> tuple[str, str]:
     parsed = urlsplit(endpoint)
     if parsed.scheme != "https" or not parsed.hostname or parsed.port not in (None, 443):
@@ -122,7 +134,10 @@ class ProxyPolicy:
             if not addresses or any(not ipaddress.ip_address(ip).is_global for ip in addresses):
                 return _forbidden()
             safe_headers = self._host_headers()
-            status, response_body = forward(self.endpoint, safe_headers, body)
+            if forward is forward_https:
+                status, response_body = forward_https(self.endpoint, safe_headers, body, addresses=addresses)
+            else:
+                status, response_body = forward(self.endpoint, safe_headers, body)
             if not isinstance(status, int) or not isinstance(response_body, str):
                 raise TypeError("invalid provider reply")
             if status < 200 or status >= 300:
@@ -149,7 +164,10 @@ class ProxyPolicy:
                 emit(_forbidden())
                 return
             headers = self._host_headers()
-            status, chunks = forward(self.endpoint, headers, request["body"])
+            if forward is forward_https_stream:
+                status, chunks = forward_https_stream(self.endpoint, headers, request["body"], addresses=addresses)
+            else:
+                status, chunks = forward(self.endpoint, headers, request["body"])
             if not isinstance(status, int) or status < 200 or status >= 300:
                 emit({"status": 502, "body": "provider request failed"})
                 return
@@ -243,13 +261,20 @@ def _valid_request(request: Any, endpoint: str, *, streaming: bool = False) -> b
     )
 
 
-def forward_https(endpoint: str, headers: dict[str, str], body: str) -> tuple[int, str]:
+def forward_https(
+    endpoint: str,
+    headers: dict[str, str],
+    body: str,
+    *,
+    addresses: list[str] | None = None,
+) -> tuple[int, str]:
     """Direct HTTPS transport: no env proxy, redirects, or peer chosen host."""
     host, path = _safe_endpoint(endpoint)
-    address = public_addresses(host)[0]
+    resolved = list(addresses) if addresses is not None else public_addresses(host)
     connection = http.client.HTTPSConnection(host, timeout=20)
+
     def pinned_connect(_target: tuple[str, int], timeout: float, _source_address: Any = None) -> socket.socket:
-        return socket.create_connection((address, 443), timeout=timeout)
+        return _connect_pinned(resolved, timeout)
 
     connection._create_connection = pinned_connect
     try:
@@ -286,14 +311,20 @@ class _HTTPSChunks:
         self.connection.close()
 
 
-def forward_https_stream(endpoint: str, headers: dict[str, str], body: str) -> tuple[int, Iterable[bytes]]:
+def forward_https_stream(
+    endpoint: str,
+    headers: dict[str, str],
+    body: str,
+    *,
+    addresses: list[str] | None = None,
+) -> tuple[int, Iterable[bytes]]:
     """Pin DNS and hold the TLS connection until the response iterator closes."""
     host, path = _safe_endpoint(endpoint)
-    address = public_addresses(host)[0]
+    resolved = list(addresses) if addresses is not None else public_addresses(host)
     connection = http.client.HTTPSConnection(host, timeout=STREAM_READ_TIMEOUT_SECONDS)
 
     def pinned_connect(_target: tuple[str, int], timeout: float, _source_address: Any = None) -> socket.socket:
-        return socket.create_connection((address, 443), timeout=timeout)
+        return _connect_pinned(resolved, timeout)
 
     connection._create_connection = pinned_connect
     try:

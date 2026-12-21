@@ -1,24 +1,38 @@
-# Stage 3 Open Work — 2026-12-18
+# Stage 3 Open Work — 2026-12-21
 
-This report records the open Stage 3 work after the T-026 scheduler commit `5af4b61`. It does not close T-026 or authorize a merge, activation, or Harness seal.
+This report records the Stage 3 state after the 2026-12-21 OCI hardening pass and fresh two-peer Codex proof on `anniversary_remind`. It does not close `T-026`, authorize a merge, or seal the Harness.
 
 ## Current proof
 
-- T-019 proved one edited Codex handback through the pinned OCI worker and trusted scoped verification. ADR-0013 v5 approved that boundary. `paseo-slp` and `doc-pipeline` are enabled under the approved S3-before-S2 exception. See [T-019 plan](../04_plans/active/t-019-s3-first.md).
-- T-026 committed a deterministic two-peer worktree scheduler, trusted result collection, and a human-only merge queue. A disposable run started two Codex peers at base `38926d23b240d75864421321e9b935653ef12db4`. Their execution overlapped for 116.7 seconds. Each changed one distinct `gm_account` file; both host verifications passed. The local receipt is `.harness/evidence/t026-live-two-peers.json` and the review queue is `.harness/tmp/t026-live-source/.harness/runs/T026-LIVE-2/report.json`.
-- Focused checks: 24 passed and one skipped on Windows; 15 scheduler tests passed on WSL. The three tests that previously failed from stale Harness hashes passed after the human unlock. The full Windows suite has not been rerun since that unlock.
+- **Hardened `paseo-slp` runtime (2026-12-21):**
+  - `oci_runtime.py`: added `DEFAULT_WORKER_TIMEOUT_SECONDS = 600`, validated positive integer timeout, passed `timeout=` to `docker wait`, and extracted `_validate_dispatch_inputs`.
+  - `run_peer.py`: raised default `ProxyLimits` from `8` to `(64, 262_144, 1_048_576, 32_000_000)`, added configurable `worker_timeout_seconds` on `CodexHostConfig`, and extracted `_validate_peer_inputs`.
+  - `host_proxy.py`: eliminated double DNS resolution by passing validated global `addresses=` into `forward_https` / `forward_https_stream` with `_connect_pinned` IP failover.
+  - `worker/bridge.py` & `worker/Dockerfile`: added `query_code_search` + `--code-search` CLI and installed `/usr/local/bin/s3-code-search` inside the pinned image (`sha256:cdd73125cf72611cf535a29f73631ed3d25511cda97ff609ea4612db6b9fb4fd`, base `node@sha256:7d44e113...`, `@openai/codex@0.155.1`, no `git`).
+  - `candidate.py` & `dispatch_cli.py`: added `S3_CANDIDATE_TMPDIR` (auto-set to `<repo>/.harness/tmp` on WSL `/mnt/*` runs) so Windows `prettier.cmd` never runs from a UNC `\\wsl.localhost\...` `cwd`, while keeping Unix sockets on Linux `/tmp`. Added `slp-dispatch run|recover|status` in `plugin.json` plus read-only `allowed_commands` for `slp plan` and `slp-schedule`.
+  - `.paseo-slp/slp-routing.json`: aligned `max_parallel_peers: 2`, `adapter: "codex"`, and `pinned_image_manifest: ".paseo-slp/s3-image-manifest.json"`.
+  - `harness/config.yaml`: enabled `outer_loop.enabled: true` with `isolation_mode: "git-worktree"` and `max_parallel_agents: 2`. `stage2.enabled` remains `false`.
+- **Live OCI boundary & two-peer proof (2026-12-21):**
+  - Read-only socket + `s3-code-search` probe (`.harness/evidence/t019_ro_socket_probe.json`): `llm.sock_reply="ok"`, `kernel.sock_reply="ok"`, both `unlink_errno=30` (`EROFS`), `s3_code_search_status=200` (`1762` bytes).
+  - Disposable two-peer Codex run `T026-LIVE-ANNIV-20261221` on `anniversary_remind` base `e79caaefde4e0558bba98f06cbdd174aa93a4cb4` (model `gpt-6.2-sol`, `.harness/evidence/t026-live-two-peers.json`): `overlap_observed=true` (**135.24s overlap**). `T026-PEER-A` edited `tests/test_reminder_dates_pure.py` and `T026-PEER-B` edited `domain/reminder_dates.py`; both returned `ACCEPTED` with `trusted_scoped_verify="PASS"` into human-only `merge_queue` entries. Main checkout was not mutated.
+  - Updated M3 accepted peer receipt (`.harness/evidence/t019_live_edited_peer_ro_socket.json`) points to `.harness/evidence/t019_accepted_anniversary_remind_ro_socket/02_modules/custom/anniversary_remind/domain/reminder_dates.py`.
+- **Verification suites (2026-12-21):**
+  - Full Windows suite (`uv run pytest tests_harness -q`): **444 passed, 0 failed, 10 skipped** (plus `test_t019_candidate.py` re-run after adding `S3_CANDIDATE_TMPDIR` test: **11 passed**).
+  - WSL Linux socket + scheduler suite (`-p no:hypothesispytest`): **131 passed, 0 failed, 0 skipped**.
+  - `uv run odoo-harness verify anniversary_remind --scoped --fail-fast --format goal`: `PASS` (`10 passed, 0 failed, 3 skipped`, `remaining_goals: 0`).
+  - `uv run odoo-harness verify-arch --verifier all --milestone M3 --evidence-dir .harness/runs/stage3-oci-hardening-m3 --format goal`: `tla_tlc`, `cedar_policy`, and `z3_smt` all `PROVED` (`exit 0`), 7 plugins, 18 schemas.
 
 ## Open items
 
 | Area | Current state | Next gate |
 | --- | --- | --- |
-| `T-026` local acceptance | The disposable two-peer proof passed, but the full Windows suite has not been rerun since unlock. The WSL Python environment lacks native `rpds` and `lxml` for the full Linux suite. | Review the local Stage 1, OCI, scoped-verification, and merge-queue results against WT-AC-01..08. Keep T-026 `in_progress` until acceptance. |
-| Normal local scheduler activation | The main profile has no `outer_loop` override, so its default remains disabled. `slp-schedule` is a read-only preview; trusted live dispatch is available through `run_codex_schedule`. | Enable `outer_loop` only after local acceptance. Keep the two-peer cap and human-only merge rule. Stage 2 is not a scheduler gate. |
-| Stage 2 code validation | The remote CI/CD runner connection is unavailable. Stage 2 validates code on its path toward production; it does not host local Codex peers. | Restore the runner and complete Stage 2 evidence separately before code promotion. |
-| Harness seal | The human unlocked Harness v26 for the T-026 commit. Harness is `UNSEALED`; the old M3 evidence does not cover the new scheduler. | Build and review fresh M3 evidence, then let the human reviewer run the seal command and `guard-freeze --strict-lock`. |
-| Fleet across projects | `S3-FLEET-01` has draft ACs but no accepted task ID or implementation. | Approve its task ID, project scope, and whether remote PR operations are in scope before implementation. |
+| `T-026` local acceptance | All WT-AC-01..08 hardening fixes, unit tests, live read-only socket + `s3-code-search` probe, and overlapping 2-peer `anniversary_remind` Codex proof passed. | Human reviewer reviews diff, receipts, and merge-queue entries, then accepts `T-026`. |
+| Harness seal (M3 v29) | Harness was unlocked from v27 and is `UNSEALED`. Fresh M3 evidence exists at `.harness/runs/stage3-oci-hardening-m3/m3_evidence.json` (`ADR-0013` v5 hash untouched). | Human runs `uv run odoo-harness approve harness --m3-evidence .harness/runs/stage3-oci-hardening-m3/m3_evidence.json --by phancaoquy --note "..."` and `guard-freeze --strict-lock`. |
+| Legacy `gm_account` baseline | Fails Stage 1 v27 rules (`12x ODOO19-SEC-002`, `XML-LAYOUT-010`, `DOCS-003`, `TEST-GAMING-001/003`, `CODE-COMMENT-001`, `CODE-HYG-002`); `workspace` circuit breaker remains `CIRCUIT_OPEN`. | Remediate in a dedicated task with human-approved waivers/contracts; keep untouched in Stage 3 hardening. |
+| Stage 2 code validation | Remote CI/CD SSH runner connection remains unavailable. Stage 2 validates code on the promotion path and does not host local Codex peers. | Restore SSH key/runner and complete Stage 2 evidence separately before promotion. |
+| Fleet across projects | `S3-FLEET-01` has draft ACs but no accepted task ID or implementation. | Approve task ID, project scope, and whether remote PR operations are in scope. |
 | Later coding agents | `agy`, `opencode`, `claude`, and `dsh` have no pinned adapter, subscription auth proof, or OCI boundary proof. | Define and prove each adapter in a separate accepted task. Codex remains the first supported adapter. |
-| Codex session renewal | The host broker rereads its session file but does not initiate token renewal. It fails closed if the token expires before a trusted host process refreshes it. | Prove the renewal path before claiming unattended long-running sessions. |
-| `T-019` record and document review | The T-019 plan remains active, but T-019 is absent from `tasks.json`. Two `doc-pipeline` drafts remain `pending_human`. | Reconcile the task record and review the drafts separately from the multi-agent scheduler acceptance. |
+| Codex session renewal | Host broker rereads `auth.json` but does not initiate token renewal; fails closed when expired. | Prove renewal path before claiming unattended long-running sessions. |
+| `T-019` record and document review | The T-019 plan remains active while absent from `tasks.json`; two `doc-pipeline` drafts remain `pending_human`. | Reconcile the task record and review the drafts separately. |
 
-The two accepted edits in the disposable T-026 queue are proof fixtures. No peer edit was merged into the main repository. The [accepted worktree contract](../04_plans/active/stage3-worktree-fleet-contracts-draft.md) remains the source for WT-AC-01..08 and fleet draft criteria.
+The accepted edits in the disposable `T026-LIVE-ANNIV-20261221` queue are proof fixtures. No peer edit was merged into the main repository. The [accepted worktree contract](../04_plans/active/stage3-worktree-fleet-contracts-draft.md) remains the source for WT-AC-01..08 and fleet draft criteria.

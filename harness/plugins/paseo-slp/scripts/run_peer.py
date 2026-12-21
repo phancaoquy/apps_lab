@@ -20,11 +20,15 @@ from staging import stage_peer
 from trusted_run import accept_staged_handback
 
 CodeSearch = Callable[[dict[str, str]], dict[str, Any]]
+DEFAULT_PROXY_LIMITS = ProxyLimits(64, 262_144, 1_048_576, 32_000_000)
+DEFAULT_WORKER_TIMEOUT_SECONDS = 600
 
 
 class CodexHostConfig(NamedTuple):
     pin: dict
     auth_file: Path
+    proxy_limits: ProxyLimits = DEFAULT_PROXY_LIMITS
+    worker_timeout_seconds: int = DEFAULT_WORKER_TIMEOUT_SECONDS
 
 
 def _publish_verified_peer(repo_root: Path, peer: Path, stage: dict) -> None:
@@ -54,6 +58,18 @@ def _read_handback(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _validate_peer_inputs(config: CodexHostConfig, code_search: CodeSearch) -> None:
+    if not callable(code_search):
+        raise TypeError("trusted code search callback required")
+    if min(config.proxy_limits) <= 0:
+        raise ValueError("invalid proxy limits")
+    if (
+        type(config.worker_timeout_seconds) is not int
+        or config.worker_timeout_seconds <= 0
+    ):
+        raise ValueError("invalid worker timeout")
+
+
 def run_codex_peer(
     repo_root: Path,
     config: CodexHostConfig,
@@ -61,8 +77,7 @@ def run_codex_peer(
     code_search: CodeSearch,
 ) -> dict:
     """Stage, dispatch, stop, and verify one isolated peer; leave source intact."""
-    if not callable(code_search):
-        raise TypeError("trusted code search callback required")
+    _validate_peer_inputs(config, code_search)
     task_id = assignment["task_id"]
     target_unit = assignment["target_unit"]
     unit_path = assignment["unit_path"]
@@ -91,7 +106,7 @@ def run_codex_peer(
         policy = ProxyPolicy(
             endpoint=CODEX_SESSION_ENDPOINT,
             credentials=auth.headers,
-            limits=ProxyLimits(8, 262_144, 900_000, 4_000_000),
+            limits=config.proxy_limits,
         )
         kernel = HostIPC(code_search, handback_path, IPCPolicy(task_id, target_unit))
         with ProxyServer(socket_dir / "llm.sock", policy) as llm, HostIPCServer(socket_dir / "kernel.sock", kernel) as ipc:
@@ -100,7 +115,13 @@ def run_codex_peer(
             for thread in threads:
                 thread.start()
             try:
-                dispatch_worker(config.pin, peer, socket_dir, {**request, "stage_receipt": stage})
+                dispatch_worker(
+                    config.pin,
+                    peer,
+                    socket_dir,
+                    {**request, "stage_receipt": stage},
+                    timeout_seconds=config.worker_timeout_seconds,
+                )
             finally:
                 for server in servers:
                     server.shutdown()

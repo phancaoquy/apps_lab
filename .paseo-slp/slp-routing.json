@@ -2,13 +2,14 @@
   "schema_version": "1.0",
   "plugin": {
     "package": "paseo-slp-plugin",
-    "pinned_commit_sha": "PINNED_COMMIT_SHA_REQUIRED",
+    "adapter": "codex",
+    "pinned_image_manifest": ".paseo-slp/s3-image-manifest.json",
     "auto_update_main": false
   },
   "topology": {
     "use_supervisor": false,
     "pattern": "Human -> SLP Lead -> Peers",
-    "max_parallel_peers": 3,
+    "max_parallel_peers": 2,
     "one_writer_per_scope": true
   },
   "routing": {

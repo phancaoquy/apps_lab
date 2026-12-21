@@ -277,3 +277,52 @@ def test_unix_socket_one_request(policy, tmp_path):
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+
+
+def test_single_dns_lookup_and_global_ip_failover(monkeypatch):
+    dns_calls = []
+    connect_targets = []
+
+    def resolve_once(_host):
+        dns_calls.append(_host)
+        return ["8.8.8.8", "1.1.1.1"]
+
+    class FakeResponse:
+        status = 200
+
+        def read(self, _limit):
+            return b'{"ok":true}'
+
+    class FakeConnection:
+        def __init__(self, host, timeout):
+            self.host = host
+            self.timeout = timeout
+
+        def request(self, _method, _path, body, headers):
+            self._create_connection((self.host, 443), self.timeout, None)
+
+        def getresponse(self):
+            return FakeResponse()
+
+        def close(self):
+            pass
+
+    def fake_connect(target, timeout):
+        connect_targets.append(target)
+        if target[0] == "8.8.8.8":
+            raise OSError("first ip unreachable")
+        return object()
+
+    monkeypatch.setattr(proxy, "public_addresses", resolve_once)
+    monkeypatch.setattr(proxy.http.client, "HTTPSConnection", FakeConnection)
+    monkeypatch.setattr(proxy.socket, "create_connection", fake_connect)
+    pol = proxy.ProxyPolicy(
+        endpoint="https://api.openai.com/v1/responses",
+        credentials="HOST_SECRET_SENTINEL",
+        limits=proxy.ProxyLimits(2, 512, 512, 2048),
+        resolve=resolve_once,
+    )
+    reply = pol.handle(request(), proxy.forward_https)
+    assert reply == {"status": 200, "body": '{"ok":true}'}
+    assert dns_calls == ["api.openai.com"]
+    assert connect_targets == [("8.8.8.8", 443), ("1.1.1.1", 443)]

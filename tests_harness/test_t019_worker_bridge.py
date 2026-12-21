@@ -213,3 +213,38 @@ def test_worker_snapshot_reports_exact_changed_files(tmp_path):
     added.write_text("added", encoding="utf-8")
     after = bridge.snapshot_tree(tmp_path)
     assert bridge.changed_files(before, after) == ["02_modules/apps/alpha/models/a.py", "02_modules/apps/alpha/models/b.py"]
+
+
+def test_code_search_rejects_bad_mode_or_missing_socket(tmp_path):
+    bridge = load_bridge()
+    assert bridge.query_code_search(tmp_path / "missing.sock", "raw", "01_base/community/odoo/release.py")["status"] == 403
+    assert bridge.query_code_search(tmp_path / "missing.sock", "ast_outline", "01_base\\community\\odoo\\release.py")["status"] == 403
+    assert bridge.query_code_search(tmp_path / "missing.sock", "ast_outline", "01_base/community/odoo/release.py")["status"] == 502
+
+
+@pytest.mark.skipif(not hasattr(socket, "AF_UNIX"), reason="Unix sockets unavailable")
+def test_code_search_cli_queries_kernel_socket(tmp_path, monkeypatch, capsys):
+    bridge = load_bridge()
+    sock = tmp_path / "kernel.sock"
+    listener = socket.socket(socket.AF_UNIX)
+    listener.bind(str(sock))
+    listener.listen(1)
+    monkeypatch.setattr(bridge, "KERNEL_SOCKET_PATH", sock)
+    received = []
+
+    def host():
+        conn, _ = listener.accept()
+        with conn:
+            received.append(json.loads(conn.makefile("rb").readline()))
+            conn.sendall(b'{"status":200,"result":{"text":"L1: def ok()"}}\n')
+
+    thread = threading.Thread(target=host, daemon=True)
+    thread.start()
+    try:
+        rc = bridge.main(["--code-search", "ast_outline", "01_base/community/odoo/release.py"])
+    finally:
+        listener.close()
+        thread.join(timeout=2)
+    assert rc == 0
+    assert capsys.readouterr().out == "L1: def ok()\n"
+    assert received == [{"method": "code_search", "mode": "ast_outline", "path": "01_base/community/odoo/release.py"}]
