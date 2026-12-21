@@ -20,10 +20,17 @@ _COMMIT = re.compile(r"[0-9a-f]{40}")
 _TASK_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}")
 _SEGMENT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 _UNIT = re.compile(r"02_modules/(?:apps|custom)/[A-Za-z0-9_]+")
+SUPPORTED_ADAPTERS = frozenset({"codex", "opencode"})
 
 
 class CodexScheduleHost(NamedTuple):
     config: Any
+    code_search: Callable[[dict[str, str]], dict[str, Any]]
+
+
+class MultiAdapterScheduleHost(NamedTuple):
+    codex: Any | None
+    opencode: Any | None
     code_search: Callable[[dict[str, str]], dict[str, Any]]
 
 
@@ -112,7 +119,7 @@ def _hold_reason(
     waiting = sorted(set(row["depends_on"]) - done)
     if waiting:
         return {"task_id": task_id, "reason": "dependency_pending", "waiting_for": waiting}
-    if row["adapter"] != "codex":
+    if row["adapter"] not in SUPPORTED_ADAPTERS:
         return {"task_id": task_id, "reason": "adapter_unsupported"}
     if any(_overlap(path, used) for path in row["_paths"] for used in used_paths):
         return {"task_id": task_id, "reason": "scope_overlap"}
@@ -423,6 +430,31 @@ def run_codex_schedule(
         return run_codex_peer(
             worktree, host.config, {**assignment, "publish_to_worktree": True}, host.code_search,
         )
+
+    return run_schedule(repo_root, request, run_id, worker)
+
+
+def run_multi_adapter_schedule(
+    repo_root: Path,
+    request: dict[str, Any],
+    run_id: str,
+    host: MultiAdapterScheduleHost,
+) -> dict[str, Any]:
+    """Bind Codex and OpenCode trusted OCI peer runners to the two-peer scheduler."""
+    import run_peer
+
+    def worker(worktree: Path, assignment: dict[str, Any]) -> dict[str, Any]:
+        adapter = assignment["adapter"]
+        payload = {**assignment, "publish_to_worktree": True}
+        if adapter == "codex":
+            if host.codex is None:
+                raise ValueError("codex host configuration missing")
+            return run_peer.run_codex_peer(worktree, host.codex, payload, host.code_search)
+        if adapter == "opencode":
+            if host.opencode is None:
+                raise ValueError("opencode host configuration missing")
+            return run_peer.run_opencode_peer(worktree, host.opencode, payload, host.code_search)
+        raise ValueError(f"unsupported adapter: {adapter}")
 
     return run_schedule(repo_root, request, run_id, worker)
 

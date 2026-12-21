@@ -19,14 +19,17 @@ _SCRIPTS_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
+from host_auth import OPENROUTER_CHAT_ENDPOINT, make_codex_cli_refresher
 from host_proxy import ProxyLimits
-from run_peer import DEFAULT_WORKER_TIMEOUT_SECONDS, CodexHostConfig
+from run_peer import DEFAULT_WORKER_TIMEOUT_SECONDS, CodexHostConfig, OpenCodeHostConfig
 from scheduler import (
     _TASK_ID,
     CodexScheduleHost,
+    MultiAdapterScheduleHost,
     _runs_root,
     recover_schedule,
     run_codex_schedule,
+    run_multi_adapter_schedule,
 )
 
 _SEARCH_MODES = frozenset({"ast_outline", "code_stripped"})
@@ -227,6 +230,15 @@ def _build_parser() -> argparse.ArgumentParser:
     run_p.add_argument("--manifest", type=Path, default=None)
     run_p.add_argument("--max-requests", type=int, default=64)
     run_p.add_argument("--timeout-seconds", type=int, default=DEFAULT_WORKER_TIMEOUT_SECONDS)
+    run_p.add_argument("--enable-session-refresh", action="store_true")
+    run_p.add_argument("--opencode-manifest", type=Path, default=None)
+    run_p.add_argument(
+        "--opencode-auth-file",
+        type=Path,
+        default=Path.home() / ".local" / "share" / "opencode" / "auth.json",
+    )
+    run_p.add_argument("--opencode-provider", default="openrouter")
+    run_p.add_argument("--opencode-endpoint", default=OPENROUTER_CHAT_ENDPOINT)
     rec_p = sub.add_parser("recover")
     rec_p.add_argument("run_id")
     rec_p.add_argument("--repo-root", type=Path, default=Path.cwd())
@@ -236,8 +248,52 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _prepare_wsl_candidate_tmpdir(root: Path) -> None:
+    if os.name == "posix" and str(root).startswith("/mnt/") and not os.environ.get("S3_CANDIDATE_TMPDIR"):
+        harness_dir = root / ".harness"
+        tmp_dir = harness_dir / "tmp"
+        if harness_dir.is_symlink() or tmp_dir.is_symlink():
+            raise ValueError("invalid candidate temp directory")
+        tmp_dir.mkdir(parents=True, exist_ok=True)
+        os.environ["S3_CANDIDATE_TMPDIR"] = str(tmp_dir)
+
+
+def _run_dispatch(root: Path, args: argparse.Namespace) -> dict[str, Any]:
+    _prepare_wsl_candidate_tmpdir(root)
+    request = json.loads(args.request.read_text(encoding="utf-8"))
+    limits = ProxyLimits(args.max_requests, 262_144, 1_048_576, 32_000_000)
+    refresher = make_codex_cli_refresher() if args.enable_session_refresh else None
+    manifest_path = args.manifest or (root / ".paseo-slp" / "s3-image-manifest.json")
+    codex_cfg: CodexHostConfig | None = None
+    if manifest_path.is_file():
+        pin = json.loads(manifest_path.read_text(encoding="utf-8"))
+        codex_cfg = CodexHostConfig(pin, args.auth_file, limits, args.timeout_seconds, refresher)
+    tasks = request.get("tasks") if isinstance(request, dict) else []
+    uses_opencode = isinstance(tasks, list) and any(
+        isinstance(row, dict) and row.get("adapter") == "opencode" for row in tasks
+    )
+    code_search = make_code_search(root)
+    if uses_opencode or args.opencode_manifest is not None:
+        oc_manifest = args.opencode_manifest or (root / ".paseo-slp" / "s3-opencode-manifest.json")
+        oc_pin = json.loads(oc_manifest.read_text(encoding="utf-8"))
+        oc_cfg = OpenCodeHostConfig(
+            oc_pin,
+            args.opencode_auth_file,
+            args.opencode_provider,
+            args.opencode_endpoint,
+            limits,
+            args.timeout_seconds,
+        )
+        return run_multi_adapter_schedule(
+            root, request, args.run_id, MultiAdapterScheduleHost(codex_cfg, oc_cfg, code_search),
+        )
+    if codex_cfg is None:
+        raise ValueError("codex image manifest missing")
+    return run_codex_schedule(root, request, args.run_id, CodexScheduleHost(codex_cfg, code_search))
+
+
 def main(argv: list[str] | None = None) -> int:
-    """Dispatch, recover, or inspect a trusted two-peer Codex OCI run."""
+    """Dispatch, recover, or inspect a trusted two-peer Codex/OpenCode OCI run."""
     args = _build_parser().parse_args(argv)
     try:
         root = args.repo_root.resolve()
@@ -246,19 +302,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.action == "recover":
             output = recover_schedule(root, args.run_id)
         else:
-            if os.name == "posix" and str(root).startswith("/mnt/") and not os.environ.get("S3_CANDIDATE_TMPDIR"):
-                harness_dir = root / ".harness"
-                tmp_dir = harness_dir / "tmp"
-                if harness_dir.is_symlink() or tmp_dir.is_symlink():
-                    raise ValueError("invalid candidate temp directory")
-                tmp_dir.mkdir(parents=True, exist_ok=True)
-                os.environ["S3_CANDIDATE_TMPDIR"] = str(tmp_dir)
-            request = json.loads(args.request.read_text(encoding="utf-8"))
-            manifest_path = args.manifest or (root / ".paseo-slp" / "s3-image-manifest.json")
-            pin = json.loads(manifest_path.read_text(encoding="utf-8"))
-            limits = ProxyLimits(args.max_requests, 262_144, 1_048_576, 32_000_000)
-            host_cfg = CodexHostConfig(pin, args.auth_file, limits, args.timeout_seconds)
-            output = run_codex_schedule(root, request, args.run_id, CodexScheduleHost(host_cfg, make_code_search(root)))
+            output = _run_dispatch(root, args)
         print(json.dumps(output, sort_keys=True))
     except (OSError, ValueError, TypeError, re.error) as exc:
         print(json.dumps({"status": "BLOCKED", "message": str(exc)}, sort_keys=True))

@@ -1,0 +1,27 @@
+# Build pinned OpenCode OCI peer image without touching Codex worker/Dockerfile.
+ARG BASE_REPO_DIGEST
+FROM ${BASE_REPO_DIGEST}
+
+ARG BASE_REPO_DIGEST
+ARG WORKER_CLI_SPEC=opencode-ai@1.19.6
+ARG OPENCODE_PLATFORM_PKG=opencode-linux-x64@1.19.6
+LABEL org.apps_lab.t019.base_repo_digest="${BASE_REPO_DIGEST}" \
+      org.apps_lab.t019.worker_cli="${WORKER_CLI_SPEC}" \
+      org.apps_lab.t019.adapter="opencode"
+RUN test "$WORKER_CLI_SPEC" = 'opencode-ai@1.19.6' \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends python3 ca-certificates \
+    && npm install --global --ignore-scripts "$OPENCODE_PLATFORM_PKG" \
+    && BIN_PATH="$(node -e "const p=require.resolve('opencode-linux-x64/bin/opencode',{paths:[process.execPath+'/../../lib/node_modules','/usr/local/lib/node_modules']});console.log(p)")" \
+    && ln -sf "$BIN_PATH" /usr/local/bin/opencode \
+    && chmod 755 "$BIN_PATH" \
+    && rm -rf /var/lib/apt/lists/* /root/.npm \
+    && ! command -v git \
+    && opencode --version
+COPY bridge_opencode.py /opt/s3/bridge_opencode.py
+RUN printf '#!/bin/sh\nexec python3 /opt/s3/bridge_opencode.py --code-search "$@"\n' > /usr/local/bin/s3-code-search \
+    && chmod 755 /usr/local/bin/s3-code-search
+
+USER 1000:1000
+WORKDIR /workspace
+ENTRYPOINT ["python3", "/opt/s3/bridge_opencode.py"]

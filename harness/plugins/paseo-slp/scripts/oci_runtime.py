@@ -21,6 +21,12 @@ CODEX_ENDPOINTS = frozenset({
     "https://chatgpt.com/backend-api/codex/responses",
     "https://api.openai.com/v1/responses",
 })
+OPENCODE_ENDPOINTS = frozenset({
+    "https://openrouter.ai/api/v1/chat/completions",
+    "https://api.openai.com/v1/chat/completions",
+    "https://api.openai.com/v1/responses",
+})
+SUPPORTED_ADAPTERS = frozenset({"codex", "opencode"})
 
 
 def validate_image_pin(pin: dict, base_repo_digests: list[str], worker_image_id: str) -> None:
@@ -139,6 +145,10 @@ def worker_command(request: dict) -> list[str]:
     """Build only the pinned bridge invocation from assignment fields."""
     if "command" in request:
         raise ValueError("worker command override is forbidden")
+    adapter = request.get("adapter", "codex")
+    if not isinstance(adapter, str) or adapter not in SUPPORTED_ADAPTERS:
+        raise ValueError("unsupported worker adapter")
+    allowed_endpoints = CODEX_ENDPOINTS if adapter == "codex" else OPENCODE_ENDPOINTS
     unit = request.get("unit_path")
     target = request.get("target_unit")
     endpoint = request.get("endpoint")
@@ -152,7 +162,7 @@ def worker_command(request: dict) -> list[str]:
         or not isinstance(request.get("base_commit"), str)
         or not COMMIT_RE.fullmatch(request["base_commit"])
         or parsed is None or parsed.scheme != "https" or not parsed.hostname
-        or endpoint not in CODEX_ENDPOINTS
+        or endpoint not in allowed_endpoints
         or parsed.query or parsed.fragment or parsed.username or parsed.password
         or not isinstance(request.get("model"), str) or not request["model"]
         or not isinstance(request.get("prompt"), str) or not request["prompt"]

@@ -19,6 +19,11 @@
       "subcommand": "slp-dispatch",
       "entrypoint": "scripts/dispatch_cli.py:main",
       "description": "Dispatch, recover, or inspect a trusted two-peer Codex OCI schedule"
+    },
+    {
+      "subcommand": "slp-fleet",
+      "entrypoint": "scripts/fleet_cli.py:main",
+      "description": "Plan, run, preview, or human-apply multi-project Stage 3 fleet checks"
     }
   ],
   "allowed_commands": [

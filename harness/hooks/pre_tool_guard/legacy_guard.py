@@ -39,6 +39,7 @@ DANGEROUS_COMMAND_PATTERNS = (
     (re.compile(r"\bgit\s+clean\b[^\n]*-[a-zA-Z]*f"), "destructive git clean -f is blocked."),
     (re.compile(r"\bgit\s+branch\b[^\n]*\s-D\b"), "destructive git branch -D is blocked."),
     (re.compile(r"\bodoo-harness\b[^\n]*\bapprove\b"), "human-only approval gate: agents cannot execute `odoo-harness approve`."),
+    (re.compile(r"\bodoo-harness\b[^\n]*\bslp-fleet\s+sync\b[^\n]*--apply\b"), "human-only remote fleet sync gate: agents cannot execute `slp-fleet sync --apply`."),
     (re.compile(r"\bodoo-harness\b[^\n]*\bharness\s+unlock\b"), "human-only gate: agents cannot execute `odoo-harness harness unlock`."),
     (re.compile(r"\bmemory_lock\b[^\n]*\bunseal_harness\b"), "human-only gate: agents cannot invoke unseal_harness via shell."),
     (re.compile(r"\bodoo-harness\b[^\n]*\breview\s+decide\b"), "human-only HITL-4/5 gate: agents cannot execute `odoo-harness review decide`."),

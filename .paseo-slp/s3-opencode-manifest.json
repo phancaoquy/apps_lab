@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "adapter": "opencode",
+  "base_image_tag": "node:22-bookworm-slim",
+  "base_repo_digest": "node@sha256:7d44e1134e45410e9d513b5b0ca605e0d5b2140eee40fcf77e85f3dded87e4ce",
+  "worker_image_id": "sha256:1bd44f99ae8350b677e0e376c707b855701e56659b13ab5c43c7058c977f2a66",
+  "worker_cli_spec": "opencode-ai@1.19.6",
+  "status": "OPENCODE_LIVE_EDITED_PEER_AND_RO_SOCKET_PROVED"
+}

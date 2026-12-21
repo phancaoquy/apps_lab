@@ -29,6 +29,7 @@ API_KEY_ENDPOINTS = frozenset(
     {
         "https://api.openai.com/v1/responses",
         "https://api.openai.com/v1/chat/completions",
+        "https://openrouter.ai/api/v1/chat/completions",
     }
 )
 Forward = Callable[[str, dict[str, str], str], tuple[int, str]]
