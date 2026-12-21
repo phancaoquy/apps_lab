@@ -184,7 +184,11 @@ def test_host_run_waits_for_dispatch_then_verifies_candidate(peer_case, monkeypa
     monkeypatch.setattr(runner, "dispatch_worker", dispatch)
     monkeypatch.setattr(trusted_run, "run_scoped_verify", verify)
     output = runner.run_codex_peer(
-        repo, runner.CodexHostConfig({"worker_image_id": "fixture"}, Path("unused")),
+        repo, runner.CodexHostConfig(
+            {"worker_image_id": "fixture", "adapter": "codex",
+             "worker_cli_spec": "@openai/codex@0.155.1"},
+            Path("unused"),
+        ),
         {"task_id": "T019-A", "target_unit": "alpha", "unit_path": expected["unit_path"],
          "base_commit": expected["base_commit"], "model": "fixture", "prompt": "fixture",
          "publish_to_worktree": publish},

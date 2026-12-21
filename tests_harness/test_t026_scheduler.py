@@ -80,6 +80,32 @@ def test_preview_rejects_more_than_two_peers_and_unsupported_adapter() -> None:
     ]
 
 
+@pytest.mark.parametrize("completed_opencode", [False, True])
+def test_opencode_blocks_whole_request_before_any_run_state(
+    tmp_path: Path, completed_opencode: bool,
+) -> None:
+    opencode = {**_task("T-O", "beta"), "adapter": "opencode"}
+    request = {
+        "base_commit": BASE, "max_parallel_agents": 2,
+        "completed_tasks": ["T-O"] if completed_opencode else [],
+        "occupied_paths": [],
+        "tasks": [_task("T-C", "alpha"), opencode],
+    }
+    with pytest.raises(ValueError, match="adapter_disabled"):
+        plan_schedule(request)
+
+    called = []
+
+    def worker(_worktree: Path, _assignment: dict) -> dict:
+        called.append(True)
+        return {}
+
+    with pytest.raises(ValueError, match="adapter_disabled"):
+        run_schedule(tmp_path, request, "mixed-run", worker)
+    assert called == []
+    assert not (tmp_path / ".harness").exists()
+
+
 def test_preview_holds_occupied_scope() -> None:
     request = {
         "base_commit": BASE, "max_parallel_agents": 2,
@@ -413,7 +439,11 @@ def test_run_codex_peer_passes_configured_proxy_limits_and_timeout(tmp_path: Pat
     monkeypatch.setattr(run_peer, "dispatch_worker", fake_dispatch)
     monkeypatch.setattr(run_peer, "accept_staged_handback", lambda *_args: "ACCEPTED")
     limits = host_proxy.ProxyLimits(25, 1024, 2048, 4096)
-    cfg = run_peer.CodexHostConfig({"worker_image_id": "sha256:" + "a" * 64}, tmp_path / "auth.json", limits, 123)
+    cfg = run_peer.CodexHostConfig(
+        {"worker_image_id": "sha256:" + "a" * 64,
+         "worker_cli_spec": "@openai/codex@0.155.1"},
+        tmp_path / "auth.json", limits, 123,
+    )
     out = run_peer.run_codex_peer(
         source, cfg,
         {"task_id": "T-1", "target_unit": "alpha", "unit_path": "02_modules/custom/alpha",
@@ -423,3 +453,23 @@ def test_run_codex_peer_passes_configured_proxy_limits_and_timeout(tmp_path: Pat
     assert out["status"] == "ACCEPTED"
     assert captured["limits"] == limits
     assert captured["timeout_seconds"] == 123
+
+
+def test_codex_peer_rejects_opencode_pin_before_auth_or_staging(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import run_peer
+
+    def unexpected(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("disabled image reached Codex auth or staging")
+
+    monkeypatch.setattr(run_peer, "CodexSessionAuth", unexpected)
+    monkeypatch.setattr(run_peer, "_run_peer_common", unexpected)
+    pin = {
+        "adapter": "opencode", "worker_cli_spec": "opencode-ai@1.19.6",
+        "worker_image_id": "sha256:" + "d" * 64,
+    }
+    config = run_peer.CodexHostConfig(pin, tmp_path / "missing-auth.json")
+    with pytest.raises(ValueError, match="adapter_disabled"):
+        run_peer.run_codex_peer(tmp_path, config, {}, lambda query: query)
+    assert not (tmp_path / ".harness").exists()

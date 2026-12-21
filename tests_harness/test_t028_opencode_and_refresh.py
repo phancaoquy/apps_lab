@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -13,7 +14,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "harness/plugins/paseo-slp/scripts"
@@ -135,7 +135,7 @@ def test_b2_make_codex_cli_refresher_validates_and_runs(tmp_path: Path, monkeypa
     assert seen == [["codex", "login", "status"]]
 
 
-def test_b1_opencode_auth_proxy_and_oci_runtime(tmp_path: Path) -> None:
+def test_b1_opencode_auth_proxy_retained_but_worker_command_disabled(tmp_path: Path) -> None:
     auth_file = tmp_path / "opencode.json"
     auth_file.write_text(
         json.dumps({"openrouter": {"type": "api", "key": "or-secret-value"}, "bad": {"type": "oauth"}}),
@@ -157,22 +157,22 @@ def test_b1_opencode_auth_proxy_and_oci_runtime(tmp_path: Path) -> None:
     assert pol.handle(req, lambda *_: (200, '{"ok":true}')) == {"status": 200, "body": '{"ok":true}'}
     assert pol.handle({**req, "url": "https://example.com/v1/chat/completions"}, lambda *_: (200, "x"))["status"] == 403
 
-    cmd = oci_runtime.worker_command({
-        "adapter": "opencode",
-        "task_id": "T-OC",
-        "target_unit": "alpha",
-        "unit_path": "02_modules/custom/alpha",
-        "base_commit": "a" * 40,
-        "endpoint": host_auth.OPENROUTER_CHAT_ENDPOINT,
-        "model": "qwen/qwen3-coder",
-        "prompt": "Fix alpha",
-    })
-    assert cmd[:2] == ["--endpoint", host_auth.OPENROUTER_CHAT_ENDPOINT]
+    with pytest.raises(ValueError, match="adapter_disabled"):
+        oci_runtime.worker_command({
+            "adapter": "opencode",
+            "task_id": "T-OC",
+            "target_unit": "alpha",
+            "unit_path": "02_modules/custom/alpha",
+            "base_commit": "a" * 40,
+            "endpoint": host_auth.OPENROUTER_CHAT_ENDPOINT,
+            "model": "qwen/qwen3-coder",
+            "prompt": "Fix alpha",
+        })
     with pytest.raises(ValueError, match="unsupported worker adapter"):
         oci_runtime.worker_command({"adapter": "claude"})
     with pytest.raises(ValueError, match="invalid worker assignment"):
         oci_runtime.worker_command({
-            "adapter": "opencode",
+            "adapter": "codex",
             "task_id": "T-OC",
             "target_unit": "alpha",
             "unit_path": "02_modules/custom/alpha",
@@ -208,63 +208,165 @@ def test_b1_bridge_opencode_paths_config_and_snapshot(tmp_path: Path, monkeypatc
     assert "OPENROUTER_API_KEY" not in calls[0][1]["env"]
 
 
-def test_b1_multi_adapter_scheduler_codex_and_opencode(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_b1_direct_peer_rejects_before_auth_or_staging(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     import run_peer
 
-    repo = tmp_path / "repo"
-    subprocess.run(["git", "clone", "--shared", str(ROOT), str(repo)], check=True, capture_output=True)
-    base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
-    cfg_path = repo / "harness/config.yaml"
-    cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
-    cfg["outer_loop"] = {"enabled": True, "max_parallel_agents": 2}
-    cfg_path.write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    def unexpected(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("OpenCode auth or staging must not run")
 
-    request = {
-        "base_commit": base,
-        "max_parallel_agents": 2,
-        "completed_tasks": [],
-        "occupied_paths": [],
-        "tasks": [
-            {
-                "task_id": "T-C", "target_unit": "alpha", "unit_path": "02_modules/custom/alpha",
-                "writable_paths": ["02_modules/custom/alpha"], "depends_on": [],
-                "adapter": "codex", "model": "gpt-6-luna", "prompt": "edit alpha",
-            },
-            {
-                "task_id": "T-O", "target_unit": "beta", "unit_path": "02_modules/custom/beta",
-                "writable_paths": ["02_modules/custom/beta"], "depends_on": [],
-                "adapter": "opencode", "model": "qwen/qwen3-coder", "prompt": "edit beta",
-            },
-        ],
-    }
-    plan = scheduler.plan_schedule(request)
-    assert [row["task_id"] for row in plan["assignments"]] == ["T-C", "T-O"]
-
-    barrier = threading.Barrier(2)
-
-    def fake_peer(adapter: str):
-        def _run(worktree: Path, _cfg, assignment: dict, _search) -> dict:
-            barrier.wait(timeout=10)
-            target = worktree / assignment["unit_path"] / "models.py"
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(f"ADAPTER = '{adapter}'\n", encoding="utf-8")
-            return {
-                "status": "ACCEPTED",
-                "adapter": adapter,
-                "task_id": assignment["task_id"],
-                "target_unit": assignment["target_unit"],
-                "base_commit": base,
-                "changed_files": [assignment["unit_path"] + "/models.py"],
-                "trusted_scoped_verify": "PASS",
-                "worker_image_id": "sha256:" + ("c" if adapter == "codex" else "d") * 64,
-            }
-
-        return _run
-
-    monkeypatch.setattr(run_peer, "run_codex_peer", fake_peer("codex"))
-    monkeypatch.setattr(run_peer, "run_opencode_peer", fake_peer("opencode"))
-    report = scheduler.run_multi_adapter_schedule(
-        repo, request, "multi-run", scheduler.MultiAdapterScheduleHost(object(), object(), lambda q: q),
+    monkeypatch.setattr(run_peer.OpenCodeAuth, "api_key", unexpected)
+    monkeypatch.setattr(run_peer, "_run_peer_common", unexpected)
+    config = run_peer.OpenCodeHostConfig(
+        {"worker_image_id": "sha256:" + "d" * 64}, tmp_path / "missing-auth.json",
     )
-    assert [item["task_id"] for item in report["merge_queue"]] == ["T-C", "T-O"]
-    assert {item["adapter"] for item in report["merge_queue"]} == {"codex", "opencode"}
+    with pytest.raises(ValueError, match="adapter_disabled"):
+        run_peer.run_opencode_peer(tmp_path, config, {}, lambda query: query)
+    assert not (tmp_path / ".harness").exists()
+
+
+def test_b1_multi_adapter_binding_blocks_before_either_peer_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import run_peer
+
+    def unexpected(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("a mixed request must not start either peer")
+
+    monkeypatch.setattr(run_peer, "run_codex_peer", unexpected)
+    monkeypatch.setattr(run_peer, "run_opencode_peer", unexpected)
+    tasks = [
+        {
+            "task_id": task_id, "target_unit": unit,
+            "unit_path": f"02_modules/custom/{unit}",
+            "writable_paths": [f"02_modules/custom/{unit}"], "depends_on": [],
+            "adapter": adapter, "model": "test-model", "prompt": "edit unit",
+        }
+        for task_id, unit, adapter in (
+            ("T-C", "alpha", "codex"), ("T-O", "beta", "opencode"),
+        )
+    ]
+    request = {
+        "base_commit": "a" * 40, "max_parallel_agents": 2,
+        "completed_tasks": ["T-O"], "occupied_paths": [], "tasks": tasks,
+    }
+    host = scheduler.MultiAdapterScheduleHost(object(), object(), lambda query: query)
+    with pytest.raises(ValueError, match="adapter_disabled"):
+        scheduler.run_multi_adapter_schedule(tmp_path, request, "mixed-run", host)
+    assert not (tmp_path / ".harness").exists()
+
+
+@pytest.mark.parametrize("trigger", ["task", "manifest"])
+def test_b1_dispatch_cli_rejects_before_setup_or_manifest_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str], trigger: str,
+) -> None:
+    import dispatch_cli
+
+    def unexpected(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("dispatch setup must not run")
+
+    monkeypatch.setattr(dispatch_cli, "_prepare_wsl_candidate_tmpdir", unexpected)
+    monkeypatch.setattr(dispatch_cli, "make_code_search", unexpected)
+    monkeypatch.setattr(dispatch_cli, "make_codex_cli_refresher", unexpected)
+    task = {
+        "task_id": "T-C", "target_unit": "alpha",
+        "unit_path": "02_modules/custom/alpha",
+        "writable_paths": ["02_modules/custom/alpha"], "depends_on": [],
+        "adapter": "codex", "model": "gpt-6-luna", "prompt": "edit alpha",
+    }
+    request = {
+        "base_commit": "a" * 40, "max_parallel_agents": 2,
+        "completed_tasks": ["T-O"] if trigger == "task" else [],
+        "occupied_paths": [], "tasks": [task],
+    }
+    if trigger == "task":
+        request["tasks"].append({
+            **task, "task_id": "T-O", "target_unit": "beta",
+            "unit_path": "02_modules/custom/beta",
+            "writable_paths": ["02_modules/custom/beta"], "adapter": "opencode",
+        })
+    request_path = tmp_path / "request.json"
+    request_path.write_text(json.dumps(request), encoding="utf-8")
+    manifest = tmp_path / "invalid-codex-manifest.json"
+    manifest.write_text("invalid json", encoding="utf-8")
+    args = [
+        "run", str(request_path), "--run-id", "blocked-run",
+        "--repo-root", str(tmp_path),
+        "--manifest", str(manifest), "--enable-session-refresh",
+    ]
+    if trigger == "manifest":
+        opencode_manifest = tmp_path / "invalid-opencode-manifest.json"
+        opencode_manifest.write_text("invalid json", encoding="utf-8")
+        args.extend(["--opencode-manifest", str(opencode_manifest)])
+    assert dispatch_cli.main(args) == 2
+    output = json.loads(capsys.readouterr().out)
+    assert output["status"] == "BLOCKED"
+    assert "adapter_disabled" in output["message"]
+    assert not (tmp_path / ".harness").exists()
+
+
+def test_b1_opencode_manifest_cannot_alias_codex_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    import dispatch_cli
+
+    def unexpected(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("disabled image reached code search or schedule")
+
+    monkeypatch.setattr(dispatch_cli, "make_code_search", unexpected)
+    monkeypatch.setattr(dispatch_cli, "run_codex_schedule", unexpected)
+    request = {
+        "base_commit": "a" * 40, "max_parallel_agents": 1,
+        "completed_tasks": [], "occupied_paths": [],
+        "tasks": [{
+            "task_id": "T-C", "target_unit": "alpha",
+            "unit_path": "02_modules/custom/alpha",
+            "writable_paths": ["02_modules/custom/alpha"], "depends_on": [],
+            "adapter": "codex", "model": "gpt-6-luna", "prompt": "edit alpha",
+        }],
+    }
+    request_path = tmp_path / "request.json"
+    request_path.write_text(json.dumps(request), encoding="utf-8")
+    manifest = tmp_path / ".paseo-slp/s3-opencode-manifest.json"
+    manifest.parent.mkdir()
+    manifest.write_text(json.dumps({
+        "adapter": "opencode", "worker_cli_spec": "opencode-ai@1.19.6",
+        "base_repo_digest": "node@sha256:" + "a" * 64,
+        "worker_image_id": "sha256:" + "b" * 64,
+    }), encoding="utf-8")
+    assert dispatch_cli.main([
+        "run", str(request_path), "--run-id", "alias-run", "--repo-root", str(tmp_path),
+        "--manifest", str(manifest), "--auth-file", str(tmp_path / "missing-auth.json"),
+    ]) == 2
+    output = json.loads(capsys.readouterr().out)
+    assert output["status"] == "BLOCKED"
+    assert "adapter_disabled" in output["message"]
+    assert not (tmp_path / ".harness").exists()
+
+
+def test_b1_plugin_loader_schedule_rejects_opencode_in_fresh_process(tmp_path: Path) -> None:
+    request = {
+        "base_commit": "a" * 40, "max_parallel_agents": 1,
+        "completed_tasks": ["T-O"], "occupied_paths": [],
+        "tasks": [{
+            "task_id": "T-O", "target_unit": "alpha",
+            "unit_path": "02_modules/custom/alpha",
+            "writable_paths": ["02_modules/custom/alpha"], "depends_on": [],
+            "adapter": "opencode", "model": "test-model", "prompt": "edit alpha",
+        }],
+    }
+    request_path = tmp_path / "request.json"
+    request_path.write_text(json.dumps(request), encoding="utf-8")
+    env = os.environ.copy()
+    env.pop("PYTHONPATH", None)
+    result = subprocess.run(
+        [sys.executable, "-m", "harness.cli", "slp-schedule", str(request_path)],
+        cwd=ROOT, env=env, capture_output=True, text=True, timeout=60, check=False,
+    )
+    assert result.returncode == 2, result.stderr
+    output = json.loads(result.stdout)
+    assert output["status"] == "BLOCKED"
+    assert "adapter_disabled" in output["message"]
+    assert not (tmp_path / ".harness").exists()

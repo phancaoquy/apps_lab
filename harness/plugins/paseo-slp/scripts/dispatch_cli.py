@@ -21,6 +21,7 @@ if _SCRIPTS_DIR not in sys.path:
 
 from host_auth import OPENROUTER_CHAT_ENDPOINT, make_codex_cli_refresher
 from host_proxy import ProxyLimits
+from oci_runtime import validate_enabled_pin
 from run_peer import DEFAULT_WORKER_TIMEOUT_SECONDS, CodexHostConfig, OpenCodeHostConfig
 from scheduler import (
     _TASK_ID,
@@ -259,19 +260,26 @@ def _prepare_wsl_candidate_tmpdir(root: Path) -> None:
 
 
 def _run_dispatch(root: Path, args: argparse.Namespace) -> dict[str, Any]:
-    _prepare_wsl_candidate_tmpdir(root)
+    if args.opencode_manifest is not None:
+        raise ValueError("adapter_disabled: opencode")
     request = json.loads(args.request.read_text(encoding="utf-8"))
-    limits = ProxyLimits(args.max_requests, 262_144, 1_048_576, 32_000_000)
-    refresher = make_codex_cli_refresher() if args.enable_session_refresh else None
-    manifest_path = args.manifest or (root / ".paseo-slp" / "s3-image-manifest.json")
-    codex_cfg: CodexHostConfig | None = None
-    if manifest_path.is_file():
-        pin = json.loads(manifest_path.read_text(encoding="utf-8"))
-        codex_cfg = CodexHostConfig(pin, args.auth_file, limits, args.timeout_seconds, refresher)
     tasks = request.get("tasks") if isinstance(request, dict) else []
     uses_opencode = isinstance(tasks, list) and any(
         isinstance(row, dict) and row.get("adapter") == "opencode" for row in tasks
     )
+    if uses_opencode:
+        raise ValueError("adapter_disabled: opencode")
+    manifest_path = args.manifest or (root / ".paseo-slp" / "s3-image-manifest.json")
+    has_manifest = manifest_path.is_file()
+    pin = json.loads(manifest_path.read_text(encoding="utf-8")) if has_manifest else None
+    if has_manifest:
+        validate_enabled_pin(pin, "codex")
+    _prepare_wsl_candidate_tmpdir(root)
+    limits = ProxyLimits(args.max_requests, 262_144, 1_048_576, 32_000_000)
+    refresher = make_codex_cli_refresher() if args.enable_session_refresh else None
+    codex_cfg: CodexHostConfig | None = None
+    if has_manifest:
+        codex_cfg = CodexHostConfig(pin, args.auth_file, limits, args.timeout_seconds, refresher)
     code_search = make_code_search(root)
     if uses_opencode or args.opencode_manifest is not None:
         oc_manifest = args.opencode_manifest or (root / ".paseo-slp" / "s3-opencode-manifest.json")

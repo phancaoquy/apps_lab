@@ -4,7 +4,10 @@
 
 | Module | Tier | Status | Stage 1 | Stage 2 | Spec | Evidence |
 |---|---|---|---|---|---|---|
-| _none_ | - | - | - | - | - | - |
+| `gm_account` | `custom` | `in_progress` | PENDING | PENDING | - | .harness/evidence/latest-gm_account.md |
+| `base_account_budget` | `apps` | `planned` | PENDING | PENDING | - | - |
+| `base_accounting_kit` | `apps` | `planned` | PENDING | PENDING | - | - |
+| `anniversary_remind` | `custom` | `stage1_passed` | PASS | PENDING | docs/02_specs/anniversary_remind.md | .harness/evidence/latest-anniversary_remind.md |
 
 ## Task Backlog
 
@@ -41,3 +44,4 @@
 | `T-018` | `done` | `-` | T-023 | AADR-10 S4: Implement 3-Source Odoo Skill Pipeline reusing core_index, profile.yaml, and 01_base/ ahead of T-009 M2 |
 | `T-009` | `done` | `-` | T-018 | AADR-09b: Finalize PLUG-001..005, non-Odoo Branch A E2E, M2 17-schema P-TLA/CEDAR/Z3 re-proof, and HARNESS_LOCK seal |
 | `T-017` | `done` | `-` | T-009 | AADR-10 S3: Implement optional odoo-i18n plugin (priority 30 on shared hooks, I18N-001..005, i18n sync, post-M2 re-seal) |
+| `T-026` | `done` | `-` | - | Implement Stage 3 two-peer Codex worktree scheduler and verified merge queue |

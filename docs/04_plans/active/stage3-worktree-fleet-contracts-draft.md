@@ -4,6 +4,8 @@
 
 The human accepted WT-AC-01..08 for the worktree scheduler on 2026-12-18. The scheduler is task `T-026` in the project registry. This accepts the contract for implementation; it does not enable `outer_loop` or authorize a merge. The fleet section remains a review draft without a task ID.
 
+Scope update, 2026-12-21: the human excluded OpenCode from the remaining Stage 3 adapter contract, then opened Harness v32 for a scoped runtime disablement. [OpenCode disablement review](stage3-opencode-disablement-draft.md) records the working-tree change and remaining seal gate. The earlier OpenCode implementation and proof below remain historical.
+
 The archived Stage 3 criteria call for isolated per-slice Git worktrees, parallel agent dispatch, verification collection, a clean merge queue, and cross-project batch `premerge` / `verify` status aggregation with PR sync. Existing foundations include `runner.py` worktree-aware `_tool_root()`, `harness/projects.py` registration and sync, and `outer_loop` defaults with `enabled: false` and `isolation_mode: "git-worktree"`.
 
 ## Proposed order and dependencies
@@ -13,13 +15,13 @@ The archived Stage 3 criteria call for isolated per-slice Git worktrees, paralle
 | `T-026` (formerly `S3-WT-01`) | Local per-task worktree scheduling and result collection | T-019 combined trusted dispatch, handback acceptance, and scoped verification |
 | `S3-FLEET-01` (draft) | Registered-project batch verification and sync reporting | `T-026`; existing project registry behavior reviewed before local fleet activation |
 
-The fleet label still needs a task ID and scope decision before it enters `docs/06_project/tasks.json`. Codex is the first supported worker adapter under T-019. The requested later adapters are `agy`, `opencode`, `claude`, and `dsh`; each needs its own pinned CLI, subscription auth path, and isolation proof before support. An API key is optional.
+The fleet label still needs a task ID and scope decision before it enters `docs/06_project/tasks.json`. Codex is the first supported worker adapter under T-019. The remaining requested adapters are `agy`, `claude`, and `dsh` (DeepSeek Harness); each needs its own pinned CLI, subscription auth path, and isolation proof before support. An API key is optional. OpenCode is excluded from the remaining scope; the v32 working tree blocks its runtime entry points pending human reseal.
 
 ## `T-026` — Per-task worktree scheduler
 
 ### Accepted acceptance criteria
 
-The first release may run at most **two Codex peers concurrently on the local host**. This cap is for the scheduler and must be enforced even if a broader Harness default is higher. A trusted host may add only verified handbacks to the merge queue. **Only the human reviewer may perform a merge**. Local live scheduling requires an explicit `outer_loop.enabled` opt-in and the local T-019 OCI, handback, and scoped-verification gates. Stage 2 tests code in the CI/CD path and does not host or gate local multi-agent execution. The main profile keeps `outer_loop.enabled` false during this work.
+The first release may run at most **two Codex peers concurrently on the local host**. This cap is for the scheduler and must be enforced even if a broader Harness default is higher. A trusted host may add only verified handbacks to the merge queue. **Only the human reviewer may perform a merge**. Local live scheduling requires an explicit `outer_loop.enabled` opt-in and the local T-019 OCI, handback, and scoped-verification gates. Stage 2 tests code in the CI/CD path and does not host or gate local multi-agent execution. At the original T-026 acceptance, the main profile kept `outer_loop.enabled` false. The implementation status below records its later activation.
 
 | ID | Acceptance criterion |
 | --- | --- |
@@ -65,9 +67,9 @@ The first release may run at most **two Codex peers concurrently on the local ho
 
 1. Accepted for `T-026`: WT-AC-01..08, at most two concurrent Codex peers, and human-only merge.
 2. Open for fleet: assign a permanent task ID and define registered repositories in scope and whether the contract covers status reporting only or remote PR operations.
-3. Open for normal local activation: review the local Stage 1, OCI, and trusted handback results before enabling `outer_loop` or any fleet worker. Remote Stage 2 code validation remains deferred until server connectivity returns; it is separate from local multi-agent execution.
+3. Original local activation gate: review the local Stage 1, OCI, and trusted handback results before enabling `outer_loop`. The local Codex scheduler now meets this gate and is enabled. Fleet worker activation remains separate. Remote Stage 2 code validation remains deferred until server connectivity returns; it is separate from local multi-agent execution.
 
-Accepting `T-026` changes the task registry only. It does not change `harness/config.yaml`, project registrations, branches, or remotes. The two S3 plugins are already enabled under the human-approved S3-before-S2 exception; the parallel scheduler remains disabled.
+At the original T-026 acceptance, the task-registry change did not change `harness/config.yaml`, project registrations, branches, or remotes. The two S3 plugins were already enabled under the human-approved S3-before-S2 exception. The parallel scheduler remained disabled at that point; the implementation status below records its later activation.
 
 ## T-026 implementation status (2026-12-21)
 

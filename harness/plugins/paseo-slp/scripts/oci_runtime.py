@@ -14,6 +14,7 @@ TMP = (Path("/") / "tmp").as_posix()
 SOCKET_DIR = "/run/s3-proxy"
 SOCKET_NAMES = frozenset({"llm.sock", "kernel.sock"})
 DEFAULT_WORKER_TIMEOUT_SECONDS = 600
+CODEX_WORKER_CLI_SPEC = "@openai/codex@0.155.1"
 DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 SECRET_RE = re.compile(r"(?:KEY|TOKEN|AUTH|SECRET|PASS|CREDENTIAL)", re.IGNORECASE)
 COMMIT_RE = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?\Z")
@@ -26,7 +27,28 @@ OPENCODE_ENDPOINTS = frozenset({
     "https://api.openai.com/v1/chat/completions",
     "https://api.openai.com/v1/responses",
 })
-SUPPORTED_ADAPTERS = frozenset({"codex", "opencode"})
+SUPPORTED_ADAPTERS = frozenset({"codex"})
+DISABLED_ADAPTERS = frozenset({"opencode"})
+
+
+def reject_disabled_adapter(adapter: object) -> None:
+    """Keep retired adapters recognizable while blocking every runtime entry."""
+    if isinstance(adapter, str) and adapter in DISABLED_ADAPTERS:
+        raise ValueError("adapter_disabled: opencode")
+
+
+def validate_enabled_pin(pin: dict, adapter: object) -> None:
+    """Bind an enabled request to the Codex CLI identity."""
+    reject_disabled_adapter(adapter)
+    if not isinstance(pin, dict):
+        raise TypeError("worker image pin missing")
+    reject_disabled_adapter(pin.get("adapter"))
+    if (
+        adapter != "codex"
+        or pin.get("adapter") not in (None, "codex")
+        or pin.get("worker_cli_spec") != CODEX_WORKER_CLI_SPEC
+    ):
+        raise ValueError("worker adapter image mismatch")
 
 
 def validate_image_pin(pin: dict, base_repo_digests: list[str], worker_image_id: str) -> None:
@@ -47,9 +69,11 @@ def validate_image_pin(pin: dict, base_repo_digests: list[str], worker_image_id:
 
 def validate_worker_image(labels: dict, pin: dict) -> None:
     """Tie the locked worker image to the approved base and CLI inputs."""
+    validate_enabled_pin(pin, "codex")
     if (
         labels.get("org.apps_lab.t019.base_repo_digest") != pin.get("base_repo_digest")
         or labels.get("org.apps_lab.t019.worker_cli") != pin.get("worker_cli_spec")
+        or labels.get("org.apps_lab.t019.adapter") not in (None, "codex")
     ):
         raise ValueError("worker image attestation mismatch")
 
@@ -146,9 +170,10 @@ def worker_command(request: dict) -> list[str]:
     if "command" in request:
         raise ValueError("worker command override is forbidden")
     adapter = request.get("adapter", "codex")
+    reject_disabled_adapter(adapter)
     if not isinstance(adapter, str) or adapter not in SUPPORTED_ADAPTERS:
         raise ValueError("unsupported worker adapter")
-    allowed_endpoints = CODEX_ENDPOINTS if adapter == "codex" else OPENCODE_ENDPOINTS
+    allowed_endpoints = CODEX_ENDPOINTS
     unit = request.get("unit_path")
     target = request.get("target_unit")
     endpoint = request.get("endpoint")
@@ -174,6 +199,7 @@ def worker_command(request: dict) -> list[str]:
 def _validate_dispatch_inputs(
     pin: dict, peer: Path, socket_dir: Path, request: dict,
 ) -> tuple[str, str]:
+    validate_enabled_pin(pin, request.get("adapter", "codex"))
     base = pin.get("base_repo_digest")
     worker = pin.get("worker_image_id")
     if not isinstance(base, str) or not isinstance(worker, str):
@@ -210,6 +236,7 @@ def dispatch_worker(
     timeout_seconds: int = DEFAULT_WORKER_TIMEOUT_SECONDS,
 ) -> str:
     """Verify digest before each create, inspect the container, then start it."""
+    reject_disabled_adapter(request.get("adapter", "codex"))
     if type(timeout_seconds) is not int or timeout_seconds <= 0:
         raise ValueError("invalid worker timeout")
     worker, name = _validate_dispatch_inputs(pin, peer, socket_dir, request)

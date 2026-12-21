@@ -20,7 +20,7 @@ _COMMIT = re.compile(r"[0-9a-f]{40}")
 _TASK_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}")
 _SEGMENT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 _UNIT = re.compile(r"02_modules/(?:apps|custom)/[A-Za-z0-9_]+")
-SUPPORTED_ADAPTERS = frozenset({"codex", "opencode"})
+SUPPORTED_ADAPTERS = frozenset({"codex"})
 
 
 class CodexScheduleHost(NamedTuple):
@@ -77,16 +77,24 @@ def _task(row: Any) -> dict[str, Any]:
     return {**row, "_paths": checked_paths}
 
 
+def _reject_disabled_schedule_adapters(raw_tasks: Any) -> None:
+    if isinstance(raw_tasks, list):
+        for row in raw_tasks:
+            if isinstance(row, dict) and row.get("adapter") == "opencode":
+                raise ValueError("adapter_disabled: opencode")
+
+
 def _validated_request(request: dict[str, Any]) -> tuple[str, int, list[dict[str, Any]], set[str], list[tuple[str, ...]]]:
     if not isinstance(request, dict):
         raise TypeError("invalid schedule request")
+    raw_tasks = request.get("tasks")
+    _reject_disabled_schedule_adapters(raw_tasks)
     commit = request.get("base_commit")
     if not isinstance(commit, str) or not _COMMIT.fullmatch(commit):
         raise ValueError("base revision must be a full commit SHA")
     limit = request.get("max_parallel_agents")
     if type(limit) is not int or limit < 1 or limit > 2:
         raise ValueError("scheduler permits at most two peers")
-    raw_tasks = request.get("tasks")
     completed = request.get("completed_tasks")
     occupied = request.get("occupied_paths")
     if not isinstance(raw_tasks, list) or not raw_tasks or not isinstance(completed, list) or not isinstance(occupied, list):

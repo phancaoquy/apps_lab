@@ -20,7 +20,12 @@ from host_auth import (
 )
 from host_ipc import HostIPC, HostIPCServer, IPCPolicy
 from host_proxy import ProxyLimits, ProxyPolicy, ProxyServer
-from oci_runtime import dispatch_worker, worker_command
+from oci_runtime import (
+    dispatch_worker,
+    reject_disabled_adapter,
+    validate_enabled_pin,
+    worker_command,
+)
 from staging import stage_peer
 from trusted_run import accept_staged_handback
 
@@ -184,6 +189,7 @@ def run_codex_peer(
     code_search: CodeSearch,
 ) -> dict:
     """Run one pinned Codex peer over host-owned subscription auth sockets."""
+    validate_enabled_pin(config.pin, "codex")
     auth = (
         CodexSessionAuth(config.auth_file, refresher=config.session_refresher)
         if config.session_refresher is not None
@@ -209,6 +215,7 @@ def run_opencode_peer(
     code_search: CodeSearch,
 ) -> dict:
     """Run one pinned OpenCode peer over host-owned API-key proxy sockets."""
+    reject_disabled_adapter("opencode")
     auth = OpenCodeAuth(config.auth_file, provider=config.provider)
     api_key = auth.api_key()
     spec = _PeerRuntimeSpec(

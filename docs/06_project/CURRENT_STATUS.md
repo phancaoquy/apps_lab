@@ -4,9 +4,9 @@
 
 ## Summary
 
-- Tracked features: **0**
-- Tasks completed: **31/31**
-- Architecture Decision Records: **12**
+- Tracked features: **4**
+- Tasks completed: **32/32**
+- Architecture Decision Records: **13**
 
 ## Active & Ready Tasks
 
@@ -14,13 +14,13 @@
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-16T09:21:42` **[task_started]** (f558658): Started T-008b: AADR-07 Part A2: Implement FSM recovery, conflict rebase_helpers, and HITL unlock/abort
-- `2026-12-16T09:21:43` **[task_done]** (f558658): Completed T-008b: AADR-07 Part A2: Implement FSM recovery, conflict rebase_helpers, and HITL unlock/abort
-- `2026-12-16T09:27:11` **[task_started]** (0203ac9): Started T-023: AADR-07 Part B: Implement atomic Merge-Train, Branch A/B deploy_receipts, and target-env Auto-Rollback/ROLLBACK_FAILED
-- `2026-12-16T09:27:12` **[task_done]** (0203ac9): Completed T-023: AADR-07 Part B: Implement atomic Merge-Train, Branch A/B deploy_receipts, and target-env Auto-Rollback/ROLLBACK_FAILED
-- `2026-12-16T09:29:52` **[task_started]** (eb9087d): Started T-018: AADR-10 S4: Implement 3-Source Odoo Skill Pipeline reusing core_index, profile.yaml, and 01_base/ ahead of T-009 M2
-- `2026-12-16T09:29:53` **[task_done]** (eb9087d): Completed T-018: AADR-10 S4: Implement 3-Source Odoo Skill Pipeline reusing core_index, profile.yaml, and 01_base/ ahead of T-009 M2
-- `2026-12-16T09:36:30` **[task_started]** (2cb399f): Started T-009: AADR-09b: Finalize PLUG-001..005, non-Odoo Branch A E2E, M2 17-schema P-TLA/CEDAR/Z3 re-proof, and HARNESS_LOCK seal
-- `2026-12-16T09:36:31` **[task_done]** (2cb399f): Completed T-009: AADR-09b: Finalize PLUG-001..005, non-Odoo Branch A E2E, M2 17-schema P-TLA/CEDAR/Z3 re-proof, and HARNESS_LOCK seal
-- `2026-12-16T09:41:31` **[task_started]** (fe296d4): Started T-017: AADR-10 S3: Implement optional odoo-i18n plugin (priority 30 on shared hooks, I18N-001..005, i18n sync, post-M2 re-seal)
-- `2026-12-16T09:41:32` **[task_done]** (fe296d4): Completed T-017: AADR-10 S3: Implement optional odoo-i18n plugin (priority 30 on shared hooks, I18N-001..005, i18n sync, post-M2 re-seal)
+- `2026-12-21T07:29:17` **[verify_stage1]** (7265e74): anniversary_remind: verify_stage1 PASS (status=stage1_passed)
+- `2026-12-21T07:47:53` **[approval]** (94fd8d3): Approved harness:harness v31 by @phancaoquy (0124c941a171)
+- `2026-12-21T08:28:27` **[decision]** (09b7b17): 2026-12-21: Human excluded OpenCode from remaining Stage 3 adapter scope and requested a reviewable plan to disable its existing sealed runtime; no runtime change applied.
+- `2026-12-21T08:31:40` **[milestone]** (09b7b17): Prepared Stage 3 OpenCode runtime disablement draft for human review; proposed fail-closed entry-point gates, no runtime change applied.
+- `2026-12-21T08:43:06` **[decision]** (09b7b17): Unsealed harness v32 by @phancaoquy: Disable OpenCode Stage 3 runtime
+- `2026-12-21T09:36:42` **[milestone]** (09b7b17): 2026-12-21: Under human Harness v32 unlock for OpenCode disablement, added fail-closed schedule, CLI, direct peer, and OCI dispatch checks plus Codex image pin binding. Final tests_harness run: 467 passed, 11 skipped, 0 failed; focused Ruff PASS; check-state and check-memory PASS; fresh M3 TLA, Cedar, Z3 PROVED. Human review and reseal remain pending.
+- `2026-12-21T09:41:58` **[milestone]** (09b7b17): 2026-12-21: Updated proposed ADR-0013 v5 for the human-opened v32 OpenCode disablement and current Codex image pin; exact ADR approval is required before the M3 v32 seal. M3 evidence validator passed read-only. No agent approval or seal performed.
+- `2026-12-21T09:44:20` **[milestone]** (09b7b17): 2026-12-21 correction: the prior ADR-0013 milestone called the amendment v5. The approvals ledger already records v5 at seq 28, so the current proposed OpenCode disablement amendment is v6. The proposed v6 hash causes MEM-HASH-001 until human ADR approval; no agent approval or seal performed.
+- `2026-12-21T10:10:54` **[approval]** (09b7b17): Approved adr:ADR-0013-t019-per-peer-oci-and-s3-plugins v6 by @phancaoquy (2cca0ecf37bd)
+- `2026-12-21T10:10:59` **[approval]** (09b7b17): Approved harness:harness v33 by @phancaoquy (e10889cfcc8b)

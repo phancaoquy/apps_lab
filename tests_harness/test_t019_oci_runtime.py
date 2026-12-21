@@ -50,9 +50,28 @@ def test_worker_command_allows_pinned_subscription_endpoint():
     assert command[:2] == ["--endpoint", "https://chatgpt.com/backend-api/codex/responses"]
 
 
+def test_opencode_dispatch_rejects_before_image_inspect(tmp_path, monkeypatch):
+    def unexpected(*_args, **_kwargs):
+        raise AssertionError("OpenCode dispatch reached image inspect or Docker")
+
+    monkeypatch.setattr(runtime, "_docker_json", unexpected)
+    monkeypatch.setattr(runtime.subprocess, "run", unexpected)
+    with pytest.raises(ValueError, match="adapter_disabled"):
+        runtime.dispatch_worker(
+            PIN, tmp_path / "missing-peer", tmp_path / "missing-sockets",
+            {"adapter": "opencode", "name": "disabled"},
+        )
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_worker_image_must_attest_base_and_cli_pin():
     labels = {"org.apps_lab.t019.base_repo_digest": PIN["base_repo_digest"], "org.apps_lab.t019.worker_cli": "@openai/codex@0.155.1"}
     runtime.validate_worker_image(labels, PIN)
+    forged_pin = {**PIN, "adapter": "codex", "worker_cli_spec": runtime.CODEX_WORKER_CLI_SPEC}
+    labels["org.apps_lab.t019.adapter"] = "opencode"
+    with pytest.raises(ValueError, match="attestation"):
+        runtime.validate_worker_image(labels, forged_pin)
+    labels.pop("org.apps_lab.t019.adapter")
     labels["org.apps_lab.t019.base_repo_digest"] = "node@" + "sha256:" + "c" * 64
     with pytest.raises(ValueError, match="attestation"):
         runtime.validate_worker_image(labels, PIN)

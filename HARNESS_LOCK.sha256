@@ -1,7 +1,7 @@
 # approved_by: phancaoquy
-# approved_at_utc: 2026-12-21T07:47:53+00:00
-# version: 31
-# bundle_sha256: 0124c941a1712dfc4f836ae9ebfe2009aa24f51fc738d9f4e9be0715daceca50
+# approved_at_utc: 2026-12-21T10:10:59+00:00
+# version: 33
+# bundle_sha256: e10889cfcc8b47468b6aec2688878baa4d386beb61208765ed5981ca6375a336
 e45ba4266a61685f84908d67564879d92869cd3e02ce04251544f91d89d1d550  .agents/hooks.json
 ced5534ac65ccbc742591f94bf6d6e8c7a8ff5bb34fe8a43635194bbe4a91a76  .github/allowed_signers
 6379127456f0c40beffbc6e30311f5e6e8e6847a833734e6cc5fa749af0592ec  .github/workflows/cd-deploy.yml
@@ -247,7 +247,7 @@ ce9c175e0a5dba6fb9a6c52bc4cadfbeaa142d40e3675c35e8be64637a93c449  harness/plugin
 8816fc1074e8adb2867e100d32691cb076bbfbccc920a8ee43a3bfdf11455a39  harness/plugins/odoo-stack/skills/odoo-ui-design/references/xml-layout-rules.md
 3629df4359d9e67e02f8bf74fd90e4a7cc8a5c546fcee976668fa3d15a9d974d  harness/plugins/paseo-slp/plugin.json
 11270c2deff0224a05049a85a96f13dffc29817dd1902bd2c28a5f825bad7c34  harness/plugins/paseo-slp/scripts/candidate.py
-6817aa9a2c415a1ed98eaab2f2038d1277f04439aa409367f654ae07fcb577dc  harness/plugins/paseo-slp/scripts/dispatch_cli.py
+f9fc169b7162f3f98623313e7cdad98fa1138c2604e785aae6dde278bc6f2662  harness/plugins/paseo-slp/scripts/dispatch_cli.py
 89e6d2364b4b43762afe91c397c5f56e179f0058ac1aae118434a9b51670441e  harness/plugins/paseo-slp/scripts/fleet.py
 96fba8c77a61efc5d47458a6ffcae3b99326462e26c7b5e6feedc26cf744cf1c  harness/plugins/paseo-slp/scripts/fleet_cli.py
 e28a2993adaf90ea4644a3efeccf2fe10dce80ee6e4f72d5dd5e79f6a1472e00  harness/plugins/paseo-slp/scripts/fleet_sync.py
@@ -255,11 +255,11 @@ ffb613c56e730f66b2bed6c70c599f66f4b82b53f1b3fb328cee18268c52af1b  harness/plugin
 1bf151eedcc62821de10710492704fa3f54f7a411416256ecafe2974f0ff8f99  harness/plugins/paseo-slp/scripts/host_auth.py
 d52b96847b41b92ec104221f38e667e4c8cf9e697d575a6819f7534052ce4e21  harness/plugins/paseo-slp/scripts/host_ipc.py
 65bf13f0ff41044c740d406838efac7a5114425b17853bcbecda90cbe544cf0c  harness/plugins/paseo-slp/scripts/host_proxy.py
-5ff31417b7bd22685b9767b0511bdaa30fdd716901bb5577172ef6128fd13cf2  harness/plugins/paseo-slp/scripts/oci_runtime.py
+b8599eb151adb3b4c5ab70683151dde9e0c3af3b24650829c54d44b4e7853d58  harness/plugins/paseo-slp/scripts/oci_runtime.py
 121a860ca351ea396766c5b5d908f5be82fc582ff79e9c477c5f6948bfce682f  harness/plugins/paseo-slp/scripts/plan.py
 eadc190f9d798df4b93955804e7c1c94dfb61043effc0c19f4a32b328b5562a0  harness/plugins/paseo-slp/scripts/probe_oci.py
-8dc0373d71ad2621bb7bd4256d575f0663a3e37ca46b3ae94819553e7a789ed5  harness/plugins/paseo-slp/scripts/run_peer.py
-99cc9dc488b288e6ae816b1a8e72a49ceb0546f5391831b3732c9e4215fc27b6  harness/plugins/paseo-slp/scripts/scheduler.py
+305a7a7cad5fe7b49d7ab0a14f50d52773203a1648f60dc36b795c426a8e3c0b  harness/plugins/paseo-slp/scripts/run_peer.py
+f084d3472ca7d91582ee83747921e15b6980ac0fe9650585b9403d3347fb0fc3  harness/plugins/paseo-slp/scripts/scheduler.py
 894afd789d255de6fe8d87c408c8f5191b3f561d8ced4b54fa8569ea512c0456  harness/plugins/paseo-slp/scripts/staging.py
 4e4ff105ee19ba50caf454fc0111636c2f824e45a0367a9d5bfd938d9cbb94ca  harness/plugins/paseo-slp/scripts/trusted_run.py
 64514b79bb9628489c5f894f3496137518d1f8b81dc1dfa401d661adc9b2a154  harness/plugins/paseo-slp/worker/Dockerfile
