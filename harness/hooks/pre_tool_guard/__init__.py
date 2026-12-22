@@ -10,6 +10,9 @@ from pathlib import Path
 from typing import Any
 
 from harness.hooks.pre_tool_guard.attr_dispatch import evaluate_cedar_pre_tool
+from harness.hooks.pre_tool_guard.interactive_guard import (
+    evaluate_interactive_sealed_pre_tool,
+)
 from harness.hooks.pre_tool_guard.legacy_guard import evaluate_legacy_pre_tool
 
 
@@ -73,16 +76,15 @@ def evaluate_pre_tool(
         or bool(os.environ.get("ODOO_HARNESS_HOOK_AUDIT_LOG"))
         or bool(os.environ.get("ODOO_HARNESS_WRITABLE_PATHS"))
     )
-    use_cedar = is_worker_session or (
-        enforce_cedar is None and is_sealed and has_cedar_bundle
-    )
-    if use_cedar:
+    if is_worker_session:
         result = evaluate_cedar_pre_tool(
             payload,
             root,
             fsm_context=fsm_context,
-            allow_interactive_tools=not is_worker_session,
+            allow_interactive_tools=False,
         )
+    elif enforce_cedar is None and is_sealed and has_cedar_bundle:
+        result = evaluate_interactive_sealed_pre_tool(payload, root)
     else:
         result = evaluate_legacy_pre_tool(payload, root)
     return _audit_record(payload, result, root)

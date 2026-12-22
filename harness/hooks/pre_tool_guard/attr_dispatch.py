@@ -24,23 +24,12 @@ from harness.core.policies.schema_merge import (
     SchemaMergeConflictError,
     merge_cedar_schemas,
 )
+from harness.hooks.pre_tool_guard.interactive_guard import INTERACTIVE_COORDINATOR_TOOLS
 from harness.hooks.pre_tool_guard.path_scope import GuardEnv, build_path_resource_attrs
 from harness.hooks.pre_tool_guard.run_command_parser import build_command_resource_attrs
 
 CEDAR_TIMEOUT_MS = 50
 ALLOWED_TOOLS = frozenset({"write_file", "edit_file", "read_file", "run_command"})
-INTERACTIVE_COORDINATOR_TOOLS = frozenset(
-    {
-        "call_mcp_tool",
-        "list_resources",
-        "read_resource",
-        "search_web",
-        "ask_question",
-        "update_steps",
-        "exit_plan_mode",
-        "enter_plan_mode",
-    }
-)
 
 
 def _load_yaml_config(repo_root: Path) -> dict[str, Any]:

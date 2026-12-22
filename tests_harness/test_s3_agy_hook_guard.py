@@ -151,12 +151,7 @@ def _make_sealed_copy(tmp_path: Path) -> Path:
     return sealed
 
 
-def test_interactive_sealed_allows_narrow_coordinator_tools(
-    tmp_path: Path, monkeypatch
-) -> None:
-    from harness.hooks.pre_tool_guard.attr_dispatch import INTERACTIVE_COORDINATOR_TOOLS
-
-    sealed = _make_sealed_copy(tmp_path)
+def _clear_worker_env(monkeypatch) -> None:
     for key in (
         "ODOO_HARNESS_AGENT",
         "ODOO_HARNESS_HOOK_AUDIT_LOG",
@@ -164,37 +159,39 @@ def test_interactive_sealed_allows_narrow_coordinator_tools(
     ):
         monkeypatch.delenv(key, raising=False)
 
+
+def test_interactive_sealed_allows_coordinator_and_subagent_tools(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from harness.hooks.pre_tool_guard.attr_dispatch import INTERACTIVE_COORDINATOR_TOOLS
+
+    sealed = _make_sealed_copy(tmp_path)
+    _clear_worker_env(monkeypatch)
+
     for tool in sorted(INTERACTIVE_COORDINATOR_TOOLS):
         res = evaluate_pre_tool(
             {"toolCall": {"name": tool, "args": {}}}, repo_root=sealed
         )
         assert res["decision"] == "allow", f"expected allow for {tool}: {res}"
+    for required in (
+        "invoke_subagent",
+        "define_subagent",
+        "manage_subagents",
+        "send_message",
+        "manage_task",
+        "schedule",
+        "run_workflow",
+        "swarm",
+    ):
+        assert required in INTERACTIVE_COORDINATOR_TOOLS
 
     for tool in ("list_dir", "grep_search", "find_by_name"):
-        res = evaluate_pre_tool(
-            {"toolCall": {"name": tool, "args": {}}}, repo_root=sealed
+        assert (
+            evaluate_pre_tool(
+                {"toolCall": {"name": tool, "args": {}}}, repo_root=sealed
+            )["decision"]
+            == "deny"
         )
-        assert res["decision"] == "deny"
-
-    assert (
-        evaluate_pre_tool(
-            {"toolCall": {"name": "read_file", "args": {"Path": ".harness/secret"}}},
-            repo_root=sealed,
-        )["decision"]
-        == "deny"
-    )
-    assert (
-        evaluate_pre_tool(
-            {
-                "toolCall": {
-                    "name": "write_file",
-                    "args": {"Path": "harness/config.yaml"},
-                }
-            },
-            repo_root=sealed,
-        )["decision"]
-        == "deny"
-    )
     assert (
         evaluate_pre_tool(
             {"toolCall": {"name": "call_mcp_tool", "args": "bad"}}, repo_root=sealed
@@ -203,7 +200,118 @@ def test_interactive_sealed_allows_narrow_coordinator_tools(
     )
 
 
-def test_worker_and_fsm_sessions_deny_coordinator_tools(
+def test_interactive_sealed_read_write_boundaries(
+    tmp_path: Path, monkeypatch
+) -> None:
+    sealed = _make_sealed_copy(tmp_path)
+    locked_spec = sealed / "docs" / "02_specs" / "locked_u"
+    locked_spec.mkdir(parents=True)
+    (locked_spec / "approval_lock.json").write_text("{}", encoding="utf-8")
+    _clear_worker_env(monkeypatch)
+
+    for allowed_read in (
+        "docs/06_project/STAGE3_OPEN.md",
+        "docs/04_plans/active/plan.md",
+        "docs/06_project/tasks.json",
+        ".harness/evidence/r.json",
+        ".harness/runs/r/report.json",
+    ):
+        res = evaluate_pre_tool(
+            {"toolCall": {"name": "read_file", "args": {"Path": allowed_read}}},
+            repo_root=sealed,
+        )
+        assert res["decision"] == "allow", f"read {allowed_read}: {res}"
+
+    cred_path = str(Path.home() / ".dsh" / ".credentials.yaml")
+    for denied_read in (
+        ".harness/secret",
+        "01_base/community/odoo/release.py",
+        "02_modules/custom/a/tests/golden/x.json",
+        "02_modules/custom/a/tests/ac/test_a.py",
+        "../outside.py",
+        cred_path,
+    ):
+        res = evaluate_pre_tool(
+            {"toolCall": {"name": "read_file", "args": {"Path": denied_read}}},
+            repo_root=sealed,
+        )
+        assert res["decision"] == "deny", f"expected deny read {denied_read}: {res}"
+
+    for allowed_write in (
+        "docs/06_project/STAGE3_OPEN.md",
+        "docs/04_plans/active/plan.md",
+        "docs/03_adr/ADR-0099-test.md",
+        "02_modules/custom/demo/models/a.py",
+    ):
+        for tool in ("write_file", "edit_file"):
+            res = evaluate_pre_tool(
+                {"toolCall": {"name": tool, "args": {"Path": allowed_write}}},
+                repo_root=sealed,
+            )
+            assert res["decision"] == "allow", f"{tool} {allowed_write}: {res}"
+
+    for denied_write in (
+        "harness/config.yaml",
+        ".agents/hooks.json",
+        "HARNESS_LOCK.sha256",
+        "docs/06_project/approvals.jsonl",
+        "docs/06_project/tasks.json",
+        "docs/06_project/features.json",
+        "docs/06_project/timeline.jsonl",
+        "docs/00_raw_inputs/in.md",
+        "01_base/community/a.py",
+        ".harness/evidence/r.json",
+        "../outside.py",
+        "docs/02_specs/locked_u/locked_u.md",
+    ):
+        for tool in ("write_file", "edit_file"):
+            res = evaluate_pre_tool(
+                {"toolCall": {"name": tool, "args": {"Path": denied_write}}},
+                repo_root=sealed,
+            )
+            assert res["decision"] == "deny", (
+                f"expected deny {tool} {denied_write}: {res}"
+            )
+
+
+def test_interactive_sealed_command_boundaries(tmp_path: Path, monkeypatch) -> None:
+    sealed = _make_sealed_copy(tmp_path)
+    _clear_worker_env(monkeypatch)
+
+    for allowed_cmd in (
+        "uv run odoo-harness check-state && uv run odoo-harness check-memory",
+        "uv run odoo-harness guard-freeze --strict-lock",
+        "uv run odoo-harness render-status",
+        "uv run odoo-harness task done T-027",
+        'uv run odoo-harness log "msg"',
+        "uv run pytest -q tests_harness/",
+        "git status && git diff --stat",
+    ):
+        res = evaluate_pre_tool(
+            {"toolCall": {"name": "run_command", "args": {"CommandLine": allowed_cmd}}},
+            repo_root=sealed,
+        )
+        assert res["decision"] == "allow", f"expected allow cmd {allowed_cmd!r}: {res}"
+
+    for denied_cmd in (
+        "uv run odoo-harness approve task T-027",
+        "uv run odoo-harness harness unlock",
+        "uv run odoo-harness slp-fleet sync --apply",
+        'git commit -m "x"',
+        "git push",
+        "git commit --no-verify",
+        "rm -rf .",
+        "Set-Content .ruff.toml x",
+        "Get-Content 01_base/community/odoo/release.py",
+    ):
+        res = evaluate_pre_tool(
+            {"toolCall": {"name": "run_command", "args": {"CommandLine": denied_cmd}}},
+            repo_root=sealed,
+        )
+        assert res["decision"] == "deny", f"expected deny cmd {denied_cmd!r}: {res}"
+
+
+def test_worker_and_fsm_sessions_deny_coordinator_subagents_docs_and_cli(
     tmp_path: Path, monkeypatch
 ) -> None:
     sealed = _make_sealed_copy(tmp_path)
@@ -220,6 +328,18 @@ def test_worker_and_fsm_sessions_deny_coordinator_tools(
             None,
         ),
     )
+    denied_tools = (
+        "invoke_subagent",
+        "define_subagent",
+        "manage_subagents",
+        "send_message",
+        "run_workflow",
+        "swarm",
+        "call_mcp_tool",
+        "search_web",
+        "exit_plan_mode",
+        "ask_question",
+    )
     for label, env_map, enforce, fsm_ctx in modes:
         for key in (
             "ODOO_HARNESS_AGENT",
@@ -229,7 +349,7 @@ def test_worker_and_fsm_sessions_deny_coordinator_tools(
             monkeypatch.delenv(key, raising=False)
         for key, val in env_map.items():
             monkeypatch.setenv(key, val)
-        for tool in ("call_mcp_tool", "search_web", "exit_plan_mode", "ask_question"):
+        for tool in denied_tools:
             res = evaluate_pre_tool(
                 {"toolCall": {"name": tool, "args": {}}},
                 repo_root=sealed,
@@ -238,3 +358,28 @@ def test_worker_and_fsm_sessions_deny_coordinator_tools(
             )
             assert res["decision"] == "deny", f"{label}/{tool}: {res}"
             assert "unlisted or malformed" in res["reason"].lower()
+        for tool in ("read_file", "write_file"):
+            res = evaluate_pre_tool(
+                {
+                    "toolCall": {
+                        "name": tool,
+                        "args": {"Path": "docs/06_project/STAGE3_OPEN.md"},
+                    }
+                },
+                repo_root=sealed,
+                enforce_cedar=enforce,
+                fsm_context=fsm_ctx,
+            )
+            assert res["decision"] == "deny", f"{label}/{tool} STAGE3_OPEN: {res}"
+        cmd_res = evaluate_pre_tool(
+            {
+                "toolCall": {
+                    "name": "run_command",
+                    "args": {"CommandLine": "uv run odoo-harness check-state"},
+                }
+            },
+            repo_root=sealed,
+            enforce_cedar=enforce,
+            fsm_context=fsm_ctx,
+        )
+        assert cmd_res["decision"] == "deny", f"{label}/check-state: {cmd_res}"

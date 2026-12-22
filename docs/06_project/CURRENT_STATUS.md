@@ -14,9 +14,6 @@
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-22T02:06:09` **[approval]** (1514536): Approved harness:harness v39 by @phancaoquy (a18d9362482a)
-- `2026-12-22T02:22:15` **[decision]** (7a2d8b8): Proposed ADR-0015 and S3-DSH-01 docs-only OCI plan under sealed v39; human decision pending
-- `2026-12-22T02:35:25` **[approval]** (7a2d8b8): Approved adr:ADR-0015-s3-dsh-oci-adapter v1 by @phancaoquy (39027ac5ebe0)
 - `2026-12-22T02:35:37` **[decision]** (2740f95): Unsealed harness v40 by @phancaoquy: S3-DSH-01 OCI adapter v40
 - `2026-12-22T03:39:05` **[milestone]** (2740f95): Completed S3-DSH-01 OCI adapter implementation and live WSL proofs (DSH-AC-01..08) under Harness v40; ready for human M3 v41 reseal.
 - `2026-12-22T04:22:12` **[approval]** (2740f95): Approved harness:harness v41 by @phancaoquy (5cafbd17c61b)
@@ -24,3 +21,6 @@
 - `2026-12-22T04:45:02` **[milestone]** (0117322): Upgraded S3-DSH-01 OCI adapter pin to latest @deepseek-ai/dsh@0.3.0-rc.4 with live DSH-AC-06/07 PASS and fresh M3 3/3 PROVED under Harness v42; ready for ADR-0016 approval and human M3 v43 reseal.
 - `2026-12-22T04:46:41` **[approval]** (0117322): Approved adr:ADR-0016-s3-dsh-pin-0-3-0-rc-4 v1 by @phancaoquy (d8339bcbf702)
 - `2026-12-22T04:46:43` **[approval]** (0117322): Approved harness:harness v43 by @phancaoquy (e27e319673d4)
+- `2026-12-22T04:55:56` **[decision]** (a2d6238): Unsealed harness v44 by @phancaoquy: Open sealed interactive Agy coordinator, subagent spawning, non-frozen docs, and non-approve CLI while keeping worker, FSM, frozen assets, and human-only gates strict (v44)
+- `2026-12-22T05:10:25` **[milestone]** (a2d6238): Expanded sealed interactive coordinator and subagent guardrails (v44) while keeping worker/FSM Core Cedar, frozen assets, and human-only gates strict; live AGY-AC-03 subagent_spawn+coordinator_tool deny PASS and fresh M3 3/3 PROVED.
+- `2026-12-22T05:13:45` **[approval]** (a2d6238): Approved harness:harness v45 by @phancaoquy (1ee613474445)
