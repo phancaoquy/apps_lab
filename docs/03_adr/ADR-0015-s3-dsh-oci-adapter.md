@@ -1,0 +1,28 @@
+# ADR-0015: S3-DSH-01 DeepSeek Harness OCI Adapter
+
+## Status
+
+Proposed. This docs-only record is for human review under sealed Harness v39 (`a18d9362482a`, commit `7a2d8b8`). It grants no authority to dispatch a DSH worker or change frozen Harness files.
+
+## Context
+
+[ADR-0013 v6](ADR-0013-t019-per-peer-oci-and-s3-plugins.md) defines the Codex worker's isolated OCI boundary, two read-only host sockets, trusted handback, and human-only merge. [ADR-0014 v1](ADR-0014-s3-agy-worktree-cedar-adapter.md) defines a separate `agy` host-worktree and Cedar path. OpenCode remains disabled with `adapter_disabled: opencode`. Neither path supplies a DeepSeek API-key boundary.
+
+On this Windows host, Paseo 0.22.1 loads `paseo-deepseek-harness@0.1.0-beta.26`, but its provider diagnostic reports `dsh not found on PATH`. The plugin runs `dsh --profile acp --version` for availability. Its status check does not test an API key. No `dsh` executable or global `@deepseek-ai/dsh` package was found; the process, user, and machine `DEEPSEEK_API_KEY` and `DEEPSEEK_BASE_URL` variables are empty. This is an interactive Paseo setup issue, separate from the Stage 3 worker gate.
+
+The reviewed official [DSH `0.2.2-rc.5` CLI help](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/docs/cli-help.md) defines `dsh --profile headless --json --permission-mode <preset> --approval-policy never -` for a single stdin task. The tagged [Messages transport](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/llm/llm-deepseek/README.md) defaults to `https://api.deepseek.com/anthropic` and appends `/v1/messages`. It sends `x-api-key`, `anthropic-version: 2023-06-01`, `content-type: application/json`, and `accept: text/event-stream`; Files and model listing have other routes. The CLI was not installed locally, so this is tagged source evidence, not a local DSH run.
+
+## Decision
+
+1. **Propose a dedicated OCI worker.** A future human-unlocked v40 may add `worker/Dockerfile.dsh`, `worker/bridge_dsh.py`, and `.paseo-slp/s3-dsh-manifest.json`. Pin `@deepseek-ai/dsh@0.2.2-rc.5`, its npm integrity, an immutable Node image digest, and the built worker image ID. Use Node `>=24.9.0`. Run as `USER 1000:1000` with no `git`, Docker socket, host credential file, or general network access. Require `--network none`, `--read-only`, `--cap-drop=ALL`, `no-new-privileges`, a private writable workspace, and only the bounded tmpfs paths needed by DSH. Inspect the actual container before task dispatch. Treat the OCI boundary as the security control, as in ADR-0013.
+2. **Keep the API key on the trusted host.** Add `DeepSeekAuth` to `host_auth.py`. It reads `DEEPSEEK_API_KEY` from the trusted host for each dispatch and never mounts, copies, logs, or sends that key to the peer. The peer uses a fixed, inert `DEEPSEEK_API_KEY` sentinel only to pass DSH's nonempty-key check. `bridge_dsh.py` points `DEEPSEEK_BASE_URL` at its private loopback bridge; the bridge forwards to read-only `llm.sock`. `host_proxy.py` strips peer auth headers and injects the real `x-api-key` only for exact `POST https://api.deepseek.com/anthropic/v1/messages`. It pins public DNS results and rejects redirects, other methods, hosts, paths, IP literals, and private or link-local addresses. The initial text-only contract denies Files, model listing, account, search, telemetry, and custom endpoint routes until each has a separate reviewed rule and live proof. A fixed `s3-code-search` client uses read-only `kernel.sock` for size-capped `ICodeSearch` only; the second kernel call remains write-once handback.
+3. **Pin one noninteractive command.** The candidate bridge runs `dsh --profile headless --permission-mode danger-full-access --approval-policy never --json -` with the task on stdin. Full DSH tool access is acceptable only inside the inspected OCI boundary. The exact preset, JSON event contract, exit status, and final event must pass a live disposable proof before enabling dispatch. Reject profile, binary, flags, patch, URL, and session overrides from a peer request. No user profile or project `.env` enters the worker. Store DSH runtime state only on its private tmpfs.
+4. **Keep trusted acceptance and the two-peer cap.** `run_peer.py`, `oci_runtime.py`, `scheduler.py`, and `dispatch_cli.py` gain DSH paths only after all `DSH-AC-01..08` checks in the [draft plan](../04_plans/active/s3-dsh-01-adapter-draft.md) pass. Preview stays side-effect-free. Dispatch rejects missing pins, credentials, socket policy, or proof; it never falls back to host worktree or OpenCode. The Lead checks the exact handback, actual changed paths and hashes, then runs trusted `verify <unit> --scoped --fail-fast --format goal`. Only an accepted result enters the human-only `merge_queue`.
+
+## Paseo ACP versus Stage 3 OCI
+
+Paseo's `deepseek-harness` provider replaces a TUI with interactive `dsh --profile acp` under the daemon's Windows user. Its plugin adds no OCI sandbox or host credential broker. Installing the CLI may make that provider available, but does not prove Stage 3 isolation. `S3-DSH-01` is a separate one-task headless OCI worker with a host-only key and trusted verification.
+
+## Consequences
+
+The candidate needs a dedicated image, bridge, host proxy rule, tests, and live receipts. The inert sentinel requires a negative proof that the host strips it and never forwards it as a credential. DSH may issue a route outside the initial text-only allowlist; the proxy must deny that call without widening its policy. OCI and M3 results for Codex do not prove the DSH adapter. ADR-0013 v6, ADR-0014 v1, OpenCode disablement, remote Stage 2, and human-only merge remain unchanged. Harness v39 stays sealed while this ADR is Proposed.

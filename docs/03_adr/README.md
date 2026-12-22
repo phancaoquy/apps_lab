@@ -32,7 +32,8 @@ Required sections verified deterministically by `uv run odoo-harness check-state
 | [`ADR-0011`](ADR-0011-aadr-00-phase0-formal-verifier-plugins.md) | `AADR-00`: Phase 0 Formal Verifier Plugins |
 | [`ADR-0012`](ADR-0012-aadr-10-skill-governance-portability-and-odoo-i18n.md) | `AADR-10`: Skill Governance, Portability & `odoo-i18n` |
 | [`ADR-0013`](ADR-0013-t019-per-peer-oci-and-s3-plugins.md) | `T-019`: Per-Peer OCI Execution and S3 Plugins (v6 approved at ledger sequence 43; file retained) |
-| [`ADR-0014`](ADR-0014-s3-agy-worktree-cedar-adapter.md) | `S3-AGY-01`: Host-Worktree, Core Cedar, and Trusted Handback (Proposed) |
+| [`ADR-0014`](ADR-0014-s3-agy-worktree-cedar-adapter.md) | `S3-AGY-01`: Host-Worktree, Core Cedar, and Trusted Handback (v1 approved at ledger `27484ab8eb06`; file retained Proposed) |
+| [`ADR-0015`](ADR-0015-s3-dsh-oci-adapter.md) | `S3-DSH-01`: DeepSeek Harness OCI Adapter (Proposed) |
 
 ## Architecture & Domain References
 
