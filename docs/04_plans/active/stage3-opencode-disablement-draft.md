@@ -22,7 +22,7 @@
 ## Review and verification gates
 
 - **Human decision:** OpenCode disablement is included in sealed v35. The human later excluded both OpenCode and Claude from active Stage 3 scope. Claude exclusion is a scope decision; it does not claim a runtime disablement.
-- **Current Stage 3 scope:** Six slices remain active: Codex OCI, two-peer scheduler, fleet, Codex renewal, `agy`, and `dsh`. Progress is 2/6 complete, 2/6 partial, and 2/6 open. `agy` is planned under proposed ADR-0014; its default headless `PreToolUse` probe failed open on forbidden reads and writes. See [S3-AGY-01](s3-agy-01-adapter-draft.md). `dsh` headless mode requires `DEEPSEEK_API_KEY`; defer or cut it unless the human selects API-key OCI mode.
+- **Current Stage 3 scope:** Six slices remain active: Codex OCI, two-peer scheduler, fleet, Codex renewal, `agy`, and `dsh`. As of sealed Harness v45 (`2da5cd0`), **4/6** are locally proved (`codex`, `T-026`, `agy 1.6.1`, `dsh 0.3.0-rc.4`), **1/6** is reporting-only HITL-approved (`T-027` fleet, `gm_community` onboarding separate), **1/6** is closed fail-closed (`Codex renewal`), and **0/6** are open; see [STAGE3_OPEN.md](../../06_project/STAGE3_OPEN.md).
 - **Codex renewal:** The refresh hook has unit coverage but no real expired-token proof. OpenAI refresh tokens are single-use, so concurrent host refresh could revoke an active Paseo session. The proposal is to accept fail-closed behavior and close renewal work. A human may instead approve a separate renewal contract.
 - **Local proof:** Historical OpenCode disablement evidence is retained below. Harness v35's full suite returned 486 passed, 11 skipped, and 0 failed. Its M3 evidence has three `PROVED` verifiers. Separate Stage 2 release proof remains open.
 

@@ -1,6 +1,6 @@
 # Execution Plan & Spec: AADR-02 Two-Layer Design Extractor
 
-- **Module / Target**: `harness/plugins/odoo-stack/scripts/design_extractor.py` + `harness/plugins/odoo-stack/schemas/design_contract.v1.json` (`design_base.json` cache format internal to `design_extractor.py`; `AADR-02`, prototype at [`scripts/prototypes/extract_design.py`](../../../scripts/prototypes/extract_design.py))
+- **Module / Target**: `harness/plugins/odoo-stack/scripts/design_extractor.py` + `harness/plugins/odoo-stack/schemas/design_contract.v1.json` (`design_base.json` cache format internal to `design_extractor.py`; `AADR-02`, prototype `scripts/prototypes/extract_design.py` retired upon `T-002` completion; promoted to [`harness/plugins/odoo-stack/scripts/design_extractor.py`](../../../harness/plugins/odoo-stack/scripts/design_extractor.py))
 - **Risk Tier**: `T1` (read-only over `01_base/`, emits deterministic JSON artifacts in `<git-common-dir>/.harness/cache/` and `docs/02_specs/<unit>/`)
 - **Authoritative Spec / ADR**: [`docs/01_requirements/agentic-harness-requirements.md`](../../01_requirements/agentic-harness-requirements.md) (§3.3 Policy #2, Table 5 `AADR-02`), [`ADR-0004`](../../03_adr/ADR-0004-aadr-02-tiered-ui-design-gate.md)
 
@@ -86,7 +86,7 @@
 
 ## Approach (Production Integration Following `AADR-02` Review)
 
-1. Promote logic from [`scripts/prototypes/extract_design.py`](../../../scripts/prototypes/extract_design.py) into `harness/plugins/odoo-stack/scripts/design_extractor.py` + JSON Schema `harness/plugins/odoo-stack/schemas/design_contract.v1.json` (keeping `design_base.json` cache format internal to `design_extractor.py`, and retiring/deleting `scripts/prototypes/extract_design.py` once `T-002` completes).
+1. Promote logic from `scripts/prototypes/extract_design.py` (retired upon `T-002` completion) into [`harness/plugins/odoo-stack/scripts/design_extractor.py`](../../../harness/plugins/odoo-stack/scripts/design_extractor.py) + JSON Schema `harness/plugins/odoo-stack/schemas/design_contract.v1.json` (keeping `design_base.json` cache format internal to `design_extractor.py`).
 2. Wire `extract-design` via `odoo-stack/plugin.json` `cli_commands[]` (`approve design` via `approve_targets[]` `"design"`), `DesignValidate` in `hook_handlers[]`, and `odoo-stack` stage handler (`AADR-02`), auto-invoke on Human/Kernel UI-enabled `scaffold` (no-op for `design_base`/`design_contract` writes when `ODOO_HARNESS_AGENT=1`), and enforce artifact existence in `pre_tool_guard`.
 3. Add unit & idempotency tests in `tests_harness/test_design_extractor.py`.
 

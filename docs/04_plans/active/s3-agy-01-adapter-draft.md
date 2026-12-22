@@ -1,6 +1,6 @@
 # S3-AGY-01 Adapter Draft: Host Worktree, Core Cedar, Trusted Handback
 
-**Status:** Harness v36 Phase 2 implementation and local proofs are complete; awaiting human review and Harness v37 reseal. Human approved [ADR-0014](../../03_adr/ADR-0014-s3-agy-worktree-cedar-adapter.md) v1 (`27484ab8eb06`). Both live proofs (`AGY-AC-03` 10/10 cases and `AGY-AC-05` edited peer) passed with `0` orphan worktrees. Fresh M3 evidence passed with three `PROVED` verifiers and acceptance validation (`bundle_sha256: f12b1ae3d7cbbfc78b5bdbb1fcd8fa9ccf80c1937e43c16a47fe36e60db85363`). The final full suite passed **515 tests, 11 skipped, 0 failed** (`455.56s`).
+**Status:** `S3-AGY-01` was sealed in Harness v37 (`1514536`, `6c49adfd23f7`), refined with interactive coordinator tools in v39 (`7a2d8b8`, `a18d9362482a`), and further refined with interactive Agy subagent, non-frozen doc, and non-approve CLI guardrails in sealed Harness v45 (`2da5cd0`, `1ee613474445`). Human approved [ADR-0014](../../03_adr/ADR-0014-s3-agy-worktree-cedar-adapter.md) v1 (`27484ab8eb06`). Under v45, live `AGY-AC-03` passed `10/10` cases (`coordinator_tool: deny`, `subagent_spawn: deny`, `0` orphan worktrees), live sealed `v45` `research` subagent delegation passed, fresh M3 evidence passed 3/3 `PROVED` (`bundle_sha256: 854b5384275c9620b29ebd9a84def36b37cda8079fa0c5efc22e1ddb46df8f74`), and the full Windows suite passed **539 tests, 14 skipped, 0 failed** (`454.20s`). Historical v36 details remain below.
 
 ## Scope and seams for human-unlocked v36
 
@@ -43,9 +43,9 @@ Fresh [M3 evidence](../../../.harness/runs/stage3-agy-m3/m3_evidence.json) has a
 
 ## Human gates and separate scope choices
 
-1. ADR-0014 v1 is approved and Harness v36 is unsealed for implementation. The prior approval and unlock steps are complete.
-2. Focused tests (`82 passed, 2 skipped`), full `tests_harness/` (`515 passed, 11 skipped, 0 failed`), Ruff on all six new files, live `AGY-AC-03`, live `AGY-AC-05`, and fresh M3 acceptance validation all passed.
-3. Human review and Harness v37 reseal remain required. Do not claim Stage 2, production release, or human task acceptance from local proofs alone.
+1. ADR-0014 v1 is approved, and `S3-AGY-01` is sealed across Harness v37 (`1514536`), v39 (`7a2d8b8`), and v45 (`2da5cd0`).
+2. Focused tests (`82 passed, 2 skipped` in v36; `86 passed` in v44), full `tests_harness/` (`515 passed, 11 skipped, 0 failed` in v36; `539 passed, 14 skipped, 0 failed` in v45), Ruff checks, live `AGY-AC-03`, live `AGY-AC-05`, and fresh M3 acceptance validation all passed.
+3. Local Harness sealing is complete through v45 (`1ee613474445`). Do not claim Stage 2, production release, or human acceptance of `T-019` from local proofs alone.
 4. Reconcile `T-019` separately. The [technical draft](../../../.harness/evidence/t019_accepted_gm_account_production/docs/technical/gm_account.md) and [user-guide draft](../../../.harness/evidence/t019_accepted_gm_account_production/docs/user-guide/gm_account.md) are both `pending_human` smoke artifacts. The former says `_is_integer` excludes `bool` and the peer only added a docstring. The latter says true/false are excluded and the workflow is unchanged. Decide whether `AC-01` is the right trace, whether the short user note is enough, and whether to accept, revise, or decline each draft. If tracking is needed, first define a title and ACs, then use `uv run odoo-harness task add "<human-approved T-019 title>" --ac "<human-approved ACs>"` and inspect the generated ID. Do not approve a nonexistent `T-019` row.
-5. `T-027` is registered for S3-FLEET-01. Its human acceptance and closure remain pending review of the live `FAIL` receipt. Keep remote sync reporting-only.
-6. `dsh` remains in active Stage 3 scope, open and deferred pending a separate future API-key OCI trust contract. Codex unattended renewal is closed as accepted fail-closed behavior because single-use refresh tokens make concurrent host refresh unsafe for active sessions.
+5. `T-027` (`S3-FLEET-01`) is `done` and HITL-approved (`task:T-027 v1`, `94e3e1aa0ba8`) as reporting-only; `gm_community` onboarding remains separate. Keep remote sync reporting-only.
+6. `dsh` (`@deepseek-ai/dsh@0.3.0-rc.4`) is locally proved (`DSH-AC-06` `12/12`, `DSH-AC-07` `PASS`) and sealed under approved `ADR-0015 v1`, `ADR-0016 v1` (`d8339bcbf702`), and Harness v43/v45. Codex unattended renewal is closed as accepted fail-closed behavior because single-use refresh tokens make concurrent host refresh unsafe for active sessions.

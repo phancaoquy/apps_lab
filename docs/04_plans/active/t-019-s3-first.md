@@ -2,6 +2,8 @@
 
 ## Status
 
+**Status update (2026-12-22):** `ADR-0013 v6` (seq 43), `T-026 v2`, `T-027 v1` (`94e3e1aa0ba8`, reporting-only), and sealed Harness v45 (`2da5cd0`, `1ee613474445`) superseded the historical `UNSEALED` / v25 development snapshot below. Only `T-019` draft/task reconciliation and remote Stage 2 remain open; see [STAGE3_OPEN.md](../../06_project/STAGE3_OPEN.md).
+
 The user requested S3 first and deferred S2 continuation because a technical connection failure blocks the S2 server. T-019 local work continues while the Harness ledger is `UNSEALED`. The user approved this exception to the M2-before-S3 order and explicitly enabled both S3 plugins in the default profile on 2026-12-17. Remote S2 runtime checks resume when server connectivity returns; this decision does not count them as passed.
 
 ## Approved peer isolation model and local proof

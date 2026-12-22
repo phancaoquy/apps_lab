@@ -14,8 +14,6 @@
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-22T04:45:02` **[milestone]** (0117322): Upgraded S3-DSH-01 OCI adapter pin to latest @deepseek-ai/dsh@0.3.0-rc.4 with live DSH-AC-06/07 PASS and fresh M3 3/3 PROVED under Harness v42; ready for ADR-0016 approval and human M3 v43 reseal.
-- `2026-12-22T04:46:41` **[approval]** (0117322): Approved adr:ADR-0016-s3-dsh-pin-0-3-0-rc-4 v1 by @phancaoquy (d8339bcbf702)
 - `2026-12-22T04:46:43` **[approval]** (0117322): Approved harness:harness v43 by @phancaoquy (e27e319673d4)
 - `2026-12-22T04:55:56` **[decision]** (a2d6238): Unsealed harness v44 by @phancaoquy: Open sealed interactive Agy coordinator, subagent spawning, non-frozen docs, and non-approve CLI while keeping worker, FSM, frozen assets, and human-only gates strict (v44)
 - `2026-12-22T05:10:25` **[milestone]** (a2d6238): Expanded sealed interactive coordinator and subagent guardrails (v44) while keeping worker/FSM Core Cedar, frozen assets, and human-only gates strict; live AGY-AC-03 subagent_spawn+coordinator_tool deny PASS and fresh M3 3/3 PROVED.
@@ -24,3 +22,5 @@
 - `2026-12-22T06:16:13` **[task_started]** (2da5cd0): Started T-027: Verify registered consumer fleet checks (S3-FLEET-01)
 - `2026-12-22T06:16:14` **[task_done]** (2da5cd0): Completed T-027: Verify registered consumer fleet checks (S3-FLEET-01)
 - `2026-12-22T06:16:16` **[approval]** (2da5cd0): Approved task:T-027 v1 by @phancaoquy (94e3e1aa0ba8)
+- `2026-12-22T06:25:38` **[verify_stage1]** (7d152ed): anniversary_remind: verify_stage1 PASS (status=stage1_passed)
+- `2026-12-22T06:25:39` **[verify_stage1]** (7d152ed): gm_account: verify_stage1 FAIL (status=in_progress)

@@ -44,4 +44,4 @@ This assessment uses the [system requirements](../01_requirements/agentic-harnes
 2. Restore the Stage 2 runner and collect its separate CI/CD evidence before claiming release readiness.
 3. Keep ADR-0013 v6, ADR-0014 v1, ADR-0015 v1, ADR-0016 v1, and Core Cedar policy/schema unchanged.
 
-The local DSH proof does not certify remote sync or production release. ADR-0013 v6 is approved at sequence 43 and remains unchanged. The remote Stage 2 runner remains unavailable. Exact T-027 review commands are in the [fleet contract draft](../04_plans/active/stage3-worktree-fleet-contracts-draft.md); S3-AGY-01 human gates are in its [adapter draft](../04_plans/active/s3-agy-01-adapter-draft.md).
+The local DSH proof does not certify remote sync or production release. ADR-0013 v6 is approved at sequence 43 and remains unchanged. The remote Stage 2 runner remains unavailable. T-027 approval details are in the [fleet contract draft](../04_plans/active/stage3-worktree-fleet-contracts-draft.md); S3-AGY-01 human gates are in its [adapter draft](../04_plans/active/s3-agy-01-adapter-draft.md).
