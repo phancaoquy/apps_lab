@@ -14,7 +14,6 @@
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-22T02:35:37` **[decision]** (2740f95): Unsealed harness v40 by @phancaoquy: S3-DSH-01 OCI adapter v40
 - `2026-12-22T03:39:05` **[milestone]** (2740f95): Completed S3-DSH-01 OCI adapter implementation and live WSL proofs (DSH-AC-01..08) under Harness v40; ready for human M3 v41 reseal.
 - `2026-12-22T04:22:12` **[approval]** (2740f95): Approved harness:harness v41 by @phancaoquy (5cafbd17c61b)
 - `2026-12-22T04:26:48` **[decision]** (0117322): Unsealed harness v42 by @phancaoquy: Upgrade S3-DSH-01 pin to latest @deepseek-ai/dsh@0.3.0-rc.4 (v42)
@@ -24,3 +23,4 @@
 - `2026-12-22T04:55:56` **[decision]** (a2d6238): Unsealed harness v44 by @phancaoquy: Open sealed interactive Agy coordinator, subagent spawning, non-frozen docs, and non-approve CLI while keeping worker, FSM, frozen assets, and human-only gates strict (v44)
 - `2026-12-22T05:10:25` **[milestone]** (a2d6238): Expanded sealed interactive coordinator and subagent guardrails (v44) while keeping worker/FSM Core Cedar, frozen assets, and human-only gates strict; live AGY-AC-03 subagent_spawn+coordinator_tool deny PASS and fresh M3 3/3 PROVED.
 - `2026-12-22T05:13:45` **[approval]** (a2d6238): Approved harness:harness v45 by @phancaoquy (1ee613474445)
+- `2026-12-22T05:21:28` **[milestone]** (2da5cd0): Synced Stage 3 status and plan docs to sealed Harness v43 (a2d6238, ADR-0016 v1) and v45 (2da5cd0, interactive Agy subagent/CLI guardrails verified live with research subagent); prepared T-027 and T-019 human review dossier.

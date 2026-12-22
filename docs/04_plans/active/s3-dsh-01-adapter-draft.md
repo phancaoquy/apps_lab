@@ -1,6 +1,6 @@
 # S3-DSH-01: DeepSeek Harness OCI Adapter
 
-Status: Upgraded to latest `@deepseek-ai/dsh@0.3.0-rc.4` and locally proved under unsealed Harness v42 (commit `0117322`, prior v41 sealed at `5cafbd17c61b`). [ADR-0015](../../03_adr/ADR-0015-s3-dsh-oci-adapter.md) v1 (seq 52) stays unmodified; [ADR-0016](../../03_adr/ADR-0016-s3-dsh-pin-0-3-0-rc-4.md) (Proposed) supersedes only the package pin, npm integrity, Node floor, and worker image ID. Human ADR-0016 approval and v43 Harness reseal remain pending.
+Status: Upgraded to latest `@deepseek-ai/dsh@0.3.0-rc.4`, locally proved, and sealed in Harness v43 (commit `a2d6238`, `e27e319673d4`). [ADR-0015](../../03_adr/ADR-0015-s3-dsh-oci-adapter.md) v1 (seq 52) stays unmodified; [ADR-0016](../../03_adr/ADR-0016-s3-dsh-pin-0-3-0-rc-4.md) v1 (approved at ledger `d8339bcbf702`) supersedes only the package pin, npm integrity, Node floor, and worker image ID. Sealed Harness v45 (`2da5cd0`, `1ee613474445`) carries this pin unchanged.
 
 ## Separate Paseo ACP setup (v39 host observation)
 
@@ -61,4 +61,4 @@ The tagged [CLI help](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v
 - Fresh M3 evidence: `.harness/runs/stage3-dsh-m3/m3_evidence.json`; `tla_tlc`, `cedar_policy`, and `z3_smt` are `PROVED`. Acceptance validation returned `bundle_sha256: af0edcfd564db3cfca021fe4246ca1edf07b27e26432cbbde9636ba99d4bb208`. The M3 bundle's runtime receipt fields cover the Codex baseline; the linked DSH-AC-06 and DSH-AC-07 receipts are separate live proof.
 - WSL Linux socket/OCI tests: `92 passed, 0 failed, 0 skipped` (`57.84s`). The full Windows `tests_harness/` suite returned `537 passed, 14 skipped, 0 failed` (`535.41s`). Ruff passed on all four new Python files, `tests_harness/test_s3_dsh_adapter.py`, and `oci_runtime.py` (`--ignore E501,PLR0913`).
 
-The human reviews the v42 diff, `ADR-0016`, and evidence, then approves `ADR-0016` and performs the Harness v43 reseal and commit. No agent runs approval, commit, unlock, or push.
+Harness v43 (`a2d6238`, `e27e319673d4`) sealed `@deepseek-ai/dsh@0.3.0-rc.4` with `ADR-0016 v1` (`d8339bcbf702`), and Harness v45 (`2da5cd0`, `1ee613474445`) retains it. Remote Stage 2 validation and production release remain separate human gates. No agent runs approval, commit, unlock, or push.
