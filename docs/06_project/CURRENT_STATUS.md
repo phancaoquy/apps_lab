@@ -14,8 +14,6 @@
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-21T12:02:43` **[approval]** (b0083d3): Approved harness:harness v35 by @phancaoquy (c27f6cb09c43)
-- `2026-12-21T14:38:33` **[decision]** (8cc8f73): Human excluded claude from Stage 3 scope on 2026-12-21; active scope is six slices: 2/6 complete locally (33.33%), 2/6 partial (33.33%), 2/6 open (33.33%); opencode remains excluded.
 - `2026-12-21T14:38:38` **[decision]** (8cc8f73): Human selected Option A for S3-AGY-01 on 2026-12-21: Host-Worktree with hash-verified Core Cedar PreToolUse and Trusted Lead Handback; Codex keeps proved OCI network-none path. ADR-0014 remains Proposed pending approval.
 - `2026-12-21T14:58:58` **[approval]** (8cc8f73): Approved adr:ADR-0014-s3-agy-worktree-cedar-adapter v1 by @phancaoquy (27484ab8eb06)
 - `2026-12-21T14:59:16` **[decision]** (1e0931c): Unsealed harness v36 by @phancaoquy: Stage 3 Pha 2 S3-AGY-01 implementation (v36)
@@ -24,3 +22,5 @@
 - `2026-12-21T15:10:19` **[decision]** (1e0931c): Human closed Codex unattended renewal as accepted fail-closed behavior because single-use refresh tokens make concurrent host refresh unsafe for active Codex sessions.
 - `2026-12-21T15:19:34` **[verify_stage1]** (1e0931c): anniversary_remind: verify_stage1 PASS (status=stage1_passed)
 - `2026-12-22T01:18:26` **[approval]** (1e0931c): Approved harness:harness v37 by @phancaoquy (6c49adfd23f7)
+- `2026-12-22T01:50:16` **[decision]** (1514536): Unsealed harness v38 by @phancaoquy: Allow narrow interactive coordinator tools in sealed PreToolUse while keeping worker and FSM strict (v38)
+- `2026-12-22T02:06:09` **[approval]** (1514536): Approved harness:harness v39 by @phancaoquy (a18d9362482a)

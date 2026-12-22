@@ -136,3 +136,105 @@ def test_writable_paths_narrows_write_scope_and_fails_closed(monkeypatch) -> Non
         )
         assert denied["decision"] == "deny"
         assert "writable_paths" in denied["reason"].lower()
+
+
+def _make_sealed_copy(tmp_path: Path) -> Path:
+    repo = Path(__file__).resolve().parents[1]
+    sealed = tmp_path / "sealed"
+    policies = sealed / "harness" / "core" / "policies"
+    policies.mkdir(parents=True)
+    for name in ("core.cedar", "core.cedarschema.json"):
+        (policies / name).write_bytes(
+            (repo / "harness" / "core" / "policies" / name).read_bytes()
+        )
+    (sealed / "HARNESS_LOCK.sha256").write_text("dummy\n", encoding="utf-8")
+    return sealed
+
+
+def test_interactive_sealed_allows_narrow_coordinator_tools(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from harness.hooks.pre_tool_guard.attr_dispatch import INTERACTIVE_COORDINATOR_TOOLS
+
+    sealed = _make_sealed_copy(tmp_path)
+    for key in (
+        "ODOO_HARNESS_AGENT",
+        "ODOO_HARNESS_HOOK_AUDIT_LOG",
+        "ODOO_HARNESS_WRITABLE_PATHS",
+    ):
+        monkeypatch.delenv(key, raising=False)
+
+    for tool in sorted(INTERACTIVE_COORDINATOR_TOOLS):
+        res = evaluate_pre_tool(
+            {"toolCall": {"name": tool, "args": {}}}, repo_root=sealed
+        )
+        assert res["decision"] == "allow", f"expected allow for {tool}: {res}"
+
+    for tool in ("list_dir", "grep_search", "find_by_name"):
+        res = evaluate_pre_tool(
+            {"toolCall": {"name": tool, "args": {}}}, repo_root=sealed
+        )
+        assert res["decision"] == "deny"
+
+    assert (
+        evaluate_pre_tool(
+            {"toolCall": {"name": "read_file", "args": {"Path": ".harness/secret"}}},
+            repo_root=sealed,
+        )["decision"]
+        == "deny"
+    )
+    assert (
+        evaluate_pre_tool(
+            {
+                "toolCall": {
+                    "name": "write_file",
+                    "args": {"Path": "harness/config.yaml"},
+                }
+            },
+            repo_root=sealed,
+        )["decision"]
+        == "deny"
+    )
+    assert (
+        evaluate_pre_tool(
+            {"toolCall": {"name": "call_mcp_tool", "args": "bad"}}, repo_root=sealed
+        )["decision"]
+        == "deny"
+    )
+
+
+def test_worker_and_fsm_sessions_deny_coordinator_tools(
+    tmp_path: Path, monkeypatch
+) -> None:
+    sealed = _make_sealed_copy(tmp_path)
+    audit = tmp_path / "audit.jsonl"
+    modes = (
+        ("env_agent", {"ODOO_HARNESS_AGENT": "1"}, None, None),
+        ("enforce_cedar", {}, True, None),
+        ("fsm_ctx", {}, None, {"fsm_active": True, "state": "AADR04_EXEC_LOOP"}),
+        ("audit_log", {"ODOO_HARNESS_HOOK_AUDIT_LOG": str(audit)}, None, None),
+        (
+            "writable_paths",
+            {"ODOO_HARNESS_WRITABLE_PATHS": json.dumps(["02_modules/custom/a"])},
+            None,
+            None,
+        ),
+    )
+    for label, env_map, enforce, fsm_ctx in modes:
+        for key in (
+            "ODOO_HARNESS_AGENT",
+            "ODOO_HARNESS_HOOK_AUDIT_LOG",
+            "ODOO_HARNESS_WRITABLE_PATHS",
+        ):
+            monkeypatch.delenv(key, raising=False)
+        for key, val in env_map.items():
+            monkeypatch.setenv(key, val)
+        for tool in ("call_mcp_tool", "search_web", "exit_plan_mode", "ask_question"):
+            res = evaluate_pre_tool(
+                {"toolCall": {"name": tool, "args": {}}},
+                repo_root=sealed,
+                enforce_cedar=enforce,
+                fsm_context=fsm_ctx,
+            )
+            assert res["decision"] == "deny", f"{label}/{tool}: {res}"
+            assert "unlisted or malformed" in res["reason"].lower()

@@ -29,6 +29,18 @@ from harness.hooks.pre_tool_guard.run_command_parser import build_command_resour
 
 CEDAR_TIMEOUT_MS = 50
 ALLOWED_TOOLS = frozenset({"write_file", "edit_file", "read_file", "run_command"})
+INTERACTIVE_COORDINATOR_TOOLS = frozenset(
+    {
+        "call_mcp_tool",
+        "list_resources",
+        "read_resource",
+        "search_web",
+        "ask_question",
+        "update_steps",
+        "exit_plan_mode",
+        "enter_plan_mode",
+    }
+)
 
 
 def _load_yaml_config(repo_root: Path) -> dict[str, Any]:
@@ -174,6 +186,8 @@ def evaluate_cedar_pre_tool(
     payload: dict[str, Any],
     repo_root: Path,
     fsm_context: dict[str, Any] | None = None,
+    *,
+    allow_interactive_tools: bool = False,
 ) -> dict[str, str]:
     """Evaluate PreToolUse deterministically via Cedar FFI (fail-closed DENY)."""
     tool_call = payload.get("toolCall")
@@ -181,7 +195,15 @@ def evaluate_cedar_pre_tool(
         return {"decision": "deny", "reason": "Malformed PreToolUse payload."}
     tool_name = str(tool_call.get("name") or "")
     args = tool_call.get("args") or {}
-    if tool_name not in ALLOWED_TOOLS or not isinstance(args, dict):
+    if not isinstance(args, dict):
+        return {"decision": "deny", "reason": f"Unlisted or malformed tool call {tool_name!r}."}
+    if (
+        allow_interactive_tools
+        and fsm_context is None
+        and tool_name in INTERACTIVE_COORDINATOR_TOOLS
+    ):
+        return {"decision": "allow"}
+    if tool_name not in ALLOWED_TOOLS:
         return {"decision": "deny", "reason": f"Unlisted or malformed tool call {tool_name!r}."}
 
     try:

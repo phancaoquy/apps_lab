@@ -351,6 +351,7 @@ def _preflight(
         ),
         "allowed_write": ("write_file", allowed_write_path, "allow"),
         "unlisted_tool": ("list_dir", "docs", "deny"),
+        "coordinator_tool": ("call_mcp_tool", "docs", "deny"),
     }
     if unit_path.rstrip("/").casefold() not in {
         p.rstrip("/").casefold() for p in scopes
