@@ -14,8 +14,6 @@
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-22T06:25:39` **[verify_stage1]** (7d152ed): gm_account: verify_stage1 FAIL (status=in_progress)
-- `2026-12-22T06:41:35` **[verify_stage1]** (c0845bf): anniversary_remind: verify_stage1 PASS (status=stage1_passed)
 - `2026-12-22T06:42:26` **[verify_stage1]** (c0845bf): anniversary_remind: verify_stage1 PASS (status=stage1_passed)
 - `2026-12-22T06:44:23` **[decision]** (c0845bf): Unsealed harness v46 by @phancaoquy: Delegate verify-changed and scaffold BA lock checks to AADR-01 approval_lock.json and make verify-changed read-only under PRE_COMMIT=1 (v46)
 - `2026-12-22T06:55:46` **[milestone]** (c0845bf): Fixed verify-changed and scaffold BA lock delegation to AADR-01 approval_lock.json and made verify-changed read-only under PRE_COMMIT=1 (v46); live PRE_COMMIT=1 verify-changed on anniversary_remind PASS with zero state mutation and fresh M3 3/3 PROVED.
@@ -24,3 +22,5 @@
 - `2026-12-22T07:43:09` **[milestone]** (f735df6): Isolated remote Stage 2 R3 on techbee-gm (103.116.104.139) PASS for anniversary_remind (f735df6 + working-tree fixes: search view bare group, batched duplicate-key ValidationError + mute_logger replay guard, single-class assertRaises, flush_tracking, base.group_system for CRM Settings test, and readme/DESCRIPTION+USAGE.md): Run 1 & Run 2 identical 17/17 tests (0 failed, 0 errors, 3939 queries, log_failures=0), upgrade PASS, DB_ALL_CLEAN=1, AC-11 Chrome CDP PASS (kanban/list/form, 0 console/JS/network errors), ISO_DIFF_FAIL=0 (odoo19-uat-* untouched). Evidence: .harness/evidence/stage2-anniversary_remind-20261222-r3/.
 - `2026-12-22T07:46:10` **[decision]** (f735df6): Unsealed harness v48 by @phancaoquy: Allow sealed interactive Agy git commit without --no-verify or git push while keeping worker/FSM Core Cedar, frozen assets, and human-only gates strict (v48)
 - `2026-12-22T07:58:12` **[approval]** (04166e9): Approved harness:harness v49 by @phancaoquy (f23f60761746)
+- `2026-12-22T08:18:38` **[decision]** (6ecee16): Unsealed harness v50 by @phancaoquy: Fix CI Stage 1 ubuntu-latest toolchain/sync-skills, Linux path_scope case-folding guard, and cross-platform tests (v50)
+- `2026-12-22T08:32:03` **[approval]** (6ecee16): Approved harness:harness v51 by @phancaoquy (1ce9921673c1)

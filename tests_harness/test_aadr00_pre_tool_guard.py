@@ -253,3 +253,54 @@ def test_ac11_allowlisted_commands_classification_and_fail_closed_controls(
     )
     assert crashed["decision"] == "deny"
     assert scan_core_imports(REPO_ROOT) == []
+
+
+def test_ac11_posix_case_folding_denylists_fail_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from harness.hooks.pre_tool_guard import evaluate_pre_tool, path_scope
+
+    monkeypatch.setattr(path_scope, "_default_case_insensitive", lambda: False)
+    root = _setup_sandbox_repo(tmp_path)
+    fsm_ctx = {
+        "fsm_active": True,
+        "state": "AADR04_EXEC_LOOP",
+        "hitl1_locked": True,
+        "locked_target_unit": "demo_mod",
+        "task_id": "T-1",
+        "debug_gate_state": "NONE",
+        "active_stage": {"allowed_skills": ["agentic-state-output"]},
+    }
+    for bad_path in (
+        r"02_modules\apps\demo_mod\TESTS\AC\test_ac01.py",
+        "02_modules/apps/demo_mod/TESTS/GOLDEN/exp.json",
+        "HARNESS/cli.py",
+    ):
+        res = evaluate_pre_tool(
+            {"toolCall": {"name": "edit_file", "args": {"Path": bad_path}}},
+            repo_root=root,
+            enforce_cedar=True,
+            fsm_context=fsm_ctx,
+        )
+        assert res["decision"] == "deny", f"FSM edit must fail closed: {bad_path}"
+
+    interactive_ctx = {"fsm_active": False}
+    for bad_read in (
+        "02_modules/apps/demo_mod/TESTS/AC/test_ac01.py",
+        "02_modules/apps/demo_mod/TESTS/GOLDEN/exp.json",
+    ):
+        res = evaluate_pre_tool(
+            {"toolCall": {"name": "read_file", "args": {"Path": bad_read}}},
+            repo_root=root,
+            enforce_cedar=True,
+            fsm_context=interactive_ctx,
+        )
+        assert res["decision"] == "deny", f"Interactive read must fail closed: {bad_read}"
+
+    assert (
+        path_scope.match_glob(
+            "02_modules/apps/demo_mod/Models/a.py",
+            "02_modules/apps/demo_mod/models/**",
+        )
+        is False
+    )

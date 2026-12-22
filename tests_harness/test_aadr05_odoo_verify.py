@@ -88,6 +88,7 @@ def test_configured_hoot_provider_binds_identity_and_nodes(tmp_path: Path, monke
     (root / "harness").mkdir()
     executable = root / "hoot-provider.exe"
     executable.write_bytes(b"test provider placeholder")
+    executable.chmod(0o755)
     (root / "harness" / "config.yaml").write_text(
         f"plugins:\n  odoo_stack:\n    hoot:\n      executable: '{executable.as_posix()}'\n      timeout_seconds: 20\n", encoding="utf-8"
     )

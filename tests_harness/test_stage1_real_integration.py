@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -406,7 +408,25 @@ def test_wave3_third_party_ignore_edition_i18n_ui_installer_and_context(
     )
     rep = rec_mod.reconcile_skills(REPO_ROOT, series="19.0", require_sources=False)
     assert rep["status"] == "PASS"
-    assert rep["source_identities"]["odoo_source_revision"].startswith("tree:")
+    rev = rep["source_identities"]["odoo_source_revision"]
+    if (REPO_ROOT / "01_base" / "community" / ".git").exists():
+        parent_head = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        assert re.fullmatch(r"[0-9a-f]{40}", rev)
+        assert rev != parent_head
+    else:
+        assert rev.startswith("tree:")
+
+    nogit_root = tmp_path / "rec_nogit"
+    nogit_rel = nogit_root / "01_base" / "community" / "odoo" / "release.py"
+    nogit_rel.parent.mkdir(parents=True)
+    nogit_rel.write_text("version_info = (19, 0, 0, 'final', 0, '')\n", encoding="utf-8")
+    nogit_sources = rec_mod._load_sources(nogit_root, "19.0", require_all=False)
+    assert nogit_sources.identities["odoo_source_revision"].startswith("tree:")
 
     # context_packer reads canonical docs/02_specs/<unit>/<unit>.md & approval_lock.json
     ctx = pack_module_context("anniversary_remind", REPO_ROOT)

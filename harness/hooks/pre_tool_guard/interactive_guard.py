@@ -199,6 +199,7 @@ def _check_interactive_read(root: Path, raw_path: str) -> dict[str, str]:
     if match_any_glob(
         rel_posix,
         ["**/tests/golden/**", "**/tests/ac/**", "**/tests/golden", "**/tests/ac"],
+        case_insensitive=True,
     ):
         return _deny(f"Blackbox fixture read denied: {rel_posix!r}.")
     if rel_cf == ".harness" or (

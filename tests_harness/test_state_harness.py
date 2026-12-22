@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -198,7 +199,7 @@ def test_session_start_hook_contract() -> None:
     cmd = hooks_cfg["odoo-session-state"]["SessionStart"][0]["command"]
 
     proc = subprocess.run(
-        ["cmd", "/c", cmd],
+        ["cmd", "/c", cmd] if os.name == "nt" else ["sh", "-c", cmd],
         cwd=str(root / ".agents"),
         input=json.dumps({"hookEventName": "SessionStart", "cwd": str(root)}),
         capture_output=True,

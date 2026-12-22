@@ -190,10 +190,10 @@ def _validate_rule_paths(
     allowed_ws, exclude_ws = load_ac_write_scope(repo_root, unit, unit_path)
     for path_arg in pos_paths:
         rel, err = normalize_canonical_path(path_arg, repo_root)
-        if err or rel is None or match_any_glob(rel, excl_globs) or not match_any_glob(rel, allow_globs):
+        if err or rel is None or match_any_glob(rel, excl_globs, case_insensitive=True) or not match_any_glob(rel, allow_globs):
             return False, False, uses_bad_path
         if rule.get("scoped_mutating"):
-            in_ws = (not allowed_ws or match_any_glob(rel, allowed_ws)) and not match_any_glob(rel, exclude_ws + forbidden)
+            in_ws = (not allowed_ws or match_any_glob(rel, allowed_ws)) and not match_any_glob(rel, exclude_ws + forbidden, case_insensitive=True)
             if not in_ws:
                 return True, False, uses_bad_path
     return True, True, uses_bad_path

@@ -60,15 +60,33 @@ def _compile_glob(pattern: str, case_insensitive: bool) -> re.Pattern[str]:
     return re.compile("".join(tokens), flags)
 
 
-def match_glob(rel_posix: str, pattern: str) -> bool:
-    """Match repo-relative POSIX path against glob (case-insensitive on NTFS)."""
+def _default_case_insensitive() -> bool:
+    return os.name == "nt"
+
+
+def match_glob(
+    rel_posix: str,
+    pattern: str,
+    *,
+    case_insensitive: bool | None = None,
+) -> bool:
+    """Match repo-relative POSIX path against glob (case-insensitive on NTFS or when forced)."""
     clean_rel = rel_posix.replace("\\", "/").lstrip("/")
-    return bool(_compile_glob(pattern, os.name == "nt").match(clean_rel))
+    ci = _default_case_insensitive() if case_insensitive is None else case_insensitive
+    return bool(_compile_glob(pattern, ci).match(clean_rel))
 
 
-def match_any_glob(rel_posix: str, patterns: list[str]) -> bool:
+def match_any_glob(
+    rel_posix: str,
+    patterns: list[str],
+    *,
+    case_insensitive: bool | None = None,
+) -> bool:
     """Return True if rel_posix matches at least one pattern."""
-    return any(match_glob(rel_posix, pat) for pat in patterns)
+    return any(
+        match_glob(rel_posix, pat, case_insensitive=case_insensitive)
+        for pat in patterns
+    )
 
 
 def normalize_canonical_path(raw: str, repo_root: Path) -> tuple[str | None, str | None]:
@@ -189,7 +207,10 @@ def _classify_doc_zone(rel_posix: str, repo_root: Path, locked_unit: str) -> tup
             unit
             and len(parts) >= 4
             and (fname == "ac_contract.json" or fname.endswith(EDITABLE_SPEC_SUFFIXES))
-            and not any(match_glob(rel_posix, f"**/{pat}") for pat in LOCKED_BRANCH_FILES)
+            and not any(
+                match_glob(rel_posix, f"**/{pat}", case_insensitive=True)
+                for pat in LOCKED_BRANCH_FILES
+            )
         )
         return "target_unit_spec", unit, True, is_edit
     if rel_posix.startswith("docs/01_requirements/"):
@@ -253,12 +274,16 @@ def build_path_resource_attrs(raw_path: str, env: GuardEnv) -> tuple[dict[str, A
         return None, assigned_err
 
     forbidden_globs = collect_forbidden_writes(cfg, plugins)
-    is_trust_anchor = match_any_glob(rel_posix, forbidden_globs)
+    is_trust_anchor = match_any_glob(rel_posix, forbidden_globs, case_insensitive=True)
     locked_unit = str(fsm_ctx.get("locked_target_unit") or "")
     task_id = str(fsm_ctx.get("task_id") or "")
     unit_targets = discover_unit_targets(repo_root, plugins)
 
-    is_golden = match_any_glob(rel_posix, ["**/tests/golden/**", "**/tests/ac/**"])
+    is_golden = match_any_glob(
+        rel_posix,
+        ["**/tests/golden/**", "**/tests/ac/**"],
+        case_insensitive=True,
+    )
     path_zone, unit, is_spec_or_req, is_edit_spec = _classify_doc_zone(rel_posix, repo_root, locked_unit)
     matched_unit_root = ""
     if not path_zone:
@@ -284,7 +309,11 @@ def build_path_resource_attrs(raw_path: str, env: GuardEnv) -> tuple[dict[str, A
         path_zone == "target_unit_code"
         and not is_trust_anchor
         and (not allowed_paths or match_any_glob(rel_posix, allowed_paths))
-        and not match_any_glob(rel_posix, [*exclude_paths, *forbidden_globs])
+        and not match_any_glob(
+            rel_posix,
+            [*exclude_paths, *forbidden_globs],
+            case_insensitive=True,
+        )
     )
     if assigned_paths is not None:
         in_write_scope = in_write_scope and any(
@@ -293,9 +322,9 @@ def build_path_resource_attrs(raw_path: str, env: GuardEnv) -> tuple[dict[str, A
         )
     repro_globs = [str(g) for p in plugins for g in p.manifest.get("repro_test_globs", [])] or ["tests/test_bug_*.py"]
     sub_rel = rel_posix[len(unit_path) + 1 :] if unit_path and rel_posix.startswith(unit_path + "/") else rel_posix
-    is_bug_repro = match_any_glob(sub_rel, repro_globs)
+    is_bug_repro = match_any_glob(sub_rel, repro_globs, case_insensitive=True)
     locked_repro = [str(x) for x in fsm_ctx.get("locked_repro_tests", [])]
-    is_locked_repro = match_any_glob(rel_posix, locked_repro) or (is_bug_repro and (repo_root / rel_posix).is_file() and str(fsm_ctx.get("debug_gate_state") or "NONE") == "NONE")
+    is_locked_repro = match_any_glob(rel_posix, locked_repro, case_insensitive=True) or (is_bug_repro and (repo_root / rel_posix).is_file() and str(fsm_ctx.get("debug_gate_state") or "NONE") == "NONE")
 
     return {
         "rel_posix": rel_posix,

@@ -29,6 +29,43 @@ jobs:
           node-version: "22"
           cache: npm
 
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install system dependencies (pandoc)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pandoc
+
+      - name: Cache cedar-policy-cli (4.15.0)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/cedar
+          key: cedar-policy-cli-4.15.0-${{ runner.os }}
+
+      - name: Install cedar-policy-cli (4.15.0)
+        run: |
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          if [ ! -x "$HOME/.cargo/bin/cedar" ]; then
+            cargo install cedar-policy-cli --version 4.15.0 --locked
+          fi
+          "$HOME/.cargo/bin/cedar" --version
+
+      - name: Cache tla2tools.jar (v1.8.0)
+        uses: actions/cache@v4
+        with:
+          path: ~/.tla/tla2tools.jar
+          key: tla2tools-v1.8.0-b6cd3c359d6b9f5e
+
+      - name: Install tla2tools.jar (v1.8.0)
+        run: |
+          mkdir -p "$HOME/.tla"
+          if [ ! -f "$HOME/.tla/tla2tools.jar" ]; then
+            curl -fsSL "https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar" -o "$HOME/.tla/tla2tools.jar"
+          fi
+          echo "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7  $HOME/.tla/tla2tools.jar" | sha256sum -c -
+
       - name: Install Python toolchain
         run: uv sync --frozen
 
@@ -49,6 +86,9 @@ jobs:
 
       - name: Install Node linters
         run: npm ci
+
+      - name: Project runtime skills from 2-zone SSOT
+        run: uv run odoo-harness sync-skills
 
       - name: Run unified Stage 1 premerge gate
         run: uv run odoo-harness premerge ${{ github.event_name == 'pull_request' && format('--pr-base origin/{0}', github.base_ref) || '' }}
