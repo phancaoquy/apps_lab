@@ -5,10 +5,15 @@ from psycopg2 import IntegrityError
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, ValidationError
+from odoo.tools import mute_logger
 
 from ..domain import active_occurrences
 
 _logger = logging.getLogger(__name__)
+_KEY_FIELDS = {"active", "partner_id", "company_id", "event_type", "occurrence_year"}
+_DUP_KEY_MSG = (
+    "An active reminder already exists for this partner event in this company."
+)
 
 
 class AnniversaryReminder(models.Model):
@@ -70,23 +75,41 @@ class AnniversaryReminder(models.Model):
                     )
                 )
 
+    def _event_key_from_values(self, values):
+        if not values.get("active", True):
+            return False
+        partner_id = values.get("partner_id")
+        company_id = values.get("company_id") or self.env.company.id
+        event_type = values.get("event_type") or ""
+        year = values.get("occurrence_year") or 0
+        if not (partner_id and company_id):
+            return False
+        return ":".join(map(str, (partner_id, company_id, event_type, year)))
+
+    def _validate_unique_active_keys(self, keys, exclude_ids=()):
+        active_keys = [key for key in keys if key]
+        if not active_keys:
+            return
+        if len(active_keys) != len(set(active_keys)):
+            raise ValidationError(self.env._(_DUP_KEY_MSG))
+        domain = [("active_event_key", "in", active_keys)]
+        if exclude_ids:
+            domain.append(("id", "not in", list(exclude_ids)))
+        if self.with_context(active_test=True).search_count(domain, limit=1):
+            raise ValidationError(self.env._(_DUP_KEY_MSG))
+
     @api.depends("active", "partner_id", "company_id", "event_type", "occurrence_year")
     def _compute_active_event_key(self):
         for reminder in self:
-            if reminder.active and reminder.partner_id and reminder.company_id:
-                reminder.active_event_key = ":".join(
-                    map(
-                        str,
-                        (
-                            reminder.partner_id.id,
-                            reminder.company_id.id,
-                            reminder.event_type or "",
-                            reminder.occurrence_year or 0,
-                        ),
-                    )
-                )
-            else:
-                reminder.active_event_key = False
+            reminder.active_event_key = reminder._event_key_from_values(
+                {
+                    "active": reminder.active,
+                    "partner_id": reminder.partner_id.id,
+                    "company_id": reminder.company_id.id,
+                    "event_type": reminder.event_type,
+                    "occurrence_year": reminder.occurrence_year,
+                }
+            )
 
     def _is_manager(self):
         return self.env.su or self.env.user.has_group("sales_team.group_sale_manager")
@@ -99,6 +122,9 @@ class AnniversaryReminder(models.Model):
             raise ValidationError(
                 self.env._("New reminders must start in To Do state.")
             )
+        self._validate_unique_active_keys(
+            [self._event_key_from_values(values) for values in values_list]
+        )
         reminders = super().create(values_list)
         today = self.env.context.get("anniversary_remind_activity_date")
         today = today or datetime.now(UTC).date()
@@ -115,6 +141,22 @@ class AnniversaryReminder(models.Model):
         if "state" in values:
             self._check_transitions(values["state"])
         if self._is_manager():
+            if _KEY_FIELDS.intersection(values):
+                keys = [
+                    self._event_key_from_values(
+                        {
+                            "active": values.get("active", rec.active),
+                            "partner_id": values.get("partner_id", rec.partner_id.id),
+                            "company_id": values.get("company_id", rec.company_id.id),
+                            "event_type": values.get("event_type", rec.event_type),
+                            "occurrence_year": values.get(
+                                "occurrence_year", rec.occurrence_year
+                            ),
+                        }
+                    )
+                    for rec in self
+                ]
+                self._validate_unique_active_keys(keys, self.ids)
             return super().write(values)
         if set(values) != {"state"}:
             raise AccessError(self.env._("CRM users can only change reminder state."))
@@ -240,11 +282,18 @@ class AnniversaryReminder(models.Model):
         }
 
     def _create_reminder_once(self, values, today):
+        key = self._event_key_from_values(values)
+        if key and self.search_count([("active_event_key", "=", key)], limit=1):
+            return False
         try:
-            with self.env.cr.savepoint():
+            with self.env.cr.savepoint(), mute_logger("odoo.sql_db"):
                 self.with_context(anniversary_remind_activity_date=today).create(values)
         except IntegrityError as error:
             if not (error.diag.constraint_name or "").endswith("_active_event_unique"):
+                raise
+            return False
+        except ValidationError as error:
+            if "already exists" not in str(error):
                 raise
             return False
         return True

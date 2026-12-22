@@ -119,7 +119,7 @@
           domain="[('state', '=', 'cancelled')]"
         />
         <separator />
-        <group expand="0" string="Group By">
+        <group>
           <filter name="group_state" string="State" context="{'group_by': 'state'}" />
           <filter
             name="group_user"

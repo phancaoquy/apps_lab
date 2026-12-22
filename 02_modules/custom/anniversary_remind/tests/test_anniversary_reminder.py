@@ -1,9 +1,7 @@
 from datetime import date, timedelta
 
-from psycopg2 import IntegrityError
-
 from odoo import Command
-from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import TransactionCase, tagged
 
 
@@ -68,6 +66,10 @@ class TestAnniversaryReminder(TransactionCase):
         return self.env["mail.activity"].search(
             [("res_model", "=", "anniversary.reminder"), ("res_id", "=", ticket.id)]
         )
+
+    def _flush_tracking(self):
+        self.env.flush_all()
+        self.env.cr.precommit.run()
 
     def _other_company_user(self):
         company = self.env["res.company"].create({"name": "Other Reminder Company"})
@@ -137,7 +139,7 @@ class TestAnniversaryReminder(TransactionCase):
         self.assertNotEqual(new, old)
         self.assertEqual(len(self._activities(new)), 1)
         self.assertEqual(len(self._activities(old)), 1)
-        with self.assertRaises((ValidationError, AccessError)):
+        with self.assertRaises(ValidationError):
             old.with_user(self.manager).write({"active": True})
         self.assertEqual(self._tickets(partner), new)
 
@@ -148,7 +150,7 @@ class TestAnniversaryReminder(TransactionCase):
         ticket = self._tickets(partner)
         with self.assertRaises(AccessError):
             ticket.with_user(self.other_salesperson).read(["state"])
-        with self.assertRaises((AccessError, ValidationError)):
+        with self.assertRaises(AccessError):
             ticket.with_user(self.salesperson).write(
                 {"user_id": self.other_salesperson.id}
             )
@@ -172,7 +174,7 @@ class TestAnniversaryReminder(TransactionCase):
         self.Reminder._cron_create_reminders(today=self._today())
         ticket = self._tickets(partner)
         activity = self._activities(ticket)
-        with self.assertRaises((UserError, ValidationError)):
+        with self.assertRaises(ValidationError):
             ticket.with_user(self.salesperson).write({"state": "done"})
         ticket.with_user(self.salesperson).action_mark_sent()
         self.assertEqual(ticket.state, "sent")
@@ -180,7 +182,7 @@ class TestAnniversaryReminder(TransactionCase):
         ticket.with_user(self.salesperson).action_mark_done()
         self.assertEqual(ticket.state, "done")
         self.assertEqual(self._activities(ticket), activity)
-        with self.assertRaises((UserError, ValidationError)):
+        with self.assertRaises(ValidationError):
             ticket.with_user(self.salesperson).write({"state": "todo"})
 
     def test_archived_partner_is_skipped(self):
@@ -196,7 +198,28 @@ class TestAnniversaryReminder(TransactionCase):
 
     def test_manager_settings_default_save_and_validation(self):
         """AC-01 AC-02: Managers save global settings within validated bounds."""
-        settings = self.env["res.config.settings"].with_user(self.manager).create({})
+        settings_manager = (
+            self.env["res.users"]
+            .with_context(no_reset_password=True)
+            .create(
+                {
+                    "name": "Anniversary Settings Manager",
+                    "login": "anniversary_settings_manager",
+                    "email": "anniversary_settings_manager@example.test",
+                    "group_ids": [
+                        Command.set(
+                            [
+                                self.env.ref("sales_team.group_sale_manager").id,
+                                self.env.ref("base.group_system").id,
+                            ]
+                        )
+                    ],
+                }
+            )
+        )
+        settings = (
+            self.env["res.config.settings"].with_user(settings_manager).create({})
+        )
         self.assertEqual(settings.anniversary_remind_lead_days, 14)
         settings.write(
             {
@@ -240,8 +263,10 @@ class TestAnniversaryReminder(TransactionCase):
         )
         self.assertIn("('user_id', '=', uid)", action.domain)
         self.assertEqual(action.view_mode, "kanban,list,form")
+        self._flush_tracking()
         before = len(ticket.message_ids)
         ticket.with_user(self.salesperson).action_mark_sent()
+        self._flush_tracking()
         self.assertGreater(len(ticket.message_ids), before)
         self.assertEqual(len(self._activities(ticket)), 1)
 
@@ -250,18 +275,12 @@ class TestAnniversaryReminder(TransactionCase):
         partner = self._partner(user=self.salesperson)
         self.Reminder._cron_create_reminders(today=self._today())
         ticket = self._tickets(partner)
-        with (
-            self.assertRaises((IntegrityError, ValidationError)),
-            self.env.cr.savepoint(),
-        ):
+        with self.assertRaises(ValidationError):
             ticket.with_user(self.manager).copy(default={"name": "Duplicate event"})
         second_partner = self._partner(user=self.salesperson)
         self.Reminder._cron_create_reminders(today=self._today())
         second_ticket = self._tickets(second_partner)
-        with (
-            self.assertRaises((IntegrityError, ValidationError)),
-            self.env.cr.savepoint(),
-        ):
+        with self.assertRaises(ValidationError):
             second_ticket.with_user(self.manager).write({"partner_id": partner.id})
         self.assertEqual(self._tickets(partner), ticket)
         self.assertEqual(len(self._activities(ticket)), 1)
@@ -280,7 +299,7 @@ class TestAnniversaryReminder(TransactionCase):
             parameter.with_user(self.salesperson).write({"key": "other.setting"})
         settings = self.env["res.config.settings"].create({})
         settings.anniversary_remind_lead_days = 30
-        with self.assertRaises((AccessError, ValidationError)):
+        with self.assertRaises(AccessError):
             settings.with_user(self.salesperson).set_values()
         self.assertEqual(self.Parameter.get_param("anniversary_remind.lead_days"), old)
 
