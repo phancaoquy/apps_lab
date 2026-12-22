@@ -25,6 +25,7 @@ Place active execution plans (`<slug>.md`) and harness experiments (`harness-imp
 - [`s3-agy-01-adapter-draft.md`](s3-agy-01-adapter-draft.md) — `S3-AGY-01` Antigravity Host-Worktree & Core Cedar Adapter
 - [`s3-dsh-01-adapter-draft.md`](s3-dsh-01-adapter-draft.md) — `S3-DSH-01` DeepSeek Harness (`0.3.0-rc.4`) OCI Adapter
 - [`stage3-opencode-disablement-draft.md`](stage3-opencode-disablement-draft.md) — Stage 3 OpenCode Runtime Disablement Audit Record
+- [`gm-community-onboarding-plan.md`](gm-community-onboarding-plan.md) — `gm_community` Incremental Onboarding Plan (Proposal)
 
 ### Changelogs
 
