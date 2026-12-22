@@ -45,4 +45,4 @@
 | `T-009` | `done` | `-` | T-018 | AADR-09b: Finalize PLUG-001..005, non-Odoo Branch A E2E, M2 17-schema P-TLA/CEDAR/Z3 re-proof, and HARNESS_LOCK seal |
 | `T-017` | `done` | `-` | T-009 | AADR-10 S3: Implement optional odoo-i18n plugin (priority 30 on shared hooks, I18N-001..005, i18n sync, post-M2 re-seal) |
 | `T-026` | `done` | `-` | - | Implement Stage 3 two-peer Codex worktree scheduler and verified merge queue |
-| `T-027` | `todo` | `-` | T-026 | Verify registered consumer fleet checks (S3-FLEET-01) |
+| `T-027` | `done` | `-` | T-026 | Verify registered consumer fleet checks (S3-FLEET-01) |
