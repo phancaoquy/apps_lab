@@ -132,10 +132,17 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         checks.append((base_label, "FAIL", "missing (and core index missing)"))
 
     ent_dir = get_enterprise_dir(root, cfg)
-    if ent_dir.is_dir():
+    ent_present = ent_dir.is_dir() and any(
+        (child / "__manifest__.py").is_file()
+        for child in ent_dir.iterdir()
+        if child.is_dir()
+    )
+    if ent_present:
         checks.append(("01_base/enterprise", "OK", str(ent_dir)))
     elif edition == "enterprise":
-        checks.append(("01_base/enterprise", "FAIL", "enterprise edition enabled but directory missing"))
+        checks.append(
+            ("01_base/enterprise", "FAIL", "enterprise edition enabled but no Enterprise addons found")
+        )
     else:
         checks.append(("01_base/enterprise", "INFO", "not installed (community edition)"))
 

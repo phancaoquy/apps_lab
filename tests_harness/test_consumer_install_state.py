@@ -78,3 +78,39 @@ def test_real_install_manifest_includes_python_version_payload(tmp_path: Path) -
     target = tmp_path / "consumer"
     install_or_update(REPO_ROOT, target)
     assert (target / ".python-version").read_text(encoding="utf-8").strip() == "3.12"
+    assert "docker/Dockerfile" in manifest
+    assert "docker/odoo.test.conf" in manifest
+    assert (target / "docker" / "Dockerfile").is_file()
+    assert (target / "docker" / "odoo.test.conf").is_file()
+
+
+def test_doctor_enterprise_dir_empty_vs_populated(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import io
+    import json
+    from harness.cli import main as cli_main
+
+    target = tmp_path / "consumer"
+    install_or_update(REPO_ROOT, target)
+    assert (target / "01_base" / "enterprise").is_dir()
+    monkeypatch.chdir(target)
+    monkeypatch.setenv("ODOO_HARNESS_ROOT", str(target))
+
+    def _run_doctor() -> dict[str, dict[str, str]]:
+        buf = io.StringIO()
+        import contextlib
+
+        with contextlib.redirect_stdout(buf):
+            cli_main(["doctor", "--json"])
+        payload = json.loads(buf.getvalue())
+        return {c["name"]: c for c in payload["checks"]}
+
+    checks_empty = _run_doctor()
+    assert checks_empty["01_base/enterprise"]["status"] == "INFO"
+
+    addon = target / "01_base" / "enterprise" / "web_enterprise"
+    addon.mkdir(parents=True)
+    (addon / "__manifest__.py").write_text("{'name': 'Web Ent'}\n", encoding="utf-8")
+    checks_full = _run_doctor()
+    assert checks_full["01_base/enterprise"]["status"] == "OK"

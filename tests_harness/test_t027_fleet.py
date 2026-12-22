@@ -532,3 +532,48 @@ def test_fleet_ac08_disabled_outer_loop_and_projects_unchanged(tmp_path: Path) -
 
     # CLI preview works read-only
     assert fleet_cli.main(["preview", "--repo-root", str(central), "--registry", str(reg)]) == 0
+
+
+def test_default_executor_projects_skills_before_premerge_and_fails_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    wt = tmp_path / "wt"
+    (wt / "harness" / "core" / "skills").mkdir(parents=True)
+    calls: list[list[str]] = []
+
+    def fake_ok(cmd, **_kwargs):
+        calls.append(list(cmd))
+        return subprocess.CompletedProcess(cmd, 0, stdout=f"ok:{cmd[-1]}", stderr="")
+
+    monkeypatch.setattr(fleet.subprocess, "run", fake_ok)
+    rc, out = fleet._default_executor(
+        wt, {}, ["uv", "run", "odoo-harness", "premerge"]
+    )
+    assert rc == 0 and "ok:premerge" in out
+    assert calls == [
+        ["uv", "run", "odoo-harness", "sync-skills"],
+        ["uv", "run", "odoo-harness", "premerge"],
+    ]
+
+    calls.clear()
+
+    def fake_sync_fail(cmd, **_kwargs):
+        calls.append(list(cmd))
+        return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="sync boom")
+
+    monkeypatch.setattr(fleet.subprocess, "run", fake_sync_fail)
+    rc, out = fleet._default_executor(
+        wt, {}, ["uv", "run", "odoo-harness", "premerge"]
+    )
+    assert rc == 1 and "sync boom" in out
+    assert calls == [["uv", "run", "odoo-harness", "sync-skills"]]
+
+    calls.clear()
+    wt_no_skills = tmp_path / "wt_no_skills"
+    wt_no_skills.mkdir()
+    monkeypatch.setattr(fleet.subprocess, "run", fake_ok)
+    rc, _out = fleet._default_executor(
+        wt_no_skills, {}, ["uv", "run", "odoo-harness", "premerge"]
+    )
+    assert rc == 0
+    assert calls == [["uv", "run", "odoo-harness", "premerge"]]

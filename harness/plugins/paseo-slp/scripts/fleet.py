@@ -286,6 +286,27 @@ def _bound_output(text: str) -> str:
 
 
 def _default_executor(worktree: Path, _row: dict[str, Any], cmd: list[str]) -> tuple[int, str]:
+    if (
+        (worktree / "harness" / "core" / "skills").is_dir()
+        and len(cmd) >= 4
+        and cmd[:3] == ["uv", "run", "odoo-harness"]
+        and cmd[3] != "sync-skills"
+    ):
+        sync_proc = subprocess.run(
+            ["uv", "run", "odoo-harness", "sync-skills"],
+            cwd=str(worktree),
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=_DEFAULT_TIMEOUT_SECONDS,
+        )
+        if sync_proc.returncode != 0:
+            sync_out = "\n".join(
+                part for part in (sync_proc.stdout, sync_proc.stderr) if part
+            )
+            return sync_proc.returncode, sync_out
     proc = subprocess.run(
         cmd,
         cwd=str(worktree),

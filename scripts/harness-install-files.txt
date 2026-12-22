@@ -40,11 +40,13 @@ harness/standards/primitives/*.py
 harness/standards/README.md
 harness/standards/versions/**/*
 harness/data/*.json.gz
+docker/Dockerfile
 docker/docker-compose.yml
 docker/docker-compose.enterprise.yml
 docker/docker-compose.prod.yml
 docker/odoo.conf
 docker/odoo.enterprise.conf
+docker/odoo.test.conf
 docker/requirements.txt
 docs/README.md
 docs/WORKFLOW.md
