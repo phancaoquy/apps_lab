@@ -7,14 +7,14 @@ metadata:
   owner_layer: agentic-core
   portability: generic
   language: en
-  version: "4.1.0-apps-lab"
+  version: "4.2.0-apps-lab"
 ---
 
 # STE80 Humanizer (Guide-Only Technical Style)
 
 Write clear technical English that readers understand on the first pass. Keep all source facts intact and never invent claims or metrics.
 
-This skill applies two lightweight passes as a **Soft Guide (`P < 1.0`)**—there is no deterministic `check-ste` script requirement.
+This skill applies three lightweight passes as a **Soft Guide (`P < 1.0`)**—there is no deterministic `check-ste` script requirement.
 
 ## Compatibility Boundaries (`apps_lab`)
 
@@ -45,6 +45,19 @@ This skill applies two lightweight passes as a **Soft Guide (`P < 1.0`)**—ther
 4. **Verbs over nominalizations:** Write `decide` instead of `make a decision`, `install` instead of `perform an installation`.
 5. **One term per concept:** Pick one identifier/noun per component and reuse it consistently instead of rotating synonyms.
 6. **Lists over dense prose:** Use numbered steps for ordered procedures and bullets for sets or options.
+
+## Pass 3: Scannable Format Routing (Anti-Wall-of-Text)
+
+- **Answer first (BLUF):** Place the verdict, conclusion, or recommendation on line 1.
+- **No dense paragraphs:** Write at most `2` consecutive prose sentences; cap groups to `3-5` bullets with short `###` headings.
+
+| Content Type | Required Format | Limit |
+| --- | --- | --- |
+| Progress, metrics, counts, diffs | Inline numbers or ratios (`3/5`, `14s`, `+12/-4`, `0` errors) | Always quantify |
+| Comparisons or `>= 3` items with shared fields | Markdown table | `<= 4` cols, `<= 8` words/cell |
+| Ideas, requirements, findings, explanations | Bullet list with **bold lead** | `1` idea/bullet, `<= 15-20` words, max `2` levels |
+| Ordered procedures or commands | Numbered list (`1. 2. 3.`) + action verb | Group copy-paste commands in 1 code block |
+| Checklists and status | `[x]` done, `[>]` active, `[ ]` pending, `PASS`/`FAIL`/`BLOCKED` | No decorative emoji clutter |
 
 ## Companion Reference
 

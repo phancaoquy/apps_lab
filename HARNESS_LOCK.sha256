@@ -1,7 +1,7 @@
 # approved_by: phancaoquy
-# approved_at_utc: 2026-12-22T09:28:17+00:00
-# version: 53
-# bundle_sha256: 2f0525a4c7b38d17a479433a75a60c321ec66f186ea581e81fde2451632d68dc
+# approved_at_utc: 2026-12-22T10:35:48+00:00
+# version: 55
+# bundle_sha256: 7f1c81708673a21c31b4d28dc13630b293ace3cd61bd0342d8f4e8ebbd351c15
 fbf24b9311ea454dbec74537c77e694732d7e602722cf34ab12efa0cf36bbe6e  .agents/hooks.json
 ced5534ac65ccbc742591f94bf6d6e8c7a8ff5bb34fe8a43635194bbe4a91a76  .github/allowed_signers
 6379127456f0c40beffbc6e30311f5e6e8e6847a833734e6cc5fa749af0592ec  .github/workflows/cd-deploy.yml
@@ -106,7 +106,7 @@ ad7d942655f84434bd0745af2335590d7bb7aa74eed928d9abc7fa69e187a16a  harness/core/s
 54e133efa5c8afd931d5a569304bddaa8df2a2f40ce2dc627abbb4f6308ba809  harness/core/skills/find-skills/SKILL.md
 1b92014c93af931482f800844b51c2f9bb532832f931adcf0574ff8870ab60e2  harness/core/skills/improve-harness/SKILL.md
 4f9b86a1f436e4ecab6d658200208112dbb9c9bdfd08165344aa585202f4b099  harness/core/skills/no-prose/SKILL.md
-41de4b8ce1cc5b00bc146ab0433f6124c626abbce57fc3344692d6a03f8cd970  harness/core/skills/ste80-humanizer/SKILL.md
+bf310f46da49399f68fe1db9021892a479238d5818feccb7e5fc58e3acb59896  harness/core/skills/ste80-humanizer/SKILL.md
 9a32815628d8e80a1f240a13db787d8c66d0b30005bdb280f0bead276fe0b11e  harness/core/skills/ste80-humanizer/references/ste80-guide.md
 c768e6307c7c10728c401c213f2c4ba71c542127eeb7ad2956aabd15a0fa0059  harness/core/skills/writing-for-agents/SKILL-MECHANICS.md
 628dd856adde5c88a88a04557ed2777ccf4f51f04e8c9edcc9a96382e4ec3e36  harness/core/skills/writing-for-agents/SKILL.md
