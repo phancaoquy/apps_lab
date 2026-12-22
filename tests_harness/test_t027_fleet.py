@@ -183,6 +183,65 @@ def test_fleet_ac03_ac04_isolated_worktrees_and_bounded_report(tmp_path: Path) -
     assert report["results"]["alpha"]["output_summary"].endswith("[truncated]")
 
 
+def test_fleet_windows_longpaths_is_process_only_for_worktree_checkout(
+    tmp_path: Path,
+) -> None:
+    repo = tmp_path / "repo"
+    worktree = tmp_path / "worktree"
+
+    windows_command = fleet._git_invocation(
+        repo,
+        ["worktree", "add", "--detach", str(worktree), "a" * 40],
+        windows=True,
+    )
+    assert windows_command[:6] == [
+        "git", "-C", str(repo), "-c", "core.longpaths=true", "worktree"
+    ]
+    assert windows_command[6:] == ["add", "--detach", str(worktree), "a" * 40]
+    non_windows_command = fleet._git_invocation(
+        repo,
+        ["worktree", "add", "--detach", str(worktree), "a" * 40],
+        windows=False,
+    )
+    assert non_windows_command == [
+        "git", "-C", str(repo), "worktree", "add", "--detach", str(worktree), "a" * 40
+    ]
+    assert fleet._git_invocation(
+        repo, ["worktree", "prune"], windows=True
+    ) == ["git", "-C", str(repo), "worktree", "prune"]
+
+
+def test_fleet_rejects_worktree_target_outside_declared_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repo = tmp_path / "repo"
+    revision = _init_repo(repo)
+    root = tmp_path / "worktrees"
+    root.mkdir()
+    row = {
+        "name": "../outside",
+        "toplevel": str(repo),
+        "revision": revision,
+        "command": ["check"],
+    }
+    calls: list[list[str]] = []
+
+    def record_git(
+        cwd: Path, args: list[str], timeout: int = 60
+    ) -> tuple[int, str, str]:
+        calls.append(args)
+        return 1, "", "unexpected git call"
+
+    monkeypatch.setattr(fleet, "_git_cmd", record_git)
+    result = fleet._execute_project_worktree(
+        row, root, None, lambda *_: (0, "unexpected executor call")
+    )
+    assert result["status"] == "FAIL"
+    assert result["reason"] == "worktree_path_escape"
+    assert calls == []
+    assert not (tmp_path / "outside").exists()
+
+
 def test_fleet_ac07_partial_failure_and_selective_retry(tmp_path: Path) -> None:
     central = tmp_path / "central"
     reg = _write_central(central)

@@ -43,8 +43,9 @@ class FleetRequest:
 
 
 def _git_cmd(cwd: Path, args: list[str], timeout: int = 60) -> tuple[int, str, str]:
+    command = _git_invocation(cwd, args)
     proc = subprocess.run(
-        ["git", "-C", str(cwd), *args],
+        command,
         check=False,
         capture_output=True,
         text=True,
@@ -53,6 +54,29 @@ def _git_cmd(cwd: Path, args: list[str], timeout: int = 60) -> tuple[int, str, s
         timeout=timeout,
     )
     return proc.returncode, proc.stdout.strip(), proc.stderr.strip()
+
+
+def _git_invocation(
+    cwd: Path, args: list[str], *, windows: bool | None = None
+) -> list[str]:
+    """Build a Git command with process-only Windows long-path support for checkout."""
+    is_windows = os.name == "nt" if windows is None else windows
+    command = ["git", "-C", str(cwd)]
+    if is_windows and args[:2] == ["worktree", "add"]:
+        # `worktree add` checks out the tree. Keep this setting on this Git
+        # process only; never write it to repository or user configuration.
+        command.extend(["-c", "core.longpaths=true"])
+    command.extend(args)
+    return command
+
+
+def _worktree_is_within_root(worktree_root: Path, worktree: Path) -> bool:
+    root_resolved = worktree_root.resolve()
+    candidate_resolved = worktree.resolve()
+    return (
+        candidate_resolved != root_resolved
+        and candidate_resolved.is_relative_to(root_resolved)
+    )
 
 
 def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
@@ -374,6 +398,16 @@ def _execute_project_worktree(
         "output_summary": "worktree execution did not complete",
         "evidence_path": None,
     }
+    try:
+        within_root = _worktree_is_within_root(worktree_root, worktree)
+    except (OSError, RuntimeError, ValueError, TypeError) as exc:
+        result["reason"] = type(exc).__name__
+        result["output_summary"] = _bound_output(str(exc))
+        return result
+    if not within_root:
+        result["reason"] = "worktree_path_escape"
+        result["output_summary"] = "worktree target escapes declared run root"
+        return result
     try:
         rc_add, _, err_add = _git_cmd(
             repo_path,

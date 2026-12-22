@@ -110,6 +110,28 @@ def test_scoped_verify_uses_disposable_checkout_and_goal_proof(tmp_path, monkeyp
     assert calls[0][0][-4:] == ["--scoped", "--fail-fast", "--format", "goal"]
 
 
+def test_agy_scoped_verify_uses_trusted_host_node_tools(tmp_path, monkeypatch):
+    trusted = tmp_path / "trusted"
+    node_bin = trusted / "node_modules" / ".bin"
+    node_bin.mkdir(parents=True)
+    executable = "prettier.cmd" if candidate.os.name == "nt" else "prettier"
+    (node_bin / executable).write_text("tool", encoding="utf-8")
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append((args, kwargs))
+        return SimpleNamespace(
+            returncode=0,
+            stdout='{"status":"PASS","scope":"alpha","remaining_goals":0}\n',
+        )
+
+    monkeypatch.setattr(candidate.subprocess, "run", fake_run)
+    code, proof = candidate.run_scoped_verify(tmp_path, "alpha", tool_root=trusted)
+    assert code == 0 and proof["remaining_goals"] == 0
+    assert calls[0][1]["env"]["NODE_PATH"] == str(trusted / "node_modules")
+    assert calls[0][1]["env"]["PATH"].split(candidate.os.pathsep)[0] == str(node_bin)
+
+
 def test_scoped_verify_rejects_missing_goal_json(tmp_path, monkeypatch):
     monkeypatch.setattr(candidate.subprocess, "run", lambda *_args, **_kwargs: SimpleNamespace(returncode=2, stdout=""))
     with pytest.raises(ValueError, match="goal JSON"):

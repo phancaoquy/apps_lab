@@ -5,22 +5,22 @@
 ## Summary
 
 - Tracked features: **4**
-- Tasks completed: **32/32**
+- Tasks completed: **32/33**
 - Architecture Decision Records: **14**
 
 ## Active & Ready Tasks
 
-- _No active or unblocked ready tasks._
+- `[READY]` **T-027** (`-`): Verify registered consumer fleet checks (S3-FLEET-01)
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-21T10:10:59` **[approval]** (09b7b17): Approved harness:harness v33 by @phancaoquy (e10889cfcc8b)
-- `2026-12-21T11:23:37` **[decision]** (b0083d3): Unsealed harness v34 by @phancaoquy: Fix S3 fleet worktree timeout/cleanup and consumer-repo install/premerge parity
-- `2026-12-21T11:26:58` **[decision]** (b0083d3): Human authorized Harness v34 Option A: scoped fleet timeout/cleanup and consumer install/premerge parity; full validation, gm_community sync and commit only on chore/install-odoo-harness, reporting-only real fleet receipt. ADR-0013 v6 and consumer main remain unchanged; approvals and reseal remain human-only.
-- `2026-12-21T11:31:41` **[milestone]** (b0083d3): Consumer JS repair: preserved existing empty package intent by adopting managed Harness package.json devDependencies, installed with npm --ignore-scripts; added .harness/, .audit/, egg-info, uv.lock and node_modules ignores on chore/install-odoo-harness only.
-- `2026-12-21T11:41:23` **[decision]** (b0083d3): Resumed v34 under explicit human authorization: finish scoped fixes and validation, commit gm_community chore/install-odoo-harness only, run reporting-only real fleet, preserve main and ADR-0013 v6, and leave reseal human-only. Initial full suite read fleet.py during prior edits (483 passed, 2 transient syntax failures, 11 skipped); isolated failures now pass. Consumer baseline has 80 unregistered addons plus existing lint debt; no bulk registration or lint policy relaxation authorized.
-- `2026-12-21T11:45:24` **[milestone]** (b0083d3): Committed authorized consumer sync as 5174f59383621a309fde7a35e25dec0b105774e8 on chore/install-odoo-harness (15 files). Consumer status clean; main unchanged at 18ce3176315ac3c50f623d9c0dbdaf9917593274. Final tracked checkout has 53,125 files (53,121 baseline plus Python pin and three project-state files). Launching reporting-only real fleet after READY plan and read-only preview.
-- `2026-12-21T11:47:46` **[milestone]** (b0083d3): Real fleet S3-FLEET-LIVE-20261221 failed checkout with Windows Filename too long (exit128); structured FAIL recorded and partial worktree cleaned. Retrying authorized live run as S3-FLEET-LIVE-20261221-R2 with process-only core.longpaths=true; no repository/global Git config edits.
 - `2026-12-21T12:02:43` **[approval]** (b0083d3): Approved harness:harness v35 by @phancaoquy (c27f6cb09c43)
 - `2026-12-21T14:38:33` **[decision]** (8cc8f73): Human excluded claude from Stage 3 scope on 2026-12-21; active scope is six slices: 2/6 complete locally (33.33%), 2/6 partial (33.33%), 2/6 open (33.33%); opencode remains excluded.
 - `2026-12-21T14:38:38` **[decision]** (8cc8f73): Human selected Option A for S3-AGY-01 on 2026-12-21: Host-Worktree with hash-verified Core Cedar PreToolUse and Trusted Lead Handback; Codex keeps proved OCI network-none path. ADR-0014 remains Proposed pending approval.
+- `2026-12-21T14:58:58` **[approval]** (8cc8f73): Approved adr:ADR-0014-s3-agy-worktree-cedar-adapter v1 by @phancaoquy (27484ab8eb06)
+- `2026-12-21T14:59:16` **[decision]** (1e0931c): Unsealed harness v36 by @phancaoquy: Stage 3 Pha 2 S3-AGY-01 implementation (v36)
+- `2026-12-21T15:10:19` **[decision]** (1e0931c): Human registered T-027 for Verify registered consumer fleet checks (S3-FLEET-01). Task acceptance and closure remain pending review of the live FAIL report.
+- `2026-12-21T15:10:19` **[decision]** (1e0931c): Human kept dsh (DeepSeek Harness) in active Stage 3 scope, open and deferred pending a separate future API-key OCI trust contract.
+- `2026-12-21T15:10:19` **[decision]** (1e0931c): Human closed Codex unattended renewal as accepted fail-closed behavior because single-use refresh tokens make concurrent host refresh unsafe for active Codex sessions.
+- `2026-12-21T15:19:34` **[verify_stage1]** (1e0931c): anniversary_remind: verify_stage1 PASS (status=stage1_passed)
+- `2026-12-22T01:18:26` **[approval]** (1e0931c): Approved harness:harness v37 by @phancaoquy (6c49adfd23f7)

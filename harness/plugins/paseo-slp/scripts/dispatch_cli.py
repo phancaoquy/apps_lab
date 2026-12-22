@@ -8,6 +8,7 @@ import io
 import json
 import os
 import re
+import shutil
 import sys
 import tokenize
 import xml.parsers.expat
@@ -22,12 +23,13 @@ if _SCRIPTS_DIR not in sys.path:
 from host_auth import OPENROUTER_CHAT_ENDPOINT, make_codex_cli_refresher
 from host_proxy import ProxyLimits
 from oci_runtime import validate_enabled_pin
-from run_peer import DEFAULT_WORKER_TIMEOUT_SECONDS, CodexHostConfig, OpenCodeHostConfig
+from run_peer import DEFAULT_WORKER_TIMEOUT_SECONDS, CodexHostConfig
 from scheduler import (
     _TASK_ID,
     CodexScheduleHost,
     MultiAdapterScheduleHost,
     _runs_root,
+    plan_schedule,
     recover_schedule,
     run_codex_schedule,
     run_multi_adapter_schedule,
@@ -231,6 +233,10 @@ def _build_parser() -> argparse.ArgumentParser:
     run_p.add_argument("--manifest", type=Path, default=None)
     run_p.add_argument("--max-requests", type=int, default=64)
     run_p.add_argument("--timeout-seconds", type=int, default=DEFAULT_WORKER_TIMEOUT_SECONDS)
+    run_p.add_argument("--agy-executable", type=Path, default=None)
+    run_p.add_argument("--agy-venv-dir", type=Path, default=Path(sys.prefix))
+    run_p.add_argument("--agy-allowed-model", action="append", default=[])
+    run_p.add_argument("--agy-account-sha256", default=None)
     run_p.add_argument("--enable-session-refresh", action="store_true")
     run_p.add_argument("--opencode-manifest", type=Path, default=None)
     run_p.add_argument(
@@ -269,31 +275,78 @@ def _run_dispatch(root: Path, args: argparse.Namespace) -> dict[str, Any]:
     )
     if uses_opencode:
         raise ValueError("adapter_disabled: opencode")
+    plan = plan_schedule(request)
+    assignments = plan["assignments"]
+    uses_agy = any(row["adapter"] == "agy" for row in assignments)
+    uses_codex = any(row["adapter"] == "codex" for row in assignments)
+    if uses_agy:
+        from agy_runtime import AgyHostConfig
+
+        forbidden_fields = {
+            "args",
+            "command",
+            "command_override",
+            "env",
+            "environment",
+            "flags",
+            "settings",
+        }
+        for row in tasks:
+            if (
+                isinstance(row, dict)
+                and row.get("adapter") == "agy"
+                and forbidden_fields.intersection(row)
+            ):
+                raise ValueError("agy command or environment overrides are denied")
+        if not args.agy_allowed_model:
+            raise ValueError("agy allowed model list is required")
+        if not isinstance(args.agy_account_sha256, str) or not re.fullmatch(
+            r"[0-9a-f]{64}", args.agy_account_sha256
+        ):
+            raise ValueError(
+                "agy account hash pin is required (--agy-account-sha256)"
+            )
+        requested = {row["model"] for row in assignments if row["adapter"] == "agy"}
+        if not requested.issubset(set(args.agy_allowed_model)):
+            raise ValueError("agy task model is not approved")
+        executable = args.agy_executable or Path(shutil.which("agy") or "")
+        if not executable.is_file():
+            raise ValueError("agy executable missing; pass --agy-executable")
+        agy_cfg = AgyHostConfig(
+            agy_executable=executable,
+            venv_dir=args.agy_venv_dir,
+            allowed_models=frozenset(args.agy_allowed_model),
+            timeout_seconds=args.timeout_seconds,
+            print_timeout_seconds=min(args.timeout_seconds - 1, 90),
+            account_sha256=args.agy_account_sha256,
+            trusted_repo_root=root,
+        )
+    else:
+        agy_cfg = None
     manifest_path = args.manifest or (root / ".paseo-slp" / "s3-image-manifest.json")
-    has_manifest = manifest_path.is_file()
+    has_manifest = uses_codex and manifest_path.is_file()
     pin = json.loads(manifest_path.read_text(encoding="utf-8")) if has_manifest else None
     if has_manifest:
         validate_enabled_pin(pin, "codex")
     _prepare_wsl_candidate_tmpdir(root)
     limits = ProxyLimits(args.max_requests, 262_144, 1_048_576, 32_000_000)
-    refresher = make_codex_cli_refresher() if args.enable_session_refresh else None
+    refresher = (
+        make_codex_cli_refresher()
+        if uses_codex and args.enable_session_refresh
+        else None
+    )
     codex_cfg: CodexHostConfig | None = None
     if has_manifest:
         codex_cfg = CodexHostConfig(pin, args.auth_file, limits, args.timeout_seconds, refresher)
     code_search = make_code_search(root)
-    if uses_opencode or args.opencode_manifest is not None:
-        oc_manifest = args.opencode_manifest or (root / ".paseo-slp" / "s3-opencode-manifest.json")
-        oc_pin = json.loads(oc_manifest.read_text(encoding="utf-8"))
-        oc_cfg = OpenCodeHostConfig(
-            oc_pin,
-            args.opencode_auth_file,
-            args.opencode_provider,
-            args.opencode_endpoint,
-            limits,
-            args.timeout_seconds,
-        )
+    if uses_agy or (uses_codex and len({row["adapter"] for row in assignments}) > 1):
+        if uses_codex and codex_cfg is None:
+            raise ValueError("codex image manifest missing")
         return run_multi_adapter_schedule(
-            root, request, args.run_id, MultiAdapterScheduleHost(codex_cfg, oc_cfg, code_search),
+            root,
+            request,
+            args.run_id,
+            MultiAdapterScheduleHost(codex_cfg, None, code_search, agy_cfg),
         )
     if codex_cfg is None:
         raise ValueError("codex image manifest missing")
@@ -301,7 +354,7 @@ def _run_dispatch(root: Path, args: argparse.Namespace) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Dispatch, recover, or inspect a trusted two-peer Codex/OpenCode OCI run."""
+    """Dispatch, recover, or inspect a trusted two-peer Codex/AGY schedule."""
     args = _build_parser().parse_args(argv)
     try:
         root = args.repo_root.resolve()

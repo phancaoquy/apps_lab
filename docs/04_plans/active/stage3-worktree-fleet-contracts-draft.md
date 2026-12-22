@@ -2,9 +2,9 @@
 
 ## Status
 
-The human accepted WT-AC-01..08 for the worktree scheduler on 2026-12-18. The scheduler is task `T-026` in the project registry. This accepts the contract for implementation; it does not enable `outer_loop` or authorize a merge. The fleet section remains a review draft without a task ID.
+The human accepted WT-AC-01..08 for the worktree scheduler on 2026-12-18. The scheduler is task `T-026` in the project registry. This accepts the contract for implementation; it does not enable `outer_loop` or authorize a merge. The fleet contract remains reporting-only. Human registered its task as `T-027`; acceptance and closure remain pending review of the live failure report.
 
-Scope update, 2026-12-21: Harness v35 is `SEALED` at `c27f6cb09c43` (2026-12-21T12:02:43Z; commits `6ccc8de` and `8cc8f73`). Its full suite returned **486 passed, 11 skipped, 0 failed** (461.43s), and M3 evidence has all three verifiers `PROVED`. The consumer branch `chore/install-odoo-harness` is committed at `5174f59383621a309fde7a35e25dec0b105774e8`; `main` remains at `18ce3176315ac3c50f623d9c0dbdaf9917593274`. First live attempt `S3-FLEET-LIVE-20261221` failed worktree checkout at 51.22s with Windows `Filename too long`; it reported `worktree_creation_failed` / exit 128 and cleaned up. Retry `S3-FLEET-LIVE-20261221-R2` completed in 501.40s (`cli_exit: 0`, `status: FAIL`, 0 orphan worktrees) at `.harness/runs/s3-fleet/S3-FLEET-LIVE-20261221-R2/report.json`. The live run found 78 unregistered addons and ignored `.agents/`. Keep this as consumer baseline debt; do not bulk-register addons or weaken `check-state`. ADR-0013 v6 is approved at sequence 43 (`2cca0ecf37bd`) and remains unchanged.
+Scope update, 2026-12-21: Harness v36 is unsealed after human approval of ADR-0014 v1 (`27484ab8eb06`). Fresh v36 M3 evidence has all three verifiers `PROVED` and passed acceptance validation (`bundle_sha256: f12b1ae3d7cbbfc78b5bdbb1fcd8fa9ccf80c1937e43c16a47fe36e60db85363`). The final full suite passed **515 tests, 11 skipped, 0 failed** (`455.56s`), and both live `AGY-AC-03` (`10/10` cases) and `AGY-AC-05` (`anniversary_remind`, `0` remaining goals) passed with `0` orphan worktrees. The Windows fleet fix uses process-only `core.longpaths=true`. The live fleet retry `S3-FLEET-LIVE-20261221-R2` completed with `status: FAIL` and 0 orphan worktrees. It found 78 unregistered addons and ignored `.agents/`. Keep this as consumer baseline debt; do not bulk-register addons or weaken `check-state`. ADR-0013 v6 remains unchanged.
 
 The archived Stage 3 criteria call for isolated per-slice Git worktrees, parallel agent dispatch, verification collection, a clean merge queue, and cross-project batch `premerge` / `verify` status aggregation with PR sync. Existing foundations include `runner.py` worktree-aware `_tool_root()`, `harness/projects.py` registration and sync, and `outer_loop` defaults with `enabled: false` and `isolation_mode: "git-worktree"`.
 
@@ -13,9 +13,9 @@ The archived Stage 3 criteria call for isolated per-slice Git worktrees, paralle
 | Proposed ID | Contract | Depends on |
 | --- | --- | --- |
 | `T-026` (formerly `S3-WT-01`) | Local per-task worktree scheduling and result collection | T-019 combined trusted dispatch, handback acceptance, and scoped verification |
-| `S3-FLEET-01` (draft) | Registered-project batch verification and sync reporting | `T-026`; existing project registry behavior reviewed before local fleet activation |
+| `T-027` (`S3-FLEET-01`) | Registered-project batch verification and sync reporting | `T-026`; registration is complete, human acceptance is pending |
 
-The fleet task still needs a permanent task ID and human acceptance in `docs/06_project/tasks.json`. Current intended scope is reporting-only `plan`, `preview`, and `run`; do not use `slp-fleet sync --apply`. Codex is the first supported worker adapter under T-019. The human excluded OpenCode and Claude from active Stage 3 scope. `agy` is proposed under ADR-0014 as a Host-Worktree adapter with Core Cedar `PreToolUse` and trusted lead handback. Its default headless hook probe failed open on forbidden reads and writes, so `AGY-AC-03` remains open. `dsh` headless mode requires `DEEPSEEK_API_KEY`, so defer or cut it unless a human selects API-key OCI mode. The six-slice progress is 2/6 complete, 2/6 partial, and 2/6 open.
+Task `T-027` is registered; human acceptance remains pending review of its live `FAIL` result. Scope is reporting-only `plan`, `preview`, and `run`; do not use `slp-fleet sync --apply`. The human excluded OpenCode and Claude from active Stage 3 scope. ADR-0014 v1 is approved and `S3-AGY-01` local implementation and live proofs (`AGY-AC-03`, `AGY-AC-05`) are complete, pending human Harness v37 reseal. `dsh` remains in active scope, open and deferred pending a separate API-key OCI trust contract. Codex unattended renewal is closed as accepted fail-closed behavior.
 
 ## `T-026` — Per-task worktree scheduler
 
@@ -66,25 +66,24 @@ The first release may run at most **two Codex peers concurrently on the local ho
 ## Decisions and remaining gates
 
 1. Accepted for `T-026`: WT-AC-01..08, at most two concurrent Codex peers, and human-only merge.
-2. Open for fleet: assign a permanent task ID and define registered repositories in scope and whether the contract covers status reporting only or remote PR operations.
+2. Registered as `T-027`: review the live fleet report before accepting or closing the task. Keep remote sync reporting-only.
 3. Original local activation gate: review the local Stage 1, OCI, and trusted handback results before enabling `outer_loop`. The local Codex scheduler now meets this gate and is enabled. Fleet worker activation remains separate. Remote Stage 2 code validation remains deferred until server connectivity returns; it is separate from local multi-agent execution.
 
 ## Human review commands and reconciliation
 
-After reviewing the contract and live fleet evidence, create the fleet task row with the harness command. Inspect the output because the dependency resolver may assign `T-027` automatically. Keep S3-FLEET-01 reporting-only; do not run `slp-fleet sync --apply`.
+Task `T-027` already exists. Review the contract and live fleet evidence before taking a human acceptance or closure action. Keep S3-FLEET-01 reporting-only; do not run `slp-fleet sync --apply`.
 
 ```powershell
-uv run odoo-harness task add "Verify registered consumer fleet checks (S3-FLEET-01)" --ac "FLEET-AC-01,FLEET-AC-02,FLEET-AC-03,FLEET-AC-04,FLEET-AC-05,FLEET-AC-06,FLEET-AC-07,FLEET-AC-08" --blocked-by T-026
 uv run odoo-harness task start T-027
 uv run odoo-harness task done T-027
 uv run odoo-harness approve task T-027 --by phancaoquy
 ```
 
-`task add` assigns the next ID. Check its output first and run the following commands only if it returned `T-027`. Review the live `FAIL` result before `task done` or approval.
+The live `FAIL` result remains the review gate before `task done` or approval. Do not run those commands unless the human decides to accept and close the task.
 
 `T-019` has no task row and no auto-approval command. The technical draft says `_is_integer` accepts integers but excludes `bool`, and the live peer added only a docstring. The user-guide draft explains why `true` and `false` are excluded and says the workflow does not change. Both are `pending_human` smoke artifacts. The human can choose to accept the drafts as review artifacts, request edits to either, or decline them. If task tracking is needed, first define the T-019 ACs and title, then run `uv run odoo-harness task add` with those human-approved values and check the generated ID. Only a real row can be started, marked done, and approved. `doc-draft` creates `pending_human` drafts; the module `docs release` command is unrelated.
 
-Harness v35 is already sealed. Do not run another v35 approval command. Stage 2, production release, adapter breadth, and remote sync remain separate gates. Do not treat the live fleet task as accepted or `T-027` as done until the human reviews its result.
+Harness v36 is unsealed. Stage 2, production release, adapter breadth, and remote sync remain separate gates. Do not treat the live fleet task as accepted or `T-027` as done until the human reviews its result.
 
 At the original T-026 acceptance, the task-registry change did not change `harness/config.yaml`, project registrations, branches, or remotes. The two S3 plugins were already enabled under the human-approved S3-before-S2 exception. The parallel scheduler remained disabled at that point; the implementation status below records its later activation.
 

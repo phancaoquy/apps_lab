@@ -11,6 +11,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from agy_runtime import AgyHostConfig
+from agy_runtime import run_agy_peer as _run_agy_peer
 from candidate import _files
 from host_auth import (
     CODEX_SESSION_ENDPOINT,
@@ -228,3 +230,13 @@ def run_opencode_peer(
     )
     _validate_peer_spec(spec, code_search)
     return _run_peer_common(repo_root, spec, assignment, code_search)
+
+
+def run_agy_peer(
+    repo_root: Path,
+    config: AgyHostConfig,
+    assignment: dict,
+    code_search: CodeSearch,
+) -> dict:
+    """Dispatch a pinned host worktree through the separate agy adapter."""
+    return _run_agy_peer(repo_root, config, assignment, code_search)

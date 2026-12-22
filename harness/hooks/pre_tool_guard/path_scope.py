@@ -178,7 +178,9 @@ def _match_new_unit_path(rel_posix: str, plugins: list[Plugin]) -> tuple[str, st
 
 def _classify_doc_zone(rel_posix: str, repo_root: Path, locked_unit: str) -> tuple[str, str, bool, bool]:
     """Return (path_zone, unit, is_spec_or_req, is_editable_spec_artifact)."""
-    low = os.path.normcase(rel_posix.replace("\\", "/"))
+    # normcase also changes '/' to '\\' on Windows, while this allowlist uses
+    # canonical POSIX paths. Fold case without changing separators.
+    low = rel_posix.replace("\\", "/").casefold()
     if rel_posix.startswith("docs/02_specs/"):
         parts = rel_posix.split("/")
         unit = parts[2] if len(parts) >= 4 else ""
@@ -217,12 +219,38 @@ def _is_run_feedback(rel_posix: str, task_id: str, plugins: list[Plugin]) -> boo
     return match_any_glob(sub, plugin_globs)
 
 
+def _assigned_writable_paths() -> tuple[list[str] | None, str | None]:
+    raw = os.environ.get("ODOO_HARNESS_WRITABLE_PATHS")
+    if raw is None or not raw.strip():
+        return None, None
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        return None, "Invalid ODOO_HARNESS_WRITABLE_PATHS."
+    if not isinstance(parsed, list) or not parsed:
+        return None, "Invalid ODOO_HARNESS_WRITABLE_PATHS."
+    clean: list[str] = []
+    for item in parsed:
+        if not isinstance(item, str) or not item.strip() or "\\" in item or ":" in item:
+            return None, "Invalid ODOO_HARNESS_WRITABLE_PATHS."
+        if item.startswith("/"):
+            return None, "Invalid ODOO_HARNESS_WRITABLE_PATHS."
+        parts = item.split("/")
+        if any(part in {"", ".", ".."} for part in parts):
+            return None, "Invalid ODOO_HARNESS_WRITABLE_PATHS."
+        clean.append("/".join(parts))
+    return clean, None
+
+
 def build_path_resource_attrs(raw_path: str, env: GuardEnv) -> tuple[dict[str, Any] | None, str | None]:
     """Classify a file path into Core Resource Cedar attributes or return deny reason."""
     repo_root, plugins, cfg, fsm_ctx = env.repo_root, env.plugins, env.cfg, env.fsm_ctx
     rel_posix, err = normalize_canonical_path(raw_path, repo_root)
     if err or rel_posix is None:
         return None, err or "Path rejected."
+    assigned_paths, assigned_err = _assigned_writable_paths()
+    if assigned_err is not None:
+        return None, assigned_err
 
     forbidden_globs = collect_forbidden_writes(cfg, plugins)
     is_trust_anchor = match_any_glob(rel_posix, forbidden_globs)
@@ -258,6 +286,11 @@ def build_path_resource_attrs(raw_path: str, env: GuardEnv) -> tuple[dict[str, A
         and (not allowed_paths or match_any_glob(rel_posix, allowed_paths))
         and not match_any_glob(rel_posix, [*exclude_paths, *forbidden_globs])
     )
+    if assigned_paths is not None:
+        in_write_scope = in_write_scope and any(
+            (rel_posix.casefold() + "/").startswith(p.casefold().rstrip("/") + "/")
+            for p in assigned_paths
+        )
     repro_globs = [str(g) for p in plugins for g in p.manifest.get("repro_test_globs", [])] or ["tests/test_bug_*.py"]
     sub_rel = rel_posix[len(unit_path) + 1 :] if unit_path and rel_posix.startswith(unit_path + "/") else rel_posix
     is_bug_repro = match_any_glob(sub_rel, repro_globs)

@@ -20,7 +20,7 @@ _COMMIT = re.compile(r"[0-9a-f]{40}")
 _TASK_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}")
 _SEGMENT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 _UNIT = re.compile(r"02_modules/(?:apps|custom)/[A-Za-z0-9_]+")
-SUPPORTED_ADAPTERS = frozenset({"codex"})
+SUPPORTED_ADAPTERS = frozenset({"codex", "agy"})
 
 
 class CodexScheduleHost(NamedTuple):
@@ -32,6 +32,7 @@ class MultiAdapterScheduleHost(NamedTuple):
     codex: Any | None
     opencode: Any | None
     code_search: Callable[[dict[str, str]], dict[str, Any]]
+    agy: Any | None = None
 
 
 def _path(raw: str) -> tuple[str, ...]:
@@ -70,6 +71,10 @@ def _task(row: Any) -> dict[str, Any]:
         raise ValueError("invalid dependencies")
     if not isinstance(row.get("adapter"), str):
         raise TypeError("invalid adapter")
+    if row["adapter"] == "agy" and {
+        "args", "command", "command_override", "env", "environment", "flags", "settings",
+    }.intersection(row):
+        raise ValueError("agy command or environment overrides are denied")
     if not isinstance(row.get("model"), str) or not row["model"]:
         raise ValueError("invalid model")
     if not isinstance(row.get("prompt"), str) or not row["prompt"]:
@@ -156,8 +161,9 @@ def plan_schedule(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def _git(root: Path, *args: str) -> str:
+    prefix = ["git", "-c", "core.longpaths=true"] if os.name == "nt" else ["git"]
     result = subprocess.run(
-        ["git", *args], cwd=root, check=True, capture_output=True, text=True, timeout=60,
+        [*prefix, *args], cwd=root, check=True, capture_output=True, text=True, timeout=60,
     )
     return result.stdout.strip()
 
@@ -180,9 +186,25 @@ def _accepted_result(result: Any, assignment: dict[str, Any], base: str) -> bool
         or result.get("target_unit") != assignment["target_unit"]
         or result.get("base_commit") != base
         or result.get("trusted_scoped_verify") != "PASS"
-        or not isinstance(result.get("worker_image_id"), str)
-        or not re.fullmatch(r"sha256:[0-9a-f]{64}", result["worker_image_id"])
     ):
+        return False
+    adapter = assignment["adapter"]
+    if adapter == "codex":
+        if not isinstance(result.get("worker_image_id"), str) or not re.fullmatch(
+            r"sha256:[0-9a-f]{64}", result["worker_image_id"],
+        ):
+            return False
+    elif adapter == "agy":
+        if (
+            result.get("agy_version") != "1.6.1"
+            or any(
+                not isinstance(result.get(field), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", result[field])
+                for field in ("hooks_sha256", "cedar_sha256")
+            )
+        ):
+            return False
+    else:
         return False
     changed = result.get("changed_files")
     if not isinstance(changed, list) or not changed or any(not isinstance(path, str) for path in changed):
@@ -335,13 +357,19 @@ def _collect_result(
             verified = False
         if verified:
             report["results"][task_id] = {"status": "ACCEPTED"}
-            report["merge_queue"].append({
+            entry = {
                 "task_id": task_id, "base_commit": report["base_commit"],
                 "changed_files": result["changed_files"],
                 "worktree_path": str(worktree),
                 "trusted_scoped_verify": "PASS", "adapter": assignment["adapter"],
-                "worker_image_id": result["worker_image_id"], "merge_owner": "human",
-            })
+                "merge_owner": "human",
+            }
+            if assignment["adapter"] == "codex":
+                entry["worker_image_id"] = result["worker_image_id"]
+            else:
+                for field in ("agy_version", "hooks_sha256", "cedar_sha256"):
+                    entry[field] = result[field]
+            report["merge_queue"].append(entry)
         else:
             report["results"][task_id] = {"status": "REJECTED", "reason": "unverified_handback"}
     report["merge_queue"].sort(key=lambda item: item["task_id"])
@@ -448,7 +476,7 @@ def run_multi_adapter_schedule(
     run_id: str,
     host: MultiAdapterScheduleHost,
 ) -> dict[str, Any]:
-    """Bind Codex and OpenCode trusted OCI peer runners to the two-peer scheduler."""
+    """Bind enabled trusted peer runners to the two-peer scheduler."""
     import run_peer
 
     def worker(worktree: Path, assignment: dict[str, Any]) -> dict[str, Any]:
@@ -459,9 +487,11 @@ def run_multi_adapter_schedule(
                 raise ValueError("codex host configuration missing")
             return run_peer.run_codex_peer(worktree, host.codex, payload, host.code_search)
         if adapter == "opencode":
-            if host.opencode is None:
-                raise ValueError("opencode host configuration missing")
-            return run_peer.run_opencode_peer(worktree, host.opencode, payload, host.code_search)
+            raise ValueError("adapter_disabled: opencode")
+        if adapter == "agy":
+            if host.agy is None:
+                raise ValueError("agy host configuration missing")
+            return run_peer.run_agy_peer(worktree, host.agy, payload, host.code_search)
         raise ValueError(f"unsupported adapter: {adapter}")
 
     return run_schedule(repo_root, request, run_id, worker)

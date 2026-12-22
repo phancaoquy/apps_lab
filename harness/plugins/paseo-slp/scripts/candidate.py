@@ -66,14 +66,32 @@ def _files(root: Path, unit: str) -> dict[str, bytes]:
     return files
 
 
-def run_scoped_verify(candidate: Path, target_unit: str) -> tuple[int, dict]:
+def run_scoped_verify(
+    candidate: Path, target_unit: str, *, tool_root: Path | None = None
+) -> tuple[int, dict]:
     """Run the trusted Harness CLI in the disposable candidate checkout."""
     if not re.fullmatch(r"[A-Za-z0-9_]+", target_unit):
         raise ValueError("invalid target unit")
+    env = None
+    if tool_root is not None:
+        trusted = tool_root.resolve(strict=True)
+        node_modules = trusted / "node_modules"
+        node_bin = node_modules / ".bin"
+        prettier = node_bin / ("prettier.cmd" if os.name == "nt" else "prettier")
+        if not node_bin.is_dir() or not prettier.is_file():
+            raise ValueError("trusted Node toolchain missing")
+        env = dict(os.environ)
+        env["PATH"] = str(node_bin) + os.pathsep + env.get("PATH", "")
+        env["NODE_PATH"] = str(node_modules)
     result = subprocess.run(
         ["uv", "run", "--offline", "odoo-harness", "verify", target_unit,
          "--scoped", "--fail-fast", "--format", "goal"],
-        cwd=candidate, check=False, capture_output=True, text=True, timeout=300,
+        cwd=candidate,
+        env=env,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=300,
     )
     try:
         proof = json.loads(result.stdout.strip().splitlines()[-1])

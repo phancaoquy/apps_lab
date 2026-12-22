@@ -687,6 +687,28 @@
       "created_utc": "2026-12-17T23:49:19+00:00",
       "updated_utc": "2026-12-21T06:50:19+00:00",
       "done_snapshot_hash": "73b354df62181eaf87572b6c9b95b090f33e37e4a8959fd90c903dba4a9df826"
+    },
+    {
+      "id": "T-027",
+      "module": null,
+      "title": "Verify registered consumer fleet checks (S3-FLEET-01)",
+      "status": "todo",
+      "ac_ids": [
+        "FLEET-AC-01",
+        "FLEET-AC-02",
+        "FLEET-AC-03",
+        "FLEET-AC-04",
+        "FLEET-AC-05",
+        "FLEET-AC-06",
+        "FLEET-AC-07",
+        "FLEET-AC-08"
+      ],
+      "blocked_by": [
+        "T-026"
+      ],
+      "issue_ref": null,
+      "created_utc": "2026-12-21T15:00:08+00:00",
+      "updated_utc": "2026-12-21T15:00:08+00:00"
     }
   ]
 }
