@@ -2,10 +2,10 @@
 
 ## Status & Scope
 
-- **Status:** Phase 0 executed on `chore/install-odoo-harness` (uncommitted, awaiting human review/commit; `gm_community` `main` untouched). Phase 1 inventory verified below and awaiting human classification decision.
+- **Status:** **Dropped / Out of Scope (2026-12-22)** per human decision (`gm_community` is an active dirty brownfield project). Restored cleanly to `main` (`18ce3176315ac3c50f623d9c0dbdaf9917593274`, only original untracked `node_modules/` and `uv.lock`; `.agents/rules/user-manual-authoring.md` preserved) and unregistered from `apps_lab`. Replaced by clean Odoo 19 Community consumer `C:\Users\caoqu\home\workspace\odoo19_clean_consumer` (`521b172`, sealed Harness `v51`).
 - **Source Harness baseline:** `apps_lab` `main` under sealed Harness `v51` (`50990af`, hash `1ce9921673c1`).
-- **Target consumer repository:** `C:\Users\caoqu\home\workspace\gm_community` (work strictly on `chore/install-odoo-harness`; `main` stays at `18ce3176315ac3c50f623d9c0dbdaf9917593274`).
-- **Relationship to `T-027`:** `T-027` (`S3-FLEET-01`) closed as reporting-only HITL-approved (`task:T-027 v1`, `94e3e1aa0ba8`). Live fleet execution and reporting are verified; consumer brownfield onboarding is tracked separately here.
+- **Historical target repository:** `C:\Users\caoqu\home\workspace\gm_community` (no longer registered in `.harness/projects.yaml`).
+- **Relationship to `T-027`:** `T-027` (`S3-FLEET-01`) closed as reporting-only HITL-approved (`task:T-027 v1`, `94e3e1aa0ba8`). Clean-consumer proof now lives in `odoo19_clean_consumer`.
 
 ## Observed Baseline & Phase 0 Execution (2026-12-22)
 
@@ -38,17 +38,9 @@
 4. Keep `node_modules/`, `uv.lock`, and unapproved generated files out of `main` until explicitly reviewed.
 5. Human-only actions remain strictly human-executed: `slp-fleet sync --apply`, branch merges, `odoo-harness approve`, and `git commit` / `git push`.
 
-## Phase 0: Branch Hygiene & Harness `v51` Sync (Executed, Awaiting Human Commit)
+## Phase 0: Branch Hygiene & Harness `v51` Sync (Rolled Back & Dropped)
 
-- **Objective:** Clear the `dirty_worktree` conflict and upgrade `chore/install-odoo-harness` from `v33`/`v34` to sealed `v51`.
-- **Actions completed (on `chore/install-odoo-harness`, uncommitted):**
-  1. Switched to `chore/install-odoo-harness` (`5174f5938`, which already ignores `node_modules/` and `uv.lock`; `main` untouched).
-  2. Narrowed `.gitignore` from `.agents/` to `.agents/skills/` so runtime-projected skills stay ignored while `.agents/hooks.json` can be tracked cleanly.
-  3. Confirmed Python `3.12.12` (`uv sync --python 3.12`), `sync-skills` (`projected=26`), `eslint`/`prettier`, and `check-memory` `PASS`.
-  4. Enabled `core.longpaths true` in `gm_community`'s local Git config.
-  5. Ran `uv run odoo-harness update C:\Users\caoqu\home\workspace\gm_community` (`added=6, updated=13, unchanged=149, conflicts=148`: `144` pure CRLF-vs-LF + `4` real `pre_tool_guard/` updates).
-- **Pending human actions to close Phase 0:**
-  1. Apply the 4 real `pre_tool_guard/` incoming files from `.harness-core/incoming/` (`__init__.py`, `attr_dispatch.py`, `path_scope.py`, `run_command_parser.py`), remove `.harness-core/incoming/` (after verifying the other `144` are CRLF-only), review `git diff`, and commit on `chore/install-odoo-harness`.
+- **Rollback outcome (2026-12-22):** Per human scope reduction, Phase 0 edits on `chore/install-odoo-harness` were reverted cleanly (including the 7 untracked files added by `update` and `apps_lab_harness.egg-info/`), `gm_community` was switched back to `main` (`18ce31763`), and `gm_community` was removed from `apps_lab` via `odoo-harness project remove gm_community`. All historical findings below remain as archived reference only.
 
 ## Phase 1: Human-Reviewed Addon Inventory (Verified Breakdown)
 
