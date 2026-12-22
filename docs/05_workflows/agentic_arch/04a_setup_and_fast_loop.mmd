@@ -28,7 +28,9 @@ sequenceDiagram
     FSM->>Lock : guard-freeze + skill projection
     Lock-->>FSM : exit 0
     FSM->>Kernel : QAReview pre_tdd (AADR01_WAIT_APPROVAL)
-    Kernel-->>FSM : PASS -> HITL-1 locked
+    Note over Kernel: Use native isolated reviewers or a configured isolated runner
+    Note over Kernel: With no isolated reviewer, provide a packet and keep QA pending
+    Kernel-->>FSM : QA PASS permits human HITL-1 approval
     FSM->>Lock : design gate + verify deps + baseline B
     opt work_kind == bugfix (AADR04_DEBUG_GATE)
         Worker->>Kernel : write repro + debug repro

@@ -208,6 +208,8 @@ harness/
 - [ ] **AC-07**: Given `odoo-stack` disabled in a generic non-Odoo test repo via `odoo-harness install <dir> --plugins dev-pipeline`, then Core + enabled plugins execute Branch A (`SKIP` AADR-02/03, merge-only `M`) cleanly without importing Odoo modules or requiring `docs release`.
 - [ ] **AC-12**: Given `harness/core/` and `harness/plugins/` finalized at `T-009`, `P-TLA` + `P-CEDAR` + `P-Z3` `--mode arch` re-verify the full 17-schema active configuration (`ui_tier × required_bump`), populated `plugin.json` manifests, `odoo_stack.cedar`, and real `fsm_trace.jsonl` before sealing Milestone Lock `M2` (`HARNESS_LOCK.sha256` with `locked_prefixes[]`), and Worker attempts to write inside `harness/` are denied by `PreToolUse` (`decision: deny`).
 
+**AC-12 evidence binding.** Before human M2 sealing, bind the formal results, their input hashes, enabled plugin manifests, active schema inventory, and accepted public-CLI trace evidence to the approval record. Validate each trace as a single task sequence with matching adjacent states and the required endpoints. The strict lock check verifies file integrity. The bound evidence records which architecture and lifecycle checks ran for that version.
+
 ## 5. Approach (Vertical Slices — `T-000`/`T-020` Foundation + `T-009` Completion + `T-019` Deferred S3)
 
 | # | Slice | Task | AC |

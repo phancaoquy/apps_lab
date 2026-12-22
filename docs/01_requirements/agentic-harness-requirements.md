@@ -2,7 +2,7 @@
 
 - **Document Version:** `2.3-AADR`
 - **Status:** `READY_FOR_FREEZE_REVIEW` (Pending Human Review & Approval to freeze Architecture & execute `T-000` Foundation + Phase 0 `AADR-00` -> `AADR-10` Skill Hardening)
-- **Authoritative References:** [`docs/WORKFLOW.md`](../WORKFLOW.md), [`harness/config.yaml`](../../harness/config.yaml) *(Historical pre-AADR-09/10 baseline: [`docs/STAGE1_REQUIREMENTS_AC.md`](../STAGE1_REQUIREMENTS_AC.md))*
+- **Authoritative References:** [`docs/WORKFLOW.md`](../WORKFLOW.md), [`harness/config.yaml`](../../harness/config.yaml)
 - **Release Goal:** Acquire **`T-000` Foundation** + **Phase 0 (`AADR-00` Formal Verifier Layer `T-011..T-013`)** + **Pre-Phase C Skill Governance (`T-016`)** first, then execute **S1 + S2 (`AADR-01..10`)** as a hardened, stack-agnostic foundation ready to scale to **S3 (Multi-Agentic + SLP + Paseo, deferred `T-019`)**
 
 ---

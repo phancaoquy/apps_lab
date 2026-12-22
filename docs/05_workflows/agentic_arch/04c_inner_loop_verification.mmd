@@ -46,6 +46,7 @@ sequenceDiagram
     end
 
     FSM->>Kernel : QAReview post_code
+    Note over Kernel: Apply the same host selection and validate evidence against the proof
     alt BLOCKED
         Kernel-->>FSM : reset W -> AADR04
     else PASS

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "records": [
+    {
+      "id": "0001",
+      "slug": "prior-knowledge-aadr-and-guides-vs-sensors",
+      "title": "Prior Understanding: AADR-01..08, RO Core Boundary, and Skill (Guide) vs. Hook (Sensor)",
+      "status": "active",
+      "topics": [
+        "AADR-01..08",
+        "AADR-02",
+        "AADR-08",
+        "XML-LAYOUT-001..010",
+        "RO Core Boundary (01_base/)",
+        "Skill (Guide) vs. Hook (Sensor)",
+        "P = 1.0 determinism"
+      ],
+      "summary": "The learner actively designed and reviewed AADR-02 (XML-LAYOUT-001..010 + 2-tier design extractor), AADR-08 (module technical docs + dual baseline), and the Skill + Hook enforcement model (odoo-ui-design + PreToolUse/PostToolUse), demonstrating solid command of RO (01_base/) boundaries and P = 1.0 determinism.",
+      "implications": [
+        "Skip introductory linter/git-hook basics.",
+        "Keep Lesson 0002+ focused on system-wide 3-layer trust architecture, Thin FSM orchestration, SHA-256 contract lineage (05_contract_lineage_erd.mmd), and scaling to S3 (Multi-Agentic + Graph Engineering + Paseo/SLP)."
+      ]
+    }
+  ]
+}

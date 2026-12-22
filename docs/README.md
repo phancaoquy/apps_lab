@@ -21,7 +21,10 @@
 | `03` Architecture Decision Records | [`docs/03_adr/`](03_adr/README.md) | Consumer workspace |
 | `04` Active & completed execution plans | [`docs/04_plans/`](04_plans/README.md) | Consumer workspace |
 | `05` Workflows & operational runbooks | [`docs/05_workflows/`](05_workflows/README.md) | Consumer workspace |
-| `06` Project state, tasks & approval ledger | `docs/06_project/` (`features.json`, `tasks.json`, `timeline.jsonl`, `approvals.jsonl`) | State Engine |
+| `06` Project state, tasks & approval ledger | [`docs/06_project/`](06_project/README.md) (`features.json`, `tasks.json`, `timeline.jsonl`, `approvals.jsonl`) | State Engine |
+| Reusable documentation patterns | [`docs/patterns/`](patterns/README.md) | Harness Core |
+| Plan & experiment templates | [`docs/templates/`](templates/README.md) | Harness Core |
+| Harness freeze audit spec & ledger (archived) | [`docs/04_plans/completed/HARNESS_FREEZE_AUDIT_SPEC.md`](04_plans/completed/HARNESS_FREEZE_AUDIT_SPEC.md) | Harness Core |
 | Domain glossary | [`docs/GLOSSARY.md`](GLOSSARY.md) | Consumer workspace |
 | Harness static/runtime tools & CLI | `harness/` (`cli.py`, `checks/`, `hooks/`, `standards/`, `projects.py`, `search_index.py`, `context_packer.py`, `installer.py`) | Harness Core |
 | Safe installer & manifest | [`scripts/harness-install-files.txt`](../scripts/harness-install-files.txt), [`scripts/install-harness.ps1`](../scripts/install-harness.ps1), [`scripts/install-harness.sh`](../scripts/install-harness.sh) | Harness Core |

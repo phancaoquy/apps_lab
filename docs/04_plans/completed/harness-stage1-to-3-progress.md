@@ -2,7 +2,7 @@
 
 - **Updated:** 2026-12-08
 - **Target:** Closure review for **Stage 1** before transitioning to **Stage 2 (Runtime & Harden)** and **Stage 3 (Multi-Agent / Paseo Orchestration)**
-- **Authority References:** [`docs/README.md`](../../README.md), [`docs/WORKFLOW.md`](../../WORKFLOW.md), [`docs/HARNESS_FREEZE_AUDIT_SPEC.md`](../../HARNESS_FREEZE_AUDIT_SPEC.md), [`harness/config.yaml`](../../../harness/config.yaml)
+- **Authority References:** [`docs/README.md`](../../README.md), [`docs/WORKFLOW.md`](../../WORKFLOW.md), [`HARNESS_FREEZE_AUDIT_SPEC.md`](HARNESS_FREEZE_AUDIT_SPEC.md), [`harness/config.yaml`](../../../harness/config.yaml)
 
 ---
 
@@ -31,7 +31,7 @@
 - [x] **Reference Crawler & Probe (`sync-standards`)**: Crawls official Odoo docs + OCA standards and probes `01_base` core APIs (`odoo/orm/*.py`, `odoo/http.py`, `ir_cron.py`, `res_users.py`, `addons/web/`) to update deterministic profiles, `config.yaml`, and `.pylintrc-mandatory` ([`sync.py`](../../../harness/standards/sync.py)).
 
 ### C. Deterministic Static Gates (`verify`, `lint`, `check-loc`, `premerge`)
-- [x] **Toolchains**: Ruff (complexity `<=10`, args `<=4`, branches `<=10`, statements `<=35`, `TID251`, `S`), `pylint-odoo` (`.pylintrc-mandatory`), `oca-checks-odoo-module` (`0.2.30` with `FIXIT_ODOO_VERSION`), `oca-checks-po`, `odl` (`odoo-linter` inner-loop in `PostToolUse`), Prettier, ESLint v9 (version-aware via `ODOO_VERSION`, `@odoo/hoot` + `odoo-module` tag) — xem [lint-toolchain-changelog.md](lint-toolchain-changelog.md).
+- [x] **Toolchains**: Ruff (complexity `<=10`, args `<=4`, branches `<=10`, statements `<=35`, `TID251`, `S`), `pylint-odoo` (`.pylintrc-mandatory`), `oca-checks-odoo-module` (`0.2.30` with `FIXIT_ODOO_VERSION`), `oca-checks-po`, `odl` (`odoo-linter` inner-loop in `PostToolUse`), Prettier, ESLint v9 (version-aware via `ODOO_VERSION`, `@odoo/hoot` + `odoo-module` tag) — xem [lint-toolchain-changelog.md](../active/lint-toolchain-changelog.md).
 - [x] **43+ Structural Rules (`odoo19_structural.py`) + 18 Code Org/LOC Rules (`code_org.py`, `loc_budget.py`)**:
   - Security & Multi-Company: `ODOO19-SEC-001..005`, `ODOO19-MC-001..003`.
   - XML / Views / QWeb / OWL: `ODOO19-XML-001..011` (`<tree>`, `view_mode=tree`, `numbercall`, XML `groups_id`, `t-esc`, `t-raw`, `attrs`/`states`, cross-module XML IDs), `ODOO19-OWL-001` (`t-key` required in `t-foreach`), `ODOO19-ASSET-001` (`web.assets_qunit`).
