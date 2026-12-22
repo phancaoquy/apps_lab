@@ -14,7 +14,6 @@
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-22T06:42:26` **[verify_stage1]** (c0845bf): anniversary_remind: verify_stage1 PASS (status=stage1_passed)
 - `2026-12-22T06:44:23` **[decision]** (c0845bf): Unsealed harness v46 by @phancaoquy: Delegate verify-changed and scaffold BA lock checks to AADR-01 approval_lock.json and make verify-changed read-only under PRE_COMMIT=1 (v46)
 - `2026-12-22T06:55:46` **[milestone]** (c0845bf): Fixed verify-changed and scaffold BA lock delegation to AADR-01 approval_lock.json and made verify-changed read-only under PRE_COMMIT=1 (v46); live PRE_COMMIT=1 verify-changed on anniversary_remind PASS with zero state mutation and fresh M3 3/3 PROVED.
 - `2026-12-22T06:57:27` **[approval]** (c0845bf): Approved harness:harness v47 by @phancaoquy (be974dc36e93)
@@ -24,3 +23,4 @@
 - `2026-12-22T07:58:12` **[approval]** (04166e9): Approved harness:harness v49 by @phancaoquy (f23f60761746)
 - `2026-12-22T08:18:38` **[decision]** (6ecee16): Unsealed harness v50 by @phancaoquy: Fix CI Stage 1 ubuntu-latest toolchain/sync-skills, Linux path_scope case-folding guard, and cross-platform tests (v50)
 - `2026-12-22T08:32:03` **[approval]** (6ecee16): Approved harness:harness v51 by @phancaoquy (1ce9921673c1)
+- `2026-12-22T08:45:09` **[milestone]** (50990af): GitHub Actions CI Stage 1 run 51012008740 on sealed Harness v51 (50990af) PASSED in 5m49s: cedar 4.15.0 and tla2tools v1.8.0 cached/verified, sync-skills projected=26, premerge 8/8 PASS (incl. full 3-verifier verify-arch), and reconcile_skills --require-sources PASS (9 files, 0 issues).
