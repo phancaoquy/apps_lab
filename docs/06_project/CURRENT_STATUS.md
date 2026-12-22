@@ -4,7 +4,7 @@
 
 ## Summary
 
-- Tracked features: **4**
+- Tracked features: **3**
 - Tasks completed: **33/33**
 - Architecture Decision Records: **16**
 
@@ -14,13 +14,13 @@
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-22T04:46:43` **[approval]** (0117322): Approved harness:harness v43 by @phancaoquy (e27e319673d4)
-- `2026-12-22T04:55:56` **[decision]** (a2d6238): Unsealed harness v44 by @phancaoquy: Open sealed interactive Agy coordinator, subagent spawning, non-frozen docs, and non-approve CLI while keeping worker, FSM, frozen assets, and human-only gates strict (v44)
-- `2026-12-22T05:10:25` **[milestone]** (a2d6238): Expanded sealed interactive coordinator and subagent guardrails (v44) while keeping worker/FSM Core Cedar, frozen assets, and human-only gates strict; live AGY-AC-03 subagent_spawn+coordinator_tool deny PASS and fresh M3 3/3 PROVED.
-- `2026-12-22T05:13:45` **[approval]** (a2d6238): Approved harness:harness v45 by @phancaoquy (1ee613474445)
-- `2026-12-22T05:21:28` **[milestone]** (2da5cd0): Synced Stage 3 status and plan docs to sealed Harness v43 (a2d6238, ADR-0016 v1) and v45 (2da5cd0, interactive Agy subagent/CLI guardrails verified live with research subagent); prepared T-027 and T-019 human review dossier.
 - `2026-12-22T06:16:13` **[task_started]** (2da5cd0): Started T-027: Verify registered consumer fleet checks (S3-FLEET-01)
 - `2026-12-22T06:16:14` **[task_done]** (2da5cd0): Completed T-027: Verify registered consumer fleet checks (S3-FLEET-01)
 - `2026-12-22T06:16:16` **[approval]** (2da5cd0): Approved task:T-027 v1 by @phancaoquy (94e3e1aa0ba8)
 - `2026-12-22T06:25:38` **[verify_stage1]** (7d152ed): anniversary_remind: verify_stage1 PASS (status=stage1_passed)
 - `2026-12-22T06:25:39` **[verify_stage1]** (7d152ed): gm_account: verify_stage1 FAIL (status=in_progress)
+- `2026-12-22T06:41:35` **[verify_stage1]** (c0845bf): anniversary_remind: verify_stage1 PASS (status=stage1_passed)
+- `2026-12-22T06:42:26` **[verify_stage1]** (c0845bf): anniversary_remind: verify_stage1 PASS (status=stage1_passed)
+- `2026-12-22T06:44:23` **[decision]** (c0845bf): Unsealed harness v46 by @phancaoquy: Delegate verify-changed and scaffold BA lock checks to AADR-01 approval_lock.json and make verify-changed read-only under PRE_COMMIT=1 (v46)
+- `2026-12-22T06:55:46` **[milestone]** (c0845bf): Fixed verify-changed and scaffold BA lock delegation to AADR-01 approval_lock.json and made verify-changed read-only under PRE_COMMIT=1 (v46); live PRE_COMMIT=1 verify-changed on anniversary_remind PASS with zero state mutation and fresh M3 3/3 PROVED.
+- `2026-12-22T06:57:27` **[approval]** (c0845bf): Approved harness:harness v47 by @phancaoquy (be974dc36e93)

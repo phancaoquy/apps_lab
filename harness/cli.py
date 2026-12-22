@@ -314,11 +314,24 @@ def _cmd_scaffold(args: argparse.Namespace) -> int:
     root = get_repo_root()
     odoo_ver = get_effective_odoo_version(root)
     kind = getattr(args, "kind", None)
-    ba_violations = check_ba_gate(args.name, root, require_lock=True, kind=kind)
-    if any(v.severity == "ERROR" for v in ba_violations):
-        for item in ba_violations:
-            print(item.format_line(), file=sys.stderr)
-        return 1
+    aadr01 = _collect_aadr01_plugin_violations(root, args.name, require_lock=True)
+    if aadr01 is not None:
+        aadr01_viols, worst_rc = aadr01
+        if aadr01_viols or worst_rc != 0:
+            for item in aadr01_viols:
+                print(_format_aadr01_violation(item), file=sys.stderr)
+            if not aadr01_viols:
+                print(
+                    f"{args.name}: AADR-01 BA gate failed (exit {worst_rc})",
+                    file=sys.stderr,
+                )
+            return worst_rc or 1
+    else:
+        ba_violations = check_ba_gate(args.name, root, require_lock=True, kind=kind)
+        if any(v.severity == "ERROR" for v in ba_violations):
+            for item in ba_violations:
+                print(item.format_line(), file=sys.stderr)
+            return 1
 
     if getattr(args, "dry_run", False):
         target_dir = root / "02_modules" / args.tier / args.name
@@ -697,13 +710,31 @@ def _cmd_context(args: argparse.Namespace) -> int:
     return 0
 
 
-def _run_aadr01_plugin_check(root: Path, args: argparse.Namespace, *, task_id: str | None = None) -> int | None:
+def _format_aadr01_violation(violation: dict[str, object]) -> str:
+    return (
+        f"{violation.get('path')}:{violation.get('line', 1)}: "
+        f"[ERROR:{violation.get('rule_id')}] {violation.get('message')}"
+    )
+
+
+def _collect_aadr01_plugin_violations(
+    root: Path,
+    module_name: str,
+    *,
+    require_lock: bool = True,
+    task_id: str | None = None,
+) -> tuple[list[dict[str, object]], int] | None:
     from harness.core.fsm.store import StateStore
 
-    task = StateStore.from_repo(root).get_task(task_id) if task_id else StateStore.from_repo(root).find_task_for_unit(args.module_name)
-    effective_root = (root / str(task["worktree_path"])).resolve() if task and task.get("worktree_path") else root
+    store = StateStore.from_repo(root)
+    task = store.get_task(task_id) if task_id else store.find_task_for_unit(module_name)
+    effective_root = (
+        (root / str(task["worktree_path"])).resolve()
+        if task and task.get("worktree_path")
+        else root
+    )
     active_task_id = str(task["task_id"]) if task else None
-    ac_path = effective_root / "docs" / "02_specs" / args.module_name / "ac_contract.json"
+    ac_path = effective_root / "docs" / "02_specs" / module_name / "ac_contract.json"
     if not ac_path.is_file():
         return None
     import importlib.util
@@ -720,30 +751,45 @@ def _run_aadr01_plugin_check(root: Path, args: argparse.Namespace, *, task_id: s
     for h in handlers:
         pdir = pmap[h.plugin_id].plugin_dir
         rel_file, fn_name = h.entrypoint.split(":", 1)
-        spec = importlib.util.spec_from_file_location(f"aadr01_{h.plugin_id}", (pdir / rel_file).resolve())
+        spec = importlib.util.spec_from_file_location(
+            f"aadr01_{h.plugin_id}", (pdir / rel_file).resolve()
+        )
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         res = getattr(mod, fn_name)(
             {
                 "repo_root": str(effective_root),
-                "unit": args.module_name,
-                "target_unit": args.module_name,
+                "unit": module_name,
+                "target_unit": module_name,
                 "active_task_id": active_task_id,
                 "task_id": active_task_id,
-                "require_lock": not args.no_lock,
+                "require_lock": require_lock,
             }
         )
         all_viols.extend(res.get("violations") or [])
         rc = int(res.get("exit_code", 0))
         if rc != 0:
             worst_rc = rc if worst_rc == 0 else min(worst_rc, rc)
+    return all_viols, worst_rc
+
+
+def _run_aadr01_plugin_check(root: Path, args: argparse.Namespace, *, task_id: str | None = None) -> int | None:
+    collected = _collect_aadr01_plugin_violations(
+        root,
+        args.module_name,
+        require_lock=not args.no_lock,
+        task_id=task_id,
+    )
+    if collected is None:
+        return None
+    all_viols, worst_rc = collected
     ok = worst_rc == 0 and not all_viols
     payload = {"module": args.module_name, "passed": ok, "violations": all_viols}
     if getattr(args, "json_output", False):
         print(json.dumps(payload, indent=2, sort_keys=True))
     else:
         for v in all_viols:
-            print(f"{v.get('path')}:{v.get('line', 1)}: [ERROR:{v.get('rule_id')}] {v.get('message')}")
+            print(_format_aadr01_violation(v))
         if ok:
             print(f"[PASS] aadr01-ba-gate for {args.module_name!r}")
     return 0 if ok else (worst_rc or 1)
@@ -1336,6 +1382,11 @@ def _cmd_verify_changed(args: argparse.Namespace) -> int:
     fmt = getattr(args, "output_format", "text")
     fail_fast = bool(getattr(args, "fail_fast", False)) or fmt == "goal"
     scoped = bool(getattr(args, "scoped", False))
+    read_only = (
+        os.environ.get("PRE_COMMIT") == "1"
+        or os.environ.get("ODOO_HARNESS_AGENT") == "1"
+        or bool(getattr(args, "read_only", False))
+    )
     specs_root = get_specs_dir(root)
     verified_mods: list[str] = []
     for addon_dir in changed_addons:
@@ -1346,9 +1397,19 @@ def _cmd_verify_changed(args: argparse.Namespace) -> int:
                 if v.severity == "ERROR":
                     failures.append(v.format_line())
         if (specs_root / mod).is_dir() or (specs_root / f"{mod}.md").is_file():
-            for v in check_ba_gate(mod, root, require_lock=True):
-                if v.severity == "ERROR":
-                    failures.append(v.format_line())
+            aadr01 = _collect_aadr01_plugin_violations(root, mod, require_lock=True)
+            if aadr01 is not None:
+                aadr01_viols, worst_rc = aadr01
+                for v in aadr01_viols:
+                    failures.append(_format_aadr01_violation(v))
+                if worst_rc != 0 and not aadr01_viols:
+                    failures.append(
+                        f"{mod}: AADR-01 BA gate failed (exit {worst_rc})"
+                    )
+            else:
+                for v in check_ba_gate(mod, root, require_lock=True):
+                    if v.severity == "ERROR":
+                        failures.append(v.format_line())
         rc = _verify_single_module(
             mod,
             addon_dir,
@@ -1356,6 +1417,7 @@ def _cmd_verify_changed(args: argparse.Namespace) -> int:
             root=root,
             fail_fast=fail_fast,
             scoped=scoped,
+            read_only=read_only,
             output_format=fmt if fmt != "goal" else "text",
         )
         if rc != 0:
@@ -1909,6 +1971,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_vc.add_argument("--dry-run", action="store_true", help="Show changed modules without executing")
     p_vc.add_argument("--fail-fast", action="store_true", help="Short-circuit on first failing gate")
     p_vc.add_argument("--scoped", action="store_true", help="Scope static gates using impact_graph")
+    p_vc.add_argument(
+        "--read-only",
+        action="store_true",
+        help="Skip writing evidence, features.json, and timeline.jsonl",
+    )
     p_vc.add_argument(
         "--format",
         dest="output_format",

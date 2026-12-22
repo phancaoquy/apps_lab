@@ -1,7 +1,7 @@
 # approved_by: phancaoquy
-# approved_at_utc: 2026-12-22T05:13:45+00:00
-# version: 45
-# bundle_sha256: 1ee613474445404de5f512a62c0db265a2479ad4ec5df224b3e072aff1db7631
+# approved_at_utc: 2026-12-22T06:57:27+00:00
+# version: 47
+# bundle_sha256: be974dc36e933edf6dd9e9f199a53b6a5abc0b6db24df6a83b41848878e100c0
 fbf24b9311ea454dbec74537c77e694732d7e602722cf34ab12efa0cf36bbe6e  .agents/hooks.json
 ced5534ac65ccbc742591f94bf6d6e8c7a8ff5bb34fe8a43635194bbe4a91a76  .github/allowed_signers
 6379127456f0c40beffbc6e30311f5e6e8e6847a833734e6cc5fa749af0592ec  .github/workflows/cd-deploy.yml
@@ -55,7 +55,7 @@ f3c731401ca0d52438f15b3d81c205ae85dd4528ab0a1e64822f4464a4db9d98  harness/checks
 778263e345ea6c55f98bac70f7b9a03f94896bfb67e966625b82fc616b903fd4  harness/checks/spec_check.py
 d10ada70abfd5cd16f7d13d114ac971e6053cf026fb596c4be0832f35b759645  harness/checks/state_check.py
 7510bf294cbd5045e74242d17de95e50e101f95b83089e7c93ee70dd440b6b8d  harness/checks/state_output.py
-76e71232d4b23985f3dd72cc410cd06a476aa5aba238c1c480619d7596b31fb2  harness/cli.py
+3f9834580222cc86dd6bd5771713e0d0849f47400f61e578fe50b29689074d16  harness/cli.py
 2ad9badceee0c4d697b96660a48246f7235419c082bfe8b9eee4def88b7d9b84  harness/config.py
 bf91d9b0a039f1a0eddff52d8a1d27ce7a28ed822bf45d3f543899c690550c15  harness/config.yaml
 05d788bc6ca89d49f5bbbe4806aeeabb6785079a66a2258baab70b6934d54482  harness/context_packer.py
