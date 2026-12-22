@@ -1,0 +1,35 @@
+# Build only after s3-dsh-manifest.json records the resolved Node RepoDigest.
+ARG BASE_REPO_DIGEST
+FROM ${BASE_REPO_DIGEST}
+
+ARG BASE_REPO_DIGEST
+ARG WORKER_CLI_SPEC=@deepseek-ai/dsh@0.2.2-rc.5
+ARG WORKER_CLI_INTEGRITY=sha512-cNbp12tLYLUTXaVli7zwwMjzmmEVCD1PRldg4oKtXM4+lFYckcaliMS2PU/FoThB4iAN/fKOSID0nrtRZU4Gjw==
+LABEL org.apps_lab.t019.base_repo_digest="${BASE_REPO_DIGEST}" \
+      org.apps_lab.t019.worker_cli="${WORKER_CLI_SPEC}" \
+      org.apps_lab.t019.worker_cli_integrity="${WORKER_CLI_INTEGRITY}" \
+      org.apps_lab.t019.adapter="dsh"
+
+RUN test "$WORKER_CLI_SPEC" = '@deepseek-ai/dsh@0.2.2-rc.5' \
+    && printf '%s\n' "$BASE_REPO_DIGEST" | grep -Eq '^node@sha256:[a-f0-9]{64}$' \
+    && test "$WORKER_CLI_INTEGRITY" = 'sha512-cNbp12tLYLUTXaVli7zwwMjzmmEVCD1PRldg4oKtXM4+lFYckcaliMS2PU/FoThB4iAN/fKOSID0nrtRZU4Gjw==' \
+    && node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major < 24 || (major === 24 && minor < 9)) process.exit(1)' \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends python3 ca-certificates openssl \
+    && mkdir -p /tmp/dsh-package \
+    && npm pack --ignore-scripts --pack-destination /tmp/dsh-package "$WORKER_CLI_SPEC" \
+    && package_file="$(find /tmp/dsh-package -maxdepth 1 -type f -name '*.tgz' -print -quit)" \
+    && actual_integrity="sha512-$(openssl dgst -sha512 -binary "$package_file" | openssl base64 -A)" \
+    && test "$actual_integrity" = "$WORKER_CLI_INTEGRITY" \
+    && npm install --global --ignore-scripts "$package_file" \
+    && dsh --version | grep -Fx '0.2.2-rc.5' \
+    && ! command -v git \
+    && rm -rf /tmp/dsh-package /var/lib/apt/lists/* /root/.npm
+
+COPY bridge_dsh.py /opt/s3/bridge_dsh.py
+RUN printf '#!/bin/sh\nexec python3 /opt/s3/bridge_dsh.py --code-search "$@"\n' > /usr/local/bin/s3-code-search \
+    && chmod 755 /usr/local/bin/s3-code-search
+
+USER 1000:1000
+WORKDIR /workspace
+ENTRYPOINT ["python3", "/opt/s3/bridge_dsh.py"]

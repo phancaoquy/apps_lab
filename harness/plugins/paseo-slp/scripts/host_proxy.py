@@ -25,11 +25,14 @@ from urllib.parse import urlsplit
 MAX_FRAME_BYTES = 1_048_576
 STREAM_READ_TIMEOUT_SECONDS = 120
 CODEX_SESSION_ENDPOINT = "https://chatgpt.com/backend-api/codex/responses"
+DEEPSEEK_MESSAGES_ENDPOINT = "https://api.deepseek.com/anthropic/v1/messages"
+DEEPSEEK_SENTINEL_KEY = "s3-dsh-inert-sentinel-do-not-forward"
 API_KEY_ENDPOINTS = frozenset(
     {
         "https://api.openai.com/v1/responses",
         "https://api.openai.com/v1/chat/completions",
         "https://openrouter.ai/api/v1/chat/completions",
+        DEEPSEEK_MESSAGES_ENDPOINT,
     }
 )
 Forward = Callable[[str, dict[str, str], str], tuple[int, str]]
@@ -105,6 +108,11 @@ class ProxyPolicy:
             raise ValueError("Codex session endpoint mismatch")
         if isinstance(credentials, str) and endpoint not in API_KEY_ENDPOINTS:
             raise ValueError("API-key endpoint is outside the allowlist")
+        if (
+            endpoint == DEEPSEEK_MESSAGES_ENDPOINT
+            and credentials == DEEPSEEK_SENTINEL_KEY
+        ):
+            raise ValueError("inert sentinel cannot be a host credential")
         self.endpoint = endpoint
         self._api_key = credentials if isinstance(credentials, str) else None
         self._auth_headers = credentials if callable(credentials) else None
@@ -134,7 +142,7 @@ class ProxyPolicy:
             addresses = (resolve or self._resolve)(self.host)
             if not addresses or any(not ipaddress.ip_address(ip).is_global for ip in addresses):
                 return _forbidden()
-            safe_headers = self._host_headers()
+            safe_headers = self._host_headers(streaming=False)
             if forward is forward_https:
                 status, response_body = forward_https(self.endpoint, safe_headers, body, addresses=addresses)
             else:
@@ -146,8 +154,8 @@ class ProxyPolicy:
             response_bytes = len(response_body.encode("utf-8"))
             if response_bytes > self._limits.max_response_bytes or not self._consume_bytes(response_bytes):
                 return {"status": 502, "body": "provider response too large"}
-            token = safe_headers["Authorization"].removeprefix("Bearer ")
-            return {"status": status, "body": response_body.replace(token, "[REDACTED]")}
+            secrets = self._redaction_secrets(safe_headers)
+            return {"status": status, "body": self._redact_text(response_body, secrets)}
         except (OSError, ValueError, TypeError, ssl.SSLError):
             return {"status": 502, "body": "provider unavailable"}
 
@@ -164,7 +172,7 @@ class ProxyPolicy:
             if not addresses or any(not ipaddress.ip_address(ip).is_global for ip in addresses):
                 emit(_forbidden())
                 return
-            headers = self._host_headers()
+            headers = self._host_headers(streaming=True)
             if forward is forward_https_stream:
                 status, chunks = forward_https_stream(self.endpoint, headers, request["body"], addresses=addresses)
             else:
@@ -174,8 +182,10 @@ class ProxyPolicy:
                 return
             emit({"status": status, "stream": True})
             started = True
-            token = headers["Authorization"].removeprefix("Bearer ").encode()
-            self._emit_chunks(chunks, token, emit)
+            secrets = tuple(
+                secret.encode() for secret in self._redaction_secrets(headers)
+            )
+            self._emit_chunks(chunks, secrets, emit)
             emit({"done": True})
         except (BrokenPipeError, ConnectionResetError):
             return
@@ -195,7 +205,12 @@ class ProxyPolicy:
             return {"status": 429, "body": "peer request cap reached"}
         return None
 
-    def _emit_chunks(self, chunks: Iterable[bytes], token: bytes, emit: Callable[[dict[str, Any]], None]) -> None:
+    def _emit_chunks(
+        self,
+        chunks: Iterable[bytes],
+        secrets: tuple[bytes, ...],
+        emit: Callable[[dict[str, Any]], None],
+    ) -> None:
         pending = b""
         response_bytes = 0
         for chunk in chunks:
@@ -205,17 +220,48 @@ class ProxyPolicy:
             if response_bytes > self._limits.max_response_bytes or not self._consume_bytes(len(chunk)):
                 raise ValueError("provider response too large")
             pending += chunk
-            hold = max((size for size in range(1, min(len(token), len(pending) + 1)) if pending.endswith(token[:size])), default=0)
+            hold = max(
+                (
+                    size
+                    for token in secrets
+                    for size in range(1, min(len(token), len(pending) + 1))
+                    if pending.endswith(token[:size])
+                ),
+                default=0,
+            )
             safe = pending[:-hold] if hold else pending
-            safe = safe.replace(token, b"[REDACTED]")
+            for token in secrets:
+                safe = safe.replace(token, b"[REDACTED]")
             pending = pending[-hold:] if hold else b""
             if safe:
                 emit({"chunk_b64": base64.b64encode(safe).decode("ascii")})
         if pending:
+            for token in secrets:
+                pending = pending.replace(token, b"[REDACTED]")
             emit({"chunk_b64": base64.b64encode(pending).decode("ascii")})
 
-    def _host_headers(self) -> dict[str, str]:
+    def _redaction_secrets(self, headers: dict[str, str]) -> tuple[str, ...]:
+        if self.endpoint == DEEPSEEK_MESSAGES_ENDPOINT:
+            return (headers["x-api-key"], DEEPSEEK_SENTINEL_KEY)
+        return (headers["Authorization"].removeprefix("Bearer "),)
+
+    @staticmethod
+    def _redact_text(body: str, secrets: tuple[str, ...]) -> str:
+        for secret in secrets:
+            body = body.replace(secret, "[REDACTED]")
+        return body
+
+    def _host_headers(self, *, streaming: bool = False) -> dict[str, str]:
         if self._auth_headers is None:
+            if self.endpoint == DEEPSEEK_MESSAGES_ENDPOINT:
+                if self._api_key == DEEPSEEK_SENTINEL_KEY:
+                    raise ValueError("inert sentinel cannot be a host credential")
+                return {
+                    "x-api-key": self._api_key,
+                    "anthropic-version": "2023-06-01",
+                    "Content-Type": "application/json",
+                    "Accept": "text/event-stream" if streaming else "application/json",
+                }
             return {"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"}
         headers = self._auth_headers()
         if set(headers) != {"Authorization", "ChatGPT-Account-Id"}:

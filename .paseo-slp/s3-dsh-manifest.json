@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "base_image_tag": "node:24-bookworm-slim",
+  "base_repo_digest": "node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202",
+  "worker_image_id": "sha256:fd5148d86738432b402aef27bcddfda8386711a1ba070100e4e0cb0d54090441",
+  "worker_cli_spec": "@deepseek-ai/dsh@0.2.2-rc.5",
+  "worker_cli_integrity": "sha512-cNbp12tLYLUTXaVli7zwwMjzmmEVCD1PRldg4oKtXM4+lFYckcaliMS2PU/FoThB4iAN/fKOSID0nrtRZU4Gjw==",
+  "adapter": "dsh",
+  "status": "DSH_EDITED_PEER_AND_RO_SOCKET_PROVED"
+}

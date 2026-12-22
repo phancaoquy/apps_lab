@@ -15,6 +15,11 @@ SOCKET_DIR = "/run/s3-proxy"
 SOCKET_NAMES = frozenset({"llm.sock", "kernel.sock"})
 DEFAULT_WORKER_TIMEOUT_SECONDS = 600
 CODEX_WORKER_CLI_SPEC = "@openai/codex@0.155.1"
+DSH_WORKER_CLI_SPEC = "@deepseek-ai/dsh@0.2.2-rc.5"
+DSH_WORKER_CLI_INTEGRITY = (
+    "sha512-cNbp12tLYLUTXaVli7zwwMjzmmEVCD1PRldg4oKtXM4+lFYckcaliMS2"
+    "PU/FoThB4iAN/fKOSID0nrtRZU4Gjw=="
+)
 DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 SECRET_RE = re.compile(r"(?:KEY|TOKEN|AUTH|SECRET|PASS|CREDENTIAL)", re.IGNORECASE)
 COMMIT_RE = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?\Z")
@@ -22,12 +27,13 @@ CODEX_ENDPOINTS = frozenset({
     "https://chatgpt.com/backend-api/codex/responses",
     "https://api.openai.com/v1/responses",
 })
+DSH_ENDPOINTS = frozenset({"https://api.deepseek.com/anthropic/v1/messages"})
 OPENCODE_ENDPOINTS = frozenset({
     "https://openrouter.ai/api/v1/chat/completions",
     "https://api.openai.com/v1/chat/completions",
     "https://api.openai.com/v1/responses",
 })
-SUPPORTED_ADAPTERS = frozenset({"codex"})
+SUPPORTED_ADAPTERS = frozenset({"codex", "dsh"})
 DISABLED_ADAPTERS = frozenset({"opencode"})
 
 
@@ -38,16 +44,23 @@ def reject_disabled_adapter(adapter: object) -> None:
 
 
 def validate_enabled_pin(pin: dict, adapter: object) -> None:
-    """Bind an enabled request to the Codex CLI identity."""
+    """Bind an enabled request to its exact CLI identity."""
     reject_disabled_adapter(adapter)
     if not isinstance(pin, dict):
         raise TypeError("worker image pin missing")
     reject_disabled_adapter(pin.get("adapter"))
-    if (
-        adapter != "codex"
-        or pin.get("adapter") not in (None, "codex")
-        or pin.get("worker_cli_spec") != CODEX_WORKER_CLI_SPEC
-    ):
+    if adapter == "codex":
+        if (
+            pin.get("adapter") not in (None, "codex")
+            or pin.get("worker_cli_spec") != CODEX_WORKER_CLI_SPEC
+        ):
+            raise ValueError("worker adapter image mismatch")
+    elif adapter == "dsh":
+        if (pin.get("adapter") != "dsh"
+                or pin.get("worker_cli_spec") != DSH_WORKER_CLI_SPEC
+                or pin.get("worker_cli_integrity") != DSH_WORKER_CLI_INTEGRITY):
+            raise ValueError("worker adapter image mismatch")
+    else:
         raise ValueError("worker adapter image mismatch")
 
 
@@ -69,13 +82,30 @@ def validate_image_pin(pin: dict, base_repo_digests: list[str], worker_image_id:
 
 def validate_worker_image(labels: dict, pin: dict) -> None:
     """Tie the locked worker image to the approved base and CLI inputs."""
-    validate_enabled_pin(pin, "codex")
+    adapter = pin.get("adapter", "codex")
+    validate_enabled_pin(pin, adapter)
     if (
         labels.get("org.apps_lab.t019.base_repo_digest") != pin.get("base_repo_digest")
         or labels.get("org.apps_lab.t019.worker_cli") != pin.get("worker_cli_spec")
-        or labels.get("org.apps_lab.t019.adapter") not in (None, "codex")
+        or (labels.get("org.apps_lab.t019.adapter") != "dsh" if adapter == "dsh"
+            else labels.get("org.apps_lab.t019.adapter") not in (None, "codex"))
+        or (adapter == "dsh" and labels.get("org.apps_lab.t019.worker_cli_integrity")
+            != DSH_WORKER_CLI_INTEGRITY)
     ):
         raise ValueError("worker image attestation mismatch")
+
+
+def preflight_worker_image(pin: dict, adapter: str) -> None:
+    """Attest the pinned images before creating a DSH peer worktree."""
+    validate_enabled_pin(pin, adapter)
+    base = pin.get("base_repo_digest")
+    worker = pin.get("worker_image_id")
+    if not isinstance(base, str) or not isinstance(worker, str):
+        raise TypeError("worker image digest lock missing")
+    base_info = _docker_json(base)
+    worker_info = _docker_json(worker)
+    validate_image_pin(pin, base_info["RepoDigests"], worker_info["Id"])
+    validate_worker_image(worker_info["Config"]["Labels"], pin)
 
 
 def validate_socket_directory(socket_dir: Path) -> None:
@@ -173,7 +203,7 @@ def worker_command(request: dict) -> list[str]:
     reject_disabled_adapter(adapter)
     if not isinstance(adapter, str) or adapter not in SUPPORTED_ADAPTERS:
         raise ValueError("unsupported worker adapter")
-    allowed_endpoints = CODEX_ENDPOINTS
+    allowed_endpoints = DSH_ENDPOINTS if adapter == "dsh" else CODEX_ENDPOINTS
     unit = request.get("unit_path")
     target = request.get("target_unit")
     endpoint = request.get("endpoint")
@@ -190,6 +220,7 @@ def worker_command(request: dict) -> list[str]:
         or endpoint not in allowed_endpoints
         or parsed.query or parsed.fragment or parsed.username or parsed.password
         or not isinstance(request.get("model"), str) or not request["model"]
+        or (adapter == "dsh" and request["model"] != "deepseek-flash")
         or not isinstance(request.get("prompt"), str) or not request["prompt"]
     ):
         raise ValueError("invalid worker assignment")

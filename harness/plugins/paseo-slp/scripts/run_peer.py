@@ -16,14 +16,17 @@ from agy_runtime import run_agy_peer as _run_agy_peer
 from candidate import _files
 from host_auth import (
     CODEX_SESSION_ENDPOINT,
+    DEEPSEEK_MESSAGES_ENDPOINT,
     OPENROUTER_CHAT_ENDPOINT,
     CodexSessionAuth,
+    DeepSeekAuth,
     OpenCodeAuth,
 )
 from host_ipc import HostIPC, HostIPCServer, IPCPolicy
 from host_proxy import ProxyLimits, ProxyPolicy, ProxyServer
 from oci_runtime import (
     dispatch_worker,
+    preflight_worker_image,
     reject_disabled_adapter,
     validate_enabled_pin,
     worker_command,
@@ -50,6 +53,14 @@ class OpenCodeHostConfig(NamedTuple):
     auth_file: Path
     provider: str = "openrouter"
     endpoint: str = OPENROUTER_CHAT_ENDPOINT
+    proxy_limits: ProxyLimits = DEFAULT_PROXY_LIMITS
+    worker_timeout_seconds: int = DEFAULT_WORKER_TIMEOUT_SECONDS
+
+
+class DshHostConfig(NamedTuple):
+    pin: dict
+    auth_file: Path
+    endpoint: str = DEEPSEEK_MESSAGES_ENDPOINT
     proxy_limits: ProxyLimits = DEFAULT_PROXY_LIMITS
     worker_timeout_seconds: int = DEFAULT_WORKER_TIMEOUT_SECONDS
 
@@ -240,3 +251,40 @@ def run_agy_peer(
 ) -> dict:
     """Dispatch a pinned host worktree through the separate agy adapter."""
     return _run_agy_peer(repo_root, config, assignment, code_search)
+
+
+def preflight_dsh(config: DshHostConfig) -> str:
+    """Check DSH auth, endpoint, and image before staging a peer."""
+    validate_enabled_pin(config.pin, "dsh")
+    if config.endpoint != DEEPSEEK_MESSAGES_ENDPOINT:
+        raise ValueError("unsupported DSH endpoint")
+    if min(config.proxy_limits) <= 0:
+        raise ValueError("invalid proxy limits")
+    if (
+        type(config.worker_timeout_seconds) is not int
+        or config.worker_timeout_seconds <= 0
+    ):
+        raise ValueError("invalid worker timeout")
+    api_key = DeepSeekAuth(config.auth_file).api_key()
+    preflight_worker_image(config.pin, "dsh")
+    return api_key
+
+
+def run_dsh_peer(
+    repo_root: Path,
+    config: DshHostConfig,
+    assignment: dict,
+    code_search: CodeSearch,
+) -> dict:
+    """Run one pinned DSH OCI peer with host-owned DeepSeek credentials."""
+    api_key = preflight_dsh(config)
+    spec = _PeerRuntimeSpec(
+        pin=config.pin,
+        proxy_limits=config.proxy_limits,
+        worker_timeout_seconds=config.worker_timeout_seconds,
+        endpoint=config.endpoint,
+        credentials=api_key,
+        adapter="dsh",
+    )
+    _validate_peer_spec(spec, code_search)
+    return _run_peer_common(repo_root, spec, assignment, code_search)

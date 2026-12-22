@@ -20,10 +20,19 @@ _SCRIPTS_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
-from host_auth import OPENROUTER_CHAT_ENDPOINT, make_codex_cli_refresher
+from host_auth import (
+    DEEPSEEK_MESSAGES_ENDPOINT,
+    OPENROUTER_CHAT_ENDPOINT,
+    make_codex_cli_refresher,
+)
 from host_proxy import ProxyLimits
 from oci_runtime import validate_enabled_pin
-from run_peer import DEFAULT_WORKER_TIMEOUT_SECONDS, CodexHostConfig
+from run_peer import (
+    DEFAULT_WORKER_TIMEOUT_SECONDS,
+    CodexHostConfig,
+    DshHostConfig,
+    preflight_dsh,
+)
 from scheduler import (
     _TASK_ID,
     CodexScheduleHost,
@@ -231,6 +240,15 @@ def _build_parser() -> argparse.ArgumentParser:
     run_p.add_argument("--repo-root", type=Path, default=Path.cwd())
     run_p.add_argument("--auth-file", type=Path, default=Path.home() / ".codex" / "auth.json")
     run_p.add_argument("--manifest", type=Path, default=None)
+    run_p.add_argument(
+        "--dsh-manifest", type=Path, default=None,
+    )
+    run_p.add_argument(
+        "--dsh-auth-file",
+        type=Path,
+        default=Path.home() / ".dsh" / ".credentials.yaml",
+    )
+    run_p.add_argument("--dsh-endpoint", default=DEEPSEEK_MESSAGES_ENDPOINT)
     run_p.add_argument("--max-requests", type=int, default=64)
     run_p.add_argument("--timeout-seconds", type=int, default=DEFAULT_WORKER_TIMEOUT_SECONDS)
     run_p.add_argument("--agy-executable", type=Path, default=None)
@@ -265,6 +283,32 @@ def _prepare_wsl_candidate_tmpdir(root: Path) -> None:
         os.environ["S3_CANDIDATE_TMPDIR"] = str(tmp_dir)
 
 
+def _dsh_host_config(
+    root: Path, args: argparse.Namespace, enabled: bool,
+) -> DshHostConfig | None:
+    if not enabled:
+        return None
+    if args.dsh_endpoint != DEEPSEEK_MESSAGES_ENDPOINT:
+        raise ValueError("unsupported DSH endpoint")
+    manifest_path = args.dsh_manifest or (
+        root / ".paseo-slp" / "s3-dsh-manifest.json"
+    )
+    if not manifest_path.is_file():
+        raise ValueError("dsh image manifest missing")
+    pin = json.loads(manifest_path.read_text(encoding="utf-8"))
+    limits = ProxyLimits(args.max_requests, 262_144, 1_048_576, 32_000_000)
+    config = DshHostConfig(
+        pin, args.dsh_auth_file, args.dsh_endpoint, limits, args.timeout_seconds,
+    )
+    preflight_dsh(config)
+    return config
+
+
+def _requires_multi_adapter(assignments: list[dict[str, Any]]) -> bool:
+    adapters = {row["adapter"] for row in assignments}
+    return bool(adapters.intersection({"agy", "dsh"})) or len(adapters) > 1
+
+
 def _run_dispatch(root: Path, args: argparse.Namespace) -> dict[str, Any]:
     if args.opencode_manifest is not None:
         raise ValueError("adapter_disabled: opencode")
@@ -279,6 +323,7 @@ def _run_dispatch(root: Path, args: argparse.Namespace) -> dict[str, Any]:
     assignments = plan["assignments"]
     uses_agy = any(row["adapter"] == "agy" for row in assignments)
     uses_codex = any(row["adapter"] == "codex" for row in assignments)
+    uses_dsh = any(row["adapter"] == "dsh" for row in assignments)
     if uses_agy:
         from agy_runtime import AgyHostConfig
 
@@ -328,6 +373,7 @@ def _run_dispatch(root: Path, args: argparse.Namespace) -> dict[str, Any]:
     pin = json.loads(manifest_path.read_text(encoding="utf-8")) if has_manifest else None
     if has_manifest:
         validate_enabled_pin(pin, "codex")
+    dsh_cfg = _dsh_host_config(root, args, uses_dsh)
     _prepare_wsl_candidate_tmpdir(root)
     limits = ProxyLimits(args.max_requests, 262_144, 1_048_576, 32_000_000)
     refresher = (
@@ -339,14 +385,14 @@ def _run_dispatch(root: Path, args: argparse.Namespace) -> dict[str, Any]:
     if has_manifest:
         codex_cfg = CodexHostConfig(pin, args.auth_file, limits, args.timeout_seconds, refresher)
     code_search = make_code_search(root)
-    if uses_agy or (uses_codex and len({row["adapter"] for row in assignments}) > 1):
+    if _requires_multi_adapter(assignments):
         if uses_codex and codex_cfg is None:
             raise ValueError("codex image manifest missing")
         return run_multi_adapter_schedule(
             root,
             request,
             args.run_id,
-            MultiAdapterScheduleHost(codex_cfg, None, code_search, agy_cfg),
+            MultiAdapterScheduleHost(codex_cfg, None, code_search, agy_cfg, dsh_cfg),
         )
     if codex_cfg is None:
         raise ValueError("codex image manifest missing")

@@ -6,14 +6,19 @@ import argparse
 import base64
 import binascii
 import json
+import os
 import subprocess
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
+
+import yaml
 
 CODEX_SESSION_ENDPOINT = "https://chatgpt.com/backend-api/codex/responses"
 OPENROUTER_CHAT_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions"
+DEEPSEEK_MESSAGES_ENDPOINT = "https://api.deepseek.com/anthropic/v1/messages"
+DEEPSEEK_SENTINEL_KEY = "s3-dsh-inert-sentinel-do-not-forward"
 
 
 def _is_safe_secret_value(value: object) -> bool:
@@ -152,6 +157,58 @@ class OpenCodeAuth:
             raise ValueError("OpenCode credentials unavailable") from exc
         if key_type != "api" or not _is_safe_secret_value(key):
             raise ValueError("OpenCode credentials are invalid")
+        return key
+
+
+class DeepSeekAuth:
+    """Read a DeepSeek key on the trusted host for each dispatch."""
+
+    def __init__(
+        self, auth_file: Path | None = None, *, env: Mapping[str, str] | None = None,
+    ) -> None:
+        self._auth_file = auth_file
+        self._env = os.environ if env is None else env
+
+    def _file_key(self) -> object:
+        if self._auth_file is None or self._auth_file.is_symlink():
+            raise ValueError("credential file missing or linked")
+        suffix = self._auth_file.suffix.lower()
+        content = self._auth_file.read_text(encoding="utf-8")
+        if suffix in {".yaml", ".yml"}:
+            data = yaml.safe_load(content)
+            if not isinstance(data, dict):
+                raise ValueError("invalid credential mapping")
+            refs = data.get("refs")
+            if isinstance(refs, dict) and "DEEPSEEK_API_KEY" in refs:
+                return refs["DEEPSEEK_API_KEY"]
+            return data.get("DEEPSEEK_API_KEY")
+        if suffix == ".json":
+            data = json.loads(content)
+            if not isinstance(data, dict):
+                raise ValueError("invalid credential mapping")
+            return data.get("DEEPSEEK_API_KEY", data.get("api_key"))
+        if suffix == ".env":
+            entries = [
+                line.partition("=")[2] for line in content.splitlines()
+                if line.startswith("DEEPSEEK_API_KEY=")
+            ]
+            if len(entries) != 1:
+                raise ValueError("missing or duplicate key")
+            return entries[0]
+        raise ValueError("unsupported credential file")
+
+    def api_key(self) -> str:
+        """Return a validated key without exposing it in errors."""
+        try:
+            key = (
+                self._env.get("DEEPSEEK_API_KEY")
+                if self._auth_file is None
+                else self._file_key()
+            )
+        except (OSError, UnicodeError, TypeError, ValueError, yaml.YAMLError):
+            raise ValueError("DeepSeek credentials unavailable") from None
+        if not _is_safe_secret_value(key) or key == DEEPSEEK_SENTINEL_KEY:
+            raise ValueError("DeepSeek credentials are invalid")
         return key
 
 

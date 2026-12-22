@@ -20,7 +20,7 @@ _COMMIT = re.compile(r"[0-9a-f]{40}")
 _TASK_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}")
 _SEGMENT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 _UNIT = re.compile(r"02_modules/(?:apps|custom)/[A-Za-z0-9_]+")
-SUPPORTED_ADAPTERS = frozenset({"codex", "agy"})
+SUPPORTED_ADAPTERS = frozenset({"codex", "agy", "dsh"})
 
 
 class CodexScheduleHost(NamedTuple):
@@ -33,6 +33,7 @@ class MultiAdapterScheduleHost(NamedTuple):
     opencode: Any | None
     code_search: Callable[[dict[str, str]], dict[str, Any]]
     agy: Any | None = None
+    dsh: Any | None = None
 
 
 def _path(raw: str) -> tuple[str, ...]:
@@ -189,7 +190,7 @@ def _accepted_result(result: Any, assignment: dict[str, Any], base: str) -> bool
     ):
         return False
     adapter = assignment["adapter"]
-    if adapter == "codex":
+    if adapter in {"codex", "dsh"}:
         if not isinstance(result.get("worker_image_id"), str) or not re.fullmatch(
             r"sha256:[0-9a-f]{64}", result["worker_image_id"],
         ):
@@ -364,7 +365,7 @@ def _collect_result(
                 "trusted_scoped_verify": "PASS", "adapter": assignment["adapter"],
                 "merge_owner": "human",
             }
-            if assignment["adapter"] == "codex":
+            if assignment["adapter"] in {"codex", "dsh"}:
                 entry["worker_image_id"] = result["worker_image_id"]
             else:
                 for field in ("agy_version", "hooks_sha256", "cedar_sha256"):
@@ -470,6 +471,20 @@ def run_codex_schedule(
     return run_schedule(repo_root, request, run_id, worker)
 
 
+def _preflight_dsh_assignment(
+    request: dict[str, Any], host: MultiAdapterScheduleHost,
+) -> None:
+    if not any(
+        row["adapter"] == "dsh" for row in plan_schedule(request)["assignments"]
+    ):
+        return
+    if host.dsh is None:
+        raise ValueError("dsh host configuration missing")
+    import run_peer
+
+    run_peer.preflight_dsh(host.dsh)
+
+
 def run_multi_adapter_schedule(
     repo_root: Path,
     request: dict[str, Any],
@@ -478,6 +493,8 @@ def run_multi_adapter_schedule(
 ) -> dict[str, Any]:
     """Bind enabled trusted peer runners to the two-peer scheduler."""
     import run_peer
+
+    _preflight_dsh_assignment(request, host)
 
     def worker(worktree: Path, assignment: dict[str, Any]) -> dict[str, Any]:
         adapter = assignment["adapter"]
@@ -492,6 +509,10 @@ def run_multi_adapter_schedule(
             if host.agy is None:
                 raise ValueError("agy host configuration missing")
             return run_peer.run_agy_peer(worktree, host.agy, payload, host.code_search)
+        if adapter == "dsh":
+            if host.dsh is None:
+                raise ValueError("dsh host configuration missing")
+            return run_peer.run_dsh_peer(worktree, host.dsh, payload, host.code_search)
         raise ValueError(f"unsupported adapter: {adapter}")
 
     return run_schedule(repo_root, request, run_id, worker)

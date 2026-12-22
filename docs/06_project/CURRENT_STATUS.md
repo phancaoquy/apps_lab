@@ -14,9 +14,6 @@
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-21T14:59:16` **[decision]** (1e0931c): Unsealed harness v36 by @phancaoquy: Stage 3 Pha 2 S3-AGY-01 implementation (v36)
-- `2026-12-21T15:10:19` **[decision]** (1e0931c): Human registered T-027 for Verify registered consumer fleet checks (S3-FLEET-01). Task acceptance and closure remain pending review of the live FAIL report.
-- `2026-12-21T15:10:19` **[decision]** (1e0931c): Human kept dsh (DeepSeek Harness) in active Stage 3 scope, open and deferred pending a separate future API-key OCI trust contract.
 - `2026-12-21T15:10:19` **[decision]** (1e0931c): Human closed Codex unattended renewal as accepted fail-closed behavior because single-use refresh tokens make concurrent host refresh unsafe for active Codex sessions.
 - `2026-12-21T15:19:34` **[verify_stage1]** (1e0931c): anniversary_remind: verify_stage1 PASS (status=stage1_passed)
 - `2026-12-22T01:18:26` **[approval]** (1e0931c): Approved harness:harness v37 by @phancaoquy (6c49adfd23f7)
@@ -24,3 +21,6 @@
 - `2026-12-22T02:06:09` **[approval]** (1514536): Approved harness:harness v39 by @phancaoquy (a18d9362482a)
 - `2026-12-22T02:22:15` **[decision]** (7a2d8b8): Proposed ADR-0015 and S3-DSH-01 docs-only OCI plan under sealed v39; human decision pending
 - `2026-12-22T02:35:25` **[approval]** (7a2d8b8): Approved adr:ADR-0015-s3-dsh-oci-adapter v1 by @phancaoquy (39027ac5ebe0)
+- `2026-12-22T02:35:37` **[decision]** (2740f95): Unsealed harness v40 by @phancaoquy: S3-DSH-01 OCI adapter v40
+- `2026-12-22T03:39:05` **[milestone]** (2740f95): Completed S3-DSH-01 OCI adapter implementation and live WSL proofs (DSH-AC-01..08) under Harness v40; ready for human M3 v41 reseal.
+- `2026-12-22T04:22:12` **[approval]** (2740f95): Approved harness:harness v41 by @phancaoquy (5cafbd17c61b)
