@@ -1,7 +1,7 @@
 # approved_by: phancaoquy
-# approved_at_utc: 2026-12-22T06:57:27+00:00
-# version: 47
-# bundle_sha256: be974dc36e933edf6dd9e9f199a53b6a5abc0b6db24df6a83b41848878e100c0
+# approved_at_utc: 2026-12-22T07:58:12+00:00
+# version: 49
+# bundle_sha256: f23f60761746437bf4c112e5b2fe8aa160e3f53fab45ff9bb27bb1bb186e0b7f
 fbf24b9311ea454dbec74537c77e694732d7e602722cf34ab12efa0cf36bbe6e  .agents/hooks.json
 ced5534ac65ccbc742591f94bf6d6e8c7a8ff5bb34fe8a43635194bbe4a91a76  .github/allowed_signers
 6379127456f0c40beffbc6e30311f5e6e8e6847a833734e6cc5fa749af0592ec  .github/workflows/cd-deploy.yml
@@ -125,7 +125,7 @@ e253ffae4d9b264def7034d66eae2c0f604c58d39c98ddbe6533d669a1243146  harness/hooks/
 f6eac0e28f7896591044a897f3d5af38ef914c50353aed5e1b5fa1fd5f30ab4c  harness/hooks/pre_tool_guard/__init__.py
 48670aa214fe47fbed10682422a0343d18bc3bf57582f36945c90a87f76f452f  harness/hooks/pre_tool_guard/__main__.py
 6ffefb98ff10980eb0d8248f0e529b74f9bfdc13d12c7023378f3edfe82c0ba2  harness/hooks/pre_tool_guard/attr_dispatch.py
-97c0aac6110b73b1a1dfb7db9724fb149d7248aca5d1d016e73d905827370aa7  harness/hooks/pre_tool_guard/interactive_guard.py
+1d8b1254c397c41e09c6193d565c744a49666757a047f47b5a56d15992edb363  harness/hooks/pre_tool_guard/interactive_guard.py
 f608951c481476349b4b83f5f664ccc5963f2696cb880e781fb92dd98ef337af  harness/hooks/pre_tool_guard/legacy_guard.py
 0232aea799cedd9f6452731e98f1db7bc5c67576e8284db4084dbddf88ff40e6  harness/hooks/pre_tool_guard/path_scope.py
 9d65454585f6d2ce7db517c4a30602709085215f3449e7844f621da265c454ef  harness/hooks/pre_tool_guard/run_command_parser.py

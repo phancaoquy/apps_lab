@@ -119,14 +119,20 @@ def test_writable_paths_narrows_write_scope_and_fails_closed(monkeypatch) -> Non
     monkeypatch.setenv("ODOO_HARNESS_AGENT", "1")
     monkeypatch.setenv("ODOO_HARNESS_WRITABLE_PATHS", json.dumps([allowed]))
 
-    assert evaluate_pre_tool(
-        {"toolCall": {"name": "write_file", "args": {"Path": allowed}}},
-        repo_root=root,
-    )["decision"] == "allow"
-    assert evaluate_pre_tool(
-        {"toolCall": {"name": "write_file", "args": {"Path": sibling}}},
-        repo_root=root,
-    )["decision"] == "deny"
+    assert (
+        evaluate_pre_tool(
+            {"toolCall": {"name": "write_file", "args": {"Path": allowed}}},
+            repo_root=root,
+        )["decision"]
+        == "allow"
+    )
+    assert (
+        evaluate_pre_tool(
+            {"toolCall": {"name": "write_file", "args": {"Path": sibling}}},
+            repo_root=root,
+        )["decision"]
+        == "deny"
+    )
 
     for bad_raw in ("not-json", json.dumps([]), json.dumps([f"{unit}/../escape.py"])):
         monkeypatch.setenv("ODOO_HARNESS_WRITABLE_PATHS", bad_raw)
@@ -200,9 +206,7 @@ def test_interactive_sealed_allows_coordinator_and_subagent_tools(
     )
 
 
-def test_interactive_sealed_read_write_boundaries(
-    tmp_path: Path, monkeypatch
-) -> None:
+def test_interactive_sealed_read_write_boundaries(tmp_path: Path, monkeypatch) -> None:
     sealed = _make_sealed_copy(tmp_path)
     locked_spec = sealed / "docs" / "02_specs" / "locked_u"
     locked_spec.mkdir(parents=True)
@@ -286,6 +290,8 @@ def test_interactive_sealed_command_boundaries(tmp_path: Path, monkeypatch) -> N
         'uv run odoo-harness log "msg"',
         "uv run pytest -q tests_harness/",
         "git status && git diff --stat",
+        'git commit -m "x"',
+        'git add docs/06_project/STAGE3_OPEN.md && git commit -m "docs: sync"',
     ):
         res = evaluate_pre_tool(
             {"toolCall": {"name": "run_command", "args": {"CommandLine": allowed_cmd}}},
@@ -297,7 +303,6 @@ def test_interactive_sealed_command_boundaries(tmp_path: Path, monkeypatch) -> N
         "uv run odoo-harness approve task T-027",
         "uv run odoo-harness harness unlock",
         "uv run odoo-harness slp-fleet sync --apply",
-        'git commit -m "x"',
         "git push",
         "git commit --no-verify",
         "rm -rf .",
@@ -371,15 +376,16 @@ def test_worker_and_fsm_sessions_deny_coordinator_subagents_docs_and_cli(
                 fsm_context=fsm_ctx,
             )
             assert res["decision"] == "deny", f"{label}/{tool} STAGE3_OPEN: {res}"
-        cmd_res = evaluate_pre_tool(
-            {
-                "toolCall": {
-                    "name": "run_command",
-                    "args": {"CommandLine": "uv run odoo-harness check-state"},
-                }
-            },
-            repo_root=sealed,
-            enforce_cedar=enforce,
-            fsm_context=fsm_ctx,
-        )
-        assert cmd_res["decision"] == "deny", f"{label}/check-state: {cmd_res}"
+        for denied_cmd in ("uv run odoo-harness check-state", 'git commit -m "x"'):
+            cmd_res = evaluate_pre_tool(
+                {
+                    "toolCall": {
+                        "name": "run_command",
+                        "args": {"CommandLine": denied_cmd},
+                    }
+                },
+                repo_root=sealed,
+                enforce_cedar=enforce,
+                fsm_context=fsm_ctx,
+            )
+            assert cmd_res["decision"] == "deny", f"{label}/{denied_cmd}: {cmd_res}"

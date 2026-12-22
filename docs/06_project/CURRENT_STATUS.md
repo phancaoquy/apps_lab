@@ -14,9 +14,6 @@
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-22T06:16:14` **[task_done]** (2da5cd0): Completed T-027: Verify registered consumer fleet checks (S3-FLEET-01)
-- `2026-12-22T06:16:16` **[approval]** (2da5cd0): Approved task:T-027 v1 by @phancaoquy (94e3e1aa0ba8)
-- `2026-12-22T06:25:38` **[verify_stage1]** (7d152ed): anniversary_remind: verify_stage1 PASS (status=stage1_passed)
 - `2026-12-22T06:25:39` **[verify_stage1]** (7d152ed): gm_account: verify_stage1 FAIL (status=in_progress)
 - `2026-12-22T06:41:35` **[verify_stage1]** (c0845bf): anniversary_remind: verify_stage1 PASS (status=stage1_passed)
 - `2026-12-22T06:42:26` **[verify_stage1]** (c0845bf): anniversary_remind: verify_stage1 PASS (status=stage1_passed)
@@ -24,3 +21,6 @@
 - `2026-12-22T06:55:46` **[milestone]** (c0845bf): Fixed verify-changed and scaffold BA lock delegation to AADR-01 approval_lock.json and made verify-changed read-only under PRE_COMMIT=1 (v46); live PRE_COMMIT=1 verify-changed on anniversary_remind PASS with zero state mutation and fresh M3 3/3 PROVED.
 - `2026-12-22T06:57:27` **[approval]** (c0845bf): Approved harness:harness v47 by @phancaoquy (be974dc36e93)
 - `2026-12-22T07:01:23` **[milestone]** (883ed7d): Human closed T-019 reconciliation under ADR-0013 v6 (seq 43): retained the two pending_human gm_account doc-pipeline drafts strictly as archived non-release smoke artifacts with no synthetic T-028 task row; authored phased gm_community onboarding plan under sealed Harness v47.
+- `2026-12-22T07:43:09` **[milestone]** (f735df6): Isolated remote Stage 2 R3 on techbee-gm (103.116.104.139) PASS for anniversary_remind (f735df6 + working-tree fixes: search view bare group, batched duplicate-key ValidationError + mute_logger replay guard, single-class assertRaises, flush_tracking, base.group_system for CRM Settings test, and readme/DESCRIPTION+USAGE.md): Run 1 & Run 2 identical 17/17 tests (0 failed, 0 errors, 3939 queries, log_failures=0), upgrade PASS, DB_ALL_CLEAN=1, AC-11 Chrome CDP PASS (kanban/list/form, 0 console/JS/network errors), ISO_DIFF_FAIL=0 (odoo19-uat-* untouched). Evidence: .harness/evidence/stage2-anniversary_remind-20261222-r3/.
+- `2026-12-22T07:46:10` **[decision]** (f735df6): Unsealed harness v48 by @phancaoquy: Allow sealed interactive Agy git commit without --no-verify or git push while keeping worker/FSM Core Cedar, frozen assets, and human-only gates strict (v48)
+- `2026-12-22T07:58:12` **[approval]** (04166e9): Approved harness:harness v49 by @phancaoquy (f23f60761746)
