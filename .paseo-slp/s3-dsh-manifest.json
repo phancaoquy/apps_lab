@@ -2,9 +2,9 @@
   "schema_version": 1,
   "base_image_tag": "node:24-bookworm-slim",
   "base_repo_digest": "node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202",
-  "worker_image_id": "sha256:fd5148d86738432b402aef27bcddfda8386711a1ba070100e4e0cb0d54090441",
-  "worker_cli_spec": "@deepseek-ai/dsh@0.2.2-rc.5",
-  "worker_cli_integrity": "sha512-cNbp12tLYLUTXaVli7zwwMjzmmEVCD1PRldg4oKtXM4+lFYckcaliMS2PU/FoThB4iAN/fKOSID0nrtRZU4Gjw==",
+  "worker_image_id": "sha256:e5c8211d5289b26a6321e026ecec9c0d024b20de2084f7f191fc701f3aea05ce",
+  "worker_cli_spec": "@deepseek-ai/dsh@0.3.0-rc.4",
+  "worker_cli_integrity": "sha512-oFCpk2UMNSwwVECCq7HIbOD7zwg7z9CXkaDKXhUd00AdsE7fG6WFd4P32AN+qmO+uwvloK5QqHMReu1823p37Q==",
   "adapter": "dsh",
   "status": "DSH_EDITED_PEER_AND_RO_SOCKET_PROVED"
 }

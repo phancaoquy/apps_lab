@@ -1,6 +1,6 @@
 # S3-DSH-01: DeepSeek Harness OCI Adapter
 
-Status: Implemented and locally proved under unsealed Harness v40 (`2740f95`). [ADR-0015](../../03_adr/ADR-0015-s3-dsh-oci-adapter.md) v1 was approved at ledger sequence 52. The v41 Harness reseal remains a human gate.
+Status: Upgraded to latest `@deepseek-ai/dsh@0.3.0-rc.4` and locally proved under unsealed Harness v42 (commit `0117322`, prior v41 sealed at `5cafbd17c61b`). [ADR-0015](../../03_adr/ADR-0015-s3-dsh-oci-adapter.md) v1 (seq 52) stays unmodified; [ADR-0016](../../03_adr/ADR-0016-s3-dsh-pin-0-3-0-rc-4.md) (Proposed) supersedes only the package pin, npm integrity, Node floor, and worker image ID. Human ADR-0016 approval and v43 Harness reseal remain pending.
 
 ## Separate Paseo ACP setup (v39 host observation)
 
@@ -9,7 +9,7 @@ The local desktop-managed Paseo daemon (`C:\Users\caoqu\.paseo`, Paseo 0.22.1) l
 The user can make the **Paseo provider status** available with Node `>=24.9.0` already installed on this host, then:
 
 ```powershell
-npm install -g --ignore-scripts @deepseek-ai/dsh@0.2.2-rc.5
+npm install -g --ignore-scripts @deepseek-ai/dsh@0.3.0-rc.4
 dsh --version
 dsh --profile acp --help
 paseo provider diagnostic deepseek-harness --json
@@ -19,7 +19,7 @@ The tagged [CLI help](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v
 
 ## Runtime contract
 
-- Pin `@deepseek-ai/dsh@0.2.2-rc.5`, npm integrity `sha512-cNbp12tLYLUTXaVli7zwwMjzmmEVCD1PRldg4oKtXM4+lFYckcaliMS2PU/FoThB4iAN/fKOSID0nrtRZU4Gjw==`, Node RepoDigest `node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202`, and worker image ID `sha256:fd5148d86738432b402aef27bcddfda8386711a1ba070100e4e0cb0d54090441`.
+- Pin `@deepseek-ai/dsh@0.3.0-rc.4`, npm integrity `sha512-oFCpk2UMNSwwVECCq7HIbOD7zwg7z9CXkaDKXhUd00AdsE7fG6WFd4P32AN+qmO+uwvloK5QqHMReu1823p37Q==`, Node RepoDigest `node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202` (`v24.24.0`, satisfies `^24.22.3 || >=26.13.1`), and worker image ID `sha256:e5c8211d5289b26a6321e026ecec9c0d024b20de2084f7f191fc701f3aea05ce`.
 - Inside OCI, use `dsh --profile headless --permission-mode danger-full-access --approval-policy never --json -` and stream the task through stdin. Require exit 0 and a terminal `final.reason.kind === 'completed'`. No CLI, patch, profile, model endpoint, or permission flag override comes from the peer.
 - Set `DEEPSEEK_BASE_URL` to the bridge's loopback Messages-compatible root. Set `DEEPSEEK_API_KEY` only to a fixed inert sentinel needed by DSH's local key check. The trusted proxy strips that header and injects the real host key as `x-api-key`. Never mount a real key, `.env`, credential store, or host home.
 - Allow outbound host proxy traffic only to pinned public addresses for exact `POST https://api.deepseek.com/anthropic/v1/messages`. The tagged [transport](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/llm/llm-deepseek/README.md) uses Anthropic Messages. It does not send `/chat/completions` or `/v1/chat/completions` for this route. The [request source](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/llm/llm-deepseek/src/adapter.ts) sends `x-api-key`, `anthropic-version: 2023-06-01`, `content-type: application/json`, and `accept: text/event-stream`. Deny Files, model listing, account, search, telemetry, redirects, and custom roots in the first proof.
@@ -55,10 +55,10 @@ The tagged [CLI help](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v
 
 ## Local proof and human gate
 
-- [DSH-AC-06 receipt](../../../.harness/evidence/s3_dsh_ro_socket_probe.json): `PASS`, all 12 checks true. Its `manifest_sha256` matches `.paseo-slp/s3-dsh-manifest.json` byte-for-byte.
-- [DSH-AC-07 receipt](../../../.harness/evidence/s3_dsh_live_peer.json): `PASS`; the DSH peer edited one assigned `.rst` file in a disposable worktree. The Lead returned `ACCEPTED`, trusted scoped verification `PASS` with `0` remaining goals, and one human-owned `dsh` merge-queue entry. The changed file matched the prompt; cleanup found `0` orphan worktrees, containers, or runtime dirs.
-- `DSH-AC-01..05` have implementation and negative-path tests in `tests_harness/test_s3_dsh_adapter.py`. The live probes and fresh M3 evidence cover `DSH-AC-06..08` locally. This is local proof, not Stage 2 or human release acceptance.
-- Fresh M3 evidence: `.harness/runs/stage3-dsh-m3/m3_evidence.json`; `tla_tlc`, `cedar_policy`, and `z3_smt` are `PROVED`. Acceptance validation returned `bundle_sha256: 1445b4a5b9514cdc0e31c47c61ac90e346ace98af21aea9b1b52cf5a2af90b1f`. The M3 bundle's runtime receipt fields cover the Codex baseline; the linked DSH-AC-06 and DSH-AC-07 receipts are separate live proof.
-- WSL Linux socket/OCI tests: `92 passed, 0 failed, 0 skipped`. The full Windows `tests_harness/` suite returned `537 passed, 14 skipped, 0 failed`. Ruff passed on the four new Python files; modified runtime files have `0` issues on changed lines.
+- [DSH-AC-06 receipt](../../../.harness/evidence/s3_dsh_ro_socket_probe.json): `PASS`, all 12 checks true (`sha256=1ecfeafd5efa742b3a38e07f49cc8b673c139ac64a60212fff520fb75496cad4`). Its `manifest_sha256` (`1e053857815c54879187affbf9bc06f81c1b18fde1188bb833072f32eccfd06a`) matches `.paseo-slp/s3-dsh-manifest.json` byte-for-byte.
+- [DSH-AC-07 receipt](../../../.harness/evidence/s3_dsh_live_peer.json): `PASS` (`receipt_sha256=6d45df67ac4d7cacb5c7c9478b0aa0bfe7451b8000008b6b41d55530d89beca2`); the DSH `0.3.0-rc.4` peer edited one assigned `.rst` file in a disposable worktree via 5 streaming `deepseek-flash` calls to `POST https://api.deepseek.com/anthropic/v1/messages`. The Lead returned `ACCEPTED`, trusted scoped verification `PASS` with `0` remaining goals, and one human-owned `dsh` merge-queue entry. The changed file matched the prompt; cleanup found `0` orphan worktrees, containers, or runtime dirs.
+- `DSH-AC-01..05` have implementation and negative-path tests in `tests_harness/test_s3_dsh_adapter.py`, including rejecting superseded `@deepseek-ai/dsh@0.2.2-rc.5`. The live probes and fresh M3 evidence cover `DSH-AC-06..08` locally. This is local proof, not Stage 2 or human release acceptance.
+- Fresh M3 evidence: `.harness/runs/stage3-dsh-m3/m3_evidence.json`; `tla_tlc`, `cedar_policy`, and `z3_smt` are `PROVED`. Acceptance validation returned `bundle_sha256: af0edcfd564db3cfca021fe4246ca1edf07b27e26432cbbde9636ba99d4bb208`. The M3 bundle's runtime receipt fields cover the Codex baseline; the linked DSH-AC-06 and DSH-AC-07 receipts are separate live proof.
+- WSL Linux socket/OCI tests: `92 passed, 0 failed, 0 skipped` (`57.84s`). The full Windows `tests_harness/` suite returned `537 passed, 14 skipped, 0 failed` (`535.41s`). Ruff passed on all four new Python files, `tests_harness/test_s3_dsh_adapter.py`, and `oci_runtime.py` (`--ignore E501,PLR0913`).
 
-The human reviews the v40 diff and evidence, then performs the Harness v41 reseal and commit. No agent runs approval, commit, unlock, or push.
+The human reviews the v42 diff, `ADR-0016`, and evidence, then approves `ADR-0016` and performs the Harness v43 reseal and commit. No agent runs approval, commit, unlock, or push.

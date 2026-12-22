@@ -33,7 +33,8 @@ Required sections verified deterministically by `uv run odoo-harness check-state
 | [`ADR-0012`](ADR-0012-aadr-10-skill-governance-portability-and-odoo-i18n.md) | `AADR-10`: Skill Governance, Portability & `odoo-i18n` |
 | [`ADR-0013`](ADR-0013-t019-per-peer-oci-and-s3-plugins.md) | `T-019`: Per-Peer OCI Execution and S3 Plugins (v6 approved at ledger sequence 43; file retained) |
 | [`ADR-0014`](ADR-0014-s3-agy-worktree-cedar-adapter.md) | `S3-AGY-01`: Host-Worktree, Core Cedar, and Trusted Handback (v1 approved at ledger `27484ab8eb06`; file retained Proposed) |
-| [`ADR-0015`](ADR-0015-s3-dsh-oci-adapter.md) | `S3-DSH-01`: DeepSeek Harness OCI Adapter (Proposed) |
+| [`ADR-0015`](ADR-0015-s3-dsh-oci-adapter.md) | `S3-DSH-01`: DeepSeek Harness OCI Adapter (v1 approved at ledger seq 52; file retained Proposed) |
+| [`ADR-0016`](ADR-0016-s3-dsh-pin-0-3-0-rc-4.md) | `S3-DSH-01`: Upgrade OCI Pin to `@deepseek-ai/dsh@0.3.0-rc.4` (Proposed) |
 
 ## Architecture & Domain References
 

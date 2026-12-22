@@ -234,7 +234,7 @@ def test_dsh_pin_labels_endpoint_and_codex_opencode_regression() -> None:
     oci_runtime.validate_worker_image(labels, PIN)
     for field, bad in (
         ("adapter", "codex"),
-        ("worker_cli_spec", "@deepseek-ai/dsh@0.3.0-rc.4"),
+        ("worker_cli_spec", "@deepseek-ai/dsh@0.2.2-rc.5"),
         ("worker_cli_integrity", "sha512-wrong"),
     ):
         with pytest.raises(ValueError):

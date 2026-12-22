@@ -15,10 +15,10 @@ SOCKET_DIR = "/run/s3-proxy"
 SOCKET_NAMES = frozenset({"llm.sock", "kernel.sock"})
 DEFAULT_WORKER_TIMEOUT_SECONDS = 600
 CODEX_WORKER_CLI_SPEC = "@openai/codex@0.155.1"
-DSH_WORKER_CLI_SPEC = "@deepseek-ai/dsh@0.2.2-rc.5"
+DSH_WORKER_CLI_SPEC = "@deepseek-ai/dsh@0.3.0-rc.4"
 DSH_WORKER_CLI_INTEGRITY = (
-    "sha512-cNbp12tLYLUTXaVli7zwwMjzmmEVCD1PRldg4oKtXM4+lFYckcaliMS2"
-    "PU/FoThB4iAN/fKOSID0nrtRZU4Gjw=="
+    "sha512-oFCpk2UMNSwwVECCq7HIbOD7zwg7z9CXkaDKXhUd00AdsE7fG6WFd4P32AN+"
+    "qmO+uwvloK5QqHMReu1823p37Q=="
 )
 DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 SECRET_RE = re.compile(r"(?:KEY|TOKEN|AUTH|SECRET|PASS|CREDENTIAL)", re.IGNORECASE)

@@ -1,13 +1,13 @@
 # approved_by: phancaoquy
-# approved_at_utc: 2026-12-22T04:22:12+00:00
-# version: 41
-# bundle_sha256: 5cafbd17c61be0eba1e9fdc2a4370a51313668d194f65a2e237359fd4e74ec42
+# approved_at_utc: 2026-12-22T04:46:43+00:00
+# version: 43
+# bundle_sha256: e27e319673d42b228385008905db20685d322af9bd59668fc2ccd73d9e2c8ca0
 fbf24b9311ea454dbec74537c77e694732d7e602722cf34ab12efa0cf36bbe6e  .agents/hooks.json
 ced5534ac65ccbc742591f94bf6d6e8c7a8ff5bb34fe8a43635194bbe4a91a76  .github/allowed_signers
 6379127456f0c40beffbc6e30311f5e6e8e6847a833734e6cc5fa749af0592ec  .github/workflows/cd-deploy.yml
 6cc9182625e9d7fa6935273cf411fd956595e44c25fd3c4777333febd518582d  .github/workflows/ci-stage1.yml
 555345096ab2703d84ab3c76f6d21184f2fddf43a69265e3cb12c8c97d1a6c1b  .github/workflows/ci-stage2-runtime.yml
-ec44ad12596ca687ab8fe04b96bed43fda73c6d587315c347257316b02a85da6  .paseo-slp/s3-dsh-manifest.json
+1e053857815c54879187affbf9bc06f81c1b18fde1188bb833072f32eccfd06a  .paseo-slp/s3-dsh-manifest.json
 a132a1542505d1db52ccb46bc98bce00363621b1250d21cdf8c76cdd8f27abfc  .paseo-slp/s3-image-manifest.json
 c6c2ffd12890a0a5643b737095296a5909a0258965fe2bb4698914c8258970f2  .paseo-slp/s3-opencode-manifest.json
 8cb4bbe87dafa63842d5a1e5ab0fec7007453a58e29b822508abbabae9002156  .paseo-slp/slp-routing.json
@@ -257,7 +257,7 @@ ffb613c56e730f66b2bed6c70c599f66f4b82b53f1b3fb328cee18268c52af1b  harness/plugin
 bc06305209594641e088e9e29e2b80e1e788ad23a6f89f97c6faec6ad0194d05  harness/plugins/paseo-slp/scripts/host_auth.py
 d52b96847b41b92ec104221f38e667e4c8cf9e697d575a6819f7534052ce4e21  harness/plugins/paseo-slp/scripts/host_ipc.py
 d2eb896ec2b3b6ca62af2fb3752ac7e82b9435cd29d3fc57a0caa5b95c496095  harness/plugins/paseo-slp/scripts/host_proxy.py
-bca398a1bf28879bcb636698e47365066ceb113e4753ca8f5013db202848a5b8  harness/plugins/paseo-slp/scripts/oci_runtime.py
+13ea3e108e8ba32a69b369117dc88f50cf7b49c9f4cdfe7d09932d2dac3e7d5c  harness/plugins/paseo-slp/scripts/oci_runtime.py
 121a860ca351ea396766c5b5d908f5be82fc582ff79e9c477c5f6948bfce682f  harness/plugins/paseo-slp/scripts/plan.py
 5ea370c8f66ef4aaffef83045a27257c4a9b1ca82cacbe519ca03d3095b8115f  harness/plugins/paseo-slp/scripts/probe_dsh_live.py
 eadc190f9d798df4b93955804e7c1c94dfb61043effc0c19f4a32b328b5562a0  harness/plugins/paseo-slp/scripts/probe_oci.py
@@ -266,7 +266,7 @@ eadc190f9d798df4b93955804e7c1c94dfb61043effc0c19f4a32b328b5562a0  harness/plugin
 894afd789d255de6fe8d87c408c8f5191b3f561d8ced4b54fa8569ea512c0456  harness/plugins/paseo-slp/scripts/staging.py
 4e4ff105ee19ba50caf454fc0111636c2f824e45a0367a9d5bfd938d9cbb94ca  harness/plugins/paseo-slp/scripts/trusted_run.py
 64514b79bb9628489c5f894f3496137518d1f8b81dc1dfa401d661adc9b2a154  harness/plugins/paseo-slp/worker/Dockerfile
-19ae2f39de0b11fbfd1fda66da546d344d090c795177a6305a69b00e030553a7  harness/plugins/paseo-slp/worker/Dockerfile.dsh
+d7d2c0c787de51c87366ec9e8e1285bd952a3e3ab93eb0ba1d9426e11dd64009  harness/plugins/paseo-slp/worker/Dockerfile.dsh
 863b8ec352367f55cbc48a362e9ebfb1116406e89aea3dc09e88354c3905af0e  harness/plugins/paseo-slp/worker/Dockerfile.opencode
 db4622fce405e7e8e92aed505cd036d6525b863459c4ab7ae2a2cfc28f6763d2  harness/plugins/paseo-slp/worker/bridge.py
 a2267e2ec10e451b057e5f4c14fb507f4f3f8147bdfe600aae49fece6f86ef65  harness/plugins/paseo-slp/worker/bridge_dsh.py
