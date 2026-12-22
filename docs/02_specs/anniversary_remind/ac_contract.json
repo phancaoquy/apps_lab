@@ -1,0 +1,237 @@
+{
+  "schema_version": 1,
+  "task_id": "T-ANNIVERSARY-REMIND",
+  "feature_id": "F-ANNIVERSARY-REMIND",
+  "target_unit": "anniversary_remind",
+  "work_kind": "small_feature",
+  "lifecycle_mode": "new",
+  "raw_inputs": [
+    "docs/00_raw_inputs/anniversary_remind.md"
+  ],
+  "ui_probe": {
+    "mode": "full_flow",
+    "entry_target": "anniversary_remind.action_my_reminders"
+  },
+  "write_scope": {
+    "target_unit_path": "02_modules/custom/anniversary_remind",
+    "allowed_paths": [
+      "02_modules/custom/anniversary_remind/**"
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "ac_id": "AC-01",
+      "type": "unit",
+      "description": "Given a CRM manager and a new installation, when the manager opens CRM Settings, then lead days show 14 and a fallback salesperson can be saved globally.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-02",
+      "type": "unit",
+      "description": "Given a CRM manager and a lead value outside 0..365 or an invalid fallback user, when the manager saves CRM Settings, then the system rejects the value.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-03",
+      "type": "unit",
+      "description": "Given a partner with a birthday or anniversary date, when a CRM user opens the partner form, then both supported event dates are visible and editable according to partner access rights.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-04",
+      "type": "unit",
+      "description": "Given an event 14 days away and an assigned salesperson, when the daily cron runs, then it creates one ticket in the initial state and one activity assigned to that salesperson.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-05",
+      "type": "unit",
+      "description": "Given a partner without an assigned salesperson and a valid fallback user, when the cron reaches the reminder date, then it assigns the ticket and activity to the fallback user.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-06",
+      "type": "unit",
+      "description": "Given a partner without an assigned or fallback salesperson, when the cron runs, then it creates no ticket and records the skipped event.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-07",
+      "type": "unit",
+      "description": "Given an existing unarchived ticket for the same partner, company, event type, and occurrence year, when the cron runs again or two cron workers overlap, then exactly one active ticket and one linked activity exist within that company.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-08",
+      "type": "unit",
+      "description": "Given one archived prior ticket and no active replacement, when the cron runs within that event's reminder window, then it creates exactly one new active ticket and one new activity.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-09",
+      "type": "unit",
+      "description": "Given a birthday on 29 February and a non-leap occurrence year, when the cron computes the event, then it uses 28 February and applies the configured lead days across year boundaries.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-10",
+      "type": "unit",
+      "description": "Given a missed cron run within the reminder window, when the cron resumes no later than the occurrence date, then it creates the overdue ticket once; after the occurrence date it does not backfill that year.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-11",
+      "type": "ui_quantitative",
+      "description": "Given a CRM user and assigned tickets, when the user opens My Reminders in kanban, list, or form, then only that user's tickets are readable, state changes appear in chatter, and open activities appear on the form.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1,
+      "ui_selectors": [
+        ".o_kanban_view",
+        ".o_list_view",
+        ".o_form_view"
+      ]
+    },
+    {
+      "ac_id": "AC-12",
+      "type": "unit",
+      "description": "Given a CRM user who does not own a ticket, when the user reads or writes it by direct URL or ORM ID, then access is denied.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-13",
+      "type": "unit",
+      "description": "Given a CRM manager, when the manager opens All Reminders, then the manager sees tickets in allowed companies and can archive a ticket; direct URL and ORM access to tickets outside allowed companies are denied.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-14",
+      "type": "unit",
+      "description": "Given tickets in each of the four defined workflow states, when an authorized user opens them, then only the specified transitions are offered and terminal states have no transition action; direct ORM writes for disallowed transitions are rejected.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-15",
+      "type": "unit",
+      "description": "Given tickets for one occurrence year and an event recurring next year, when the next reminder window opens, then the cron creates a separate ticket for the new occurrence without changing prior tickets.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-16",
+      "type": "unit",
+      "description": "Given a selected salesperson who cannot access the partner or ticket company, when the cron evaluates an event, then it creates no ticket and records the skipped reason.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-17",
+      "type": "unit",
+      "description": "Given an archived ticket and an active replacement for the same event key, when a manager restores the archived ticket, then the system rejects the restore and keeps one active ticket.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-18",
+      "type": "unit",
+      "description": "Given a CRM user with an assigned ticket, when that user tries to create, delete, archive, reassign, or change its company or event key through the ORM, then the system denies the operation.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-19",
+      "type": "unit",
+      "description": "Given an open ticket activity, when a salesperson marks the ticket sent, done, or cancelled or a manager archives it, then the activity remains open until the salesperson closes it.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-20",
+      "type": "unit",
+      "description": "Given an inactive, external, or non-CRM assigned salesperson, when the cron evaluates the partner, then it skips the event without using the fallback user and records the reason.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-21",
+      "type": "unit",
+      "description": "Given a future original event date or a reminder window crossing New Year, when the cron runs on a UTC calendar date, then it creates no event before the original date and selects the correct annual occurrence year.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-22",
+      "type": "unit",
+      "description": "Given an active ticket in company A and the partner's salesperson changes to one whose main company is B during the same reminder window, when cron runs, then it creates one ticket and activity in B while the ticket and activity in A remain unchanged; further runs create no duplicate within either company.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-23",
+      "type": "unit",
+      "description": "Given a manager who creates or edits a ticket to collide with an unarchived ticket's partner, company, event type, and occurrence year, including overlap with cron, when the operation runs, then it rejects the duplicate and leaves one active ticket and its linked activity in that company.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-24",
+      "type": "unit",
+      "description": "Given a CRM user without manager rights, when the user tries to change lead days or fallback salesperson through CRM Settings or direct parameter writes, then access is denied and the stored values remain unchanged.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    },
+    {
+      "ac_id": "AC-25",
+      "type": "unit",
+      "description": "Given an archived partner with configured event dates, when cron runs, then it creates no new reminder ticket or activity for that partner and leaves existing tickets unchanged.",
+      "depends_on": [],
+      "test_node": null,
+      "max_retries": 1
+    }
+  ],
+  "stack_extensions": {
+    "odoo_stack": {
+      "ui_tier": "xml_only",
+      "module_role": "feature",
+      "allowed_depends": [
+        "crm"
+      ]
+    }
+  }
+}

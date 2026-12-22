@@ -1,0 +1,21 @@
+{
+    "name": "Anniversary Reminders",
+    "summary": "Birthday and anniversary reminders for CRM salespeople",
+    "version": "19.0.1.0.0",
+    "category": "Sales/CRM",
+    "author": "Apps Lab",
+    "website": "https://example.com",
+    "license": "LGPL-3",
+    "depends": ["crm"],
+    "data": [
+        "security/anniversary_reminder_security.xml",
+        "security/ir.model.access.csv",
+        "data/anniversary_reminder_cron.xml",
+        "views/res_partner_views.xml",
+        "views/res_config_settings_views.xml",
+        "views/anniversary_reminder_views.xml",
+        "views/anniversary_reminder_menus.xml",
+    ],
+    "installable": True,
+    "application": False,
+}

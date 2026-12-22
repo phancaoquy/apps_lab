@@ -1,0 +1,14 @@
+{
+  "ac_contract_sha256": "sha256:662b38cf99f85ad64c4b0973d5bedc4506445a1caca8b516f79022f83e6dcb76",
+  "approved_at": "2026-12-18T02:51:17Z",
+  "approved_by": "phancaoquy",
+  "artifact_hashes": {
+    "docs/01_requirements/anniversary_remind.md": "sha256:f7db6e0628d348386f75edd4ff77be00254d2659b4c831d6de9f3fc2bde635dd",
+    "docs/02_specs/anniversary_remind/ac_contract.json": "sha256:662b38cf99f85ad64c4b0973d5bedc4506445a1caca8b516f79022f83e6dcb76",
+    "docs/02_specs/anniversary_remind/anniversary_remind.md": "sha256:cb3dcf081f287de8651b62517008eb268ee7cd7f916745d1154db3d6ca3678dc"
+  },
+  "qa_pre_tdd_sha256": "sha256:ac07373fa5e5a0d20382020f5146ad99b4b95dc62d09a2b48682cc99417f2c61",
+  "schema_version": 1,
+  "target_unit": "anniversary_remind",
+  "task_id": "T-ANNIVERSARY-REMIND"
+}

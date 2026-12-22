@@ -1,4 +1,70 @@
 {
   "schema_version": 1,
-  "features": []
+  "features": [
+    {
+      "module": "base_account_budget",
+      "tier": "apps",
+      "summary": "Account budget addon",
+      "spec": null,
+      "status": "planned",
+      "ac_ids": [],
+      "stage1_passed": false,
+      "stage2_passed": false,
+      "last_verified_utc": null,
+      "last_verified_commit": null,
+      "evidence_path": null
+    },
+    {
+      "module": "base_accounting_kit",
+      "tier": "apps",
+      "summary": "Accounting kit addon",
+      "spec": null,
+      "status": "planned",
+      "ac_ids": [],
+      "stage1_passed": false,
+      "stage2_passed": false,
+      "last_verified_utc": null,
+      "last_verified_commit": null,
+      "evidence_path": null
+    },
+    {
+      "module": "anniversary_remind",
+      "tier": "custom",
+      "summary": "anniversary_remind",
+      "spec": "docs/02_specs/anniversary_remind.md",
+      "status": "stage1_passed",
+      "ac_ids": [
+        "AC-01",
+        "AC-02",
+        "AC-03",
+        "AC-04",
+        "AC-05",
+        "AC-06",
+        "AC-07",
+        "AC-08",
+        "AC-09",
+        "AC-10",
+        "AC-11",
+        "AC-12",
+        "AC-13",
+        "AC-14",
+        "AC-15",
+        "AC-16",
+        "AC-17",
+        "AC-18",
+        "AC-19",
+        "AC-20",
+        "AC-21",
+        "AC-22",
+        "AC-23",
+        "AC-24",
+        "AC-25"
+      ],
+      "stage1_passed": true,
+      "stage2_passed": false,
+      "last_verified_utc": "2026-12-22T06:42:26+00:00",
+      "last_verified_commit": "c0845bf",
+      "evidence_path": ".harness/evidence/latest-anniversary_remind.md"
+    }
+  ]
 }

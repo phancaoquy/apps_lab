@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+  <record id="res_config_settings_view_form_anniversary_remind" model="ir.ui.view">
+    <field name="name">res.config.settings.view.form.anniversary.remind</field>
+    <field name="model">res.config.settings</field>
+    <field name="inherit_id" ref="crm.res_config_settings_view_form" />
+    <field name="arch" type="xml">
+      <xpath expr="//app[@name='crm']" position="inside">
+        <block title="Anniversary Reminders" name="anniversary_remind_settings">
+          <setting
+            id="anniversary_remind_lead_days_setting"
+            string="Days before event"
+            groups="sales_team.group_sale_manager"
+          >
+            <field name="anniversary_remind_lead_days" />
+          </setting>
+          <setting
+            id="anniversary_remind_fallback_setting"
+            string="Fallback salesperson"
+            groups="sales_team.group_sale_manager"
+          >
+            <field name="anniversary_remind_fallback_user_id" />
+          </setting>
+        </block>
+      </xpath>
+    </field>
+  </record>
+</odoo>

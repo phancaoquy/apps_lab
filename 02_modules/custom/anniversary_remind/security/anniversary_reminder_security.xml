@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+  <record id="rule_anniversary_reminder_company" model="ir.rule">
+    <field name="name">Anniversary reminders: allowed companies</field>
+    <field name="model_id" ref="model_anniversary_reminder" />
+    <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+  </record>
+  <record id="rule_anniversary_reminder_user" model="ir.rule">
+    <field name="name">Anniversary reminders: assigned salesperson</field>
+    <field name="model_id" ref="model_anniversary_reminder" />
+    <field name="groups" eval="[(4, ref('sales_team.group_sale_salesman'))]" />
+    <field name="domain_force">[('user_id', '=', user.id)]</field>
+  </record>
+  <record id="rule_anniversary_reminder_manager" model="ir.rule">
+    <field name="name">Anniversary reminders: CRM manager</field>
+    <field name="model_id" ref="model_anniversary_reminder" />
+    <field name="groups" eval="[(4, ref('sales_team.group_sale_manager'))]" />
+    <field name="domain_force">[(1, '=', 1)]</field>
+  </record>
+</odoo>

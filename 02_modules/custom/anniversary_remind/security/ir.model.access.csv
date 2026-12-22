@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_anniversary_reminder_user,anniversary.reminder.user,model_anniversary_reminder,sales_team.group_sale_salesman,1,1,0,0
+access_anniversary_reminder_manager,anniversary.reminder.manager,model_anniversary_reminder,sales_team.group_sale_manager,1,1,1,1

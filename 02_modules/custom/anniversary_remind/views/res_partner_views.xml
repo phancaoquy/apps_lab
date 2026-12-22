@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+  <record id="res_partner_view_form_anniversary_remind" model="ir.ui.view">
+    <field name="name">res.partner.view.form.anniversary.remind</field>
+    <field name="model">res.partner</field>
+    <field name="inherit_id" ref="base.view_partner_form" />
+    <field name="arch" type="xml">
+      <xpath expr="//form/sheet/notebook" position="inside">
+        <page name="anniversary_remind_dates" string="Reminder Dates">
+          <group name="anniversary_remind_dates_group">
+            <group name="anniversary_remind_dates_left">
+              <field name="birthday" />
+            </group>
+            <group name="anniversary_remind_dates_right">
+              <field name="anniversary_date" />
+            </group>
+          </group>
+        </page>
+      </xpath>
+    </field>
+  </record>
+</odoo>

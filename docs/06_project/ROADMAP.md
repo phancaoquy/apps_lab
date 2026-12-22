@@ -4,7 +4,6 @@
 
 | Module | Tier | Status | Stage 1 | Stage 2 | Spec | Evidence |
 |---|---|---|---|---|---|---|
-| `gm_account` | `custom` | `in_progress` | PENDING | PENDING | - | .harness/evidence/latest-gm_account.md |
 | `base_account_budget` | `apps` | `planned` | PENDING | PENDING | - | - |
 | `base_accounting_kit` | `apps` | `planned` | PENDING | PENDING | - | - |
 | `anniversary_remind` | `custom` | `stage1_passed` | PASS | PENDING | docs/02_specs/anniversary_remind.md | .harness/evidence/latest-anniversary_remind.md |
