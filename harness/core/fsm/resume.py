@@ -18,15 +18,37 @@ from harness.core.fsm.engine import (
     project_stage_skills,
     validate_qa_review_round,
 )
-from harness.core.fsm.merge_train import MergeOpts, _invoke_plugin_event, _lock_fd_nb, execute_merge_train
-from harness.core.fsm.store import ScopeLockConflictError, StateStore, Transition, resolve_harness_dir
+from harness.core.fsm.merge_train import (
+    MergeOpts,
+    _invoke_plugin_event,
+    _lock_fd_nb,
+    execute_merge_train,
+)
+from harness.core.fsm.store import (
+    ScopeLockConflictError,
+    StateStore,
+    Transition,
+    resolve_harness_dir,
+)
 from harness.core.outer_fence import run_outer_fence, seal_static_gate_post_commit
 from harness.core.plugin_loader import has_hook, load_enabled_plugins
 from harness.core.review.decide import validate_aadr06
 from harness.core.review.render import render_review_report
-from harness.core.validate_contract import BridgeInput, load_schema_registry, sha256_file, validate_artifact, validate_dual_sha_bridge, validate_post_deploy
+from harness.core.validate_contract import (
+    BridgeInput,
+    load_schema_registry,
+    sha256_file,
+    validate_artifact,
+    validate_dual_sha_bridge,
+    validate_post_deploy,
+)
 from harness.core.verify.fast_tier import resolve_unit_dir
-from harness.core.verify.runner import FullOptions, run_verify_fast, run_verify_full, validate_aadr05_proved
+from harness.core.verify.runner import (
+    FullOptions,
+    run_verify_fast,
+    run_verify_full,
+    validate_aadr05_proved,
+)
 
 
 def _result(state: str, code: int, message: str = "", **fields: Any) -> dict[str, Any]:

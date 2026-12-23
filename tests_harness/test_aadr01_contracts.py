@@ -216,7 +216,9 @@ def test_ac05_ac06_ac07_ac09_approval_lock_tamper_pretool_and_standalone_non_odo
         encoding="utf-8",
     )
     verify_lock = _load_ba_mod("approval_lock.py", "approval_lock_strict_sig_test")
-    code, errors = verify_lock.verify_approval_lock("billing_core", root, require_lock=True)
+    code, errors = verify_lock.verify_approval_lock(
+        "billing_core", root, require_lock=True
+    )
     assert code == 1 and any("signature" in error["message"].lower() for error in errors)
     _configure_ssh_signing(root, tmp_path, monkeypatch, "alice")
     verify_lock._sign_lock_file(lock_file, sig_file, "alice")
@@ -232,6 +234,12 @@ def test_ac05_ac06_ac07_ac09_approval_lock_tamper_pretool_and_standalone_non_odo
     golden.write_text('{"ok": false}\n', encoding="utf-8")
     assert cli_main(["check-ba", "billing_core", "--json"]) == 1
 
+    # Locked artifacts deleted from disk remain visible as integrity failures.
+    golden.unlink()
+    code, errors = verify_lock.verify_approval_lock("billing_core", root, require_lock=True)
+    assert code == 1
+    assert any("deleted or missing from disk" in error["message"] for error in errors)
+
     # AC-07: Worker shell attempt at approve spec denied
     deny_res = evaluate_pre_tool(
         {"toolCall": {"name": "run_command", "args": {"CommandLine": "uv run odoo-harness approve spec billing_core"}}},
@@ -239,6 +247,70 @@ def test_ac05_ac06_ac07_ac09_approval_lock_tamper_pretool_and_standalone_non_odo
         enforce_cedar=True,
     )
     assert deny_res["decision"] == "deny"
+
+
+def test_approval_lock_qa_review_validates_custom_run_dir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, _ = _setup_generic_repo(tmp_path / "qa", with_qa_hook=True)
+    mod = _load_ba_mod("approval_lock.py", "approval_lock_custom_run_test")
+    custom_run = tmp_path / "external-run"
+    custom_run.mkdir()
+    ac_path = root / "docs" / "02_specs" / "billing_core" / "ac_contract.json"
+    ac_sha = mod._sha256_file(ac_path)
+
+    # A superficially passing external record must fail the real QA schema gate.
+    qa_path = custom_run / "qa_review.pre_tdd.r1.json"
+    qa_path.write_text(
+        json.dumps(
+            {"status": "PASS", "blocking_count": 0, "ac_contract_sha256": ac_sha}
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(mod, "_sign_lock_file", lambda *_args: None)
+    with pytest.raises(ValueError, match="Invalid pre-TDD review"):
+        mod.write_approval_lock(
+            "billing_core", root, approved_by="alice", run_dir=custom_run
+        )
+    assert not (root / "docs" / "02_specs" / "billing_core" / "approval_lock.json").exists()
+
+    # A full valid record in that same external run directory passes validation.
+    qa_ok = {
+        "schema_version": 1,
+        "task_id": "T-101",
+        "phase": "pre_tdd",
+        "qa_round": 1,
+        "isolation_mode": "cold_subagent",
+        "blocking_count": 0,
+        "qa_edge_cases_checked": True,
+        "status": "PASS",
+        "findings": [],
+        "edge_cases_added": [],
+        "ac_contract_sha256": ac_sha,
+        "spec_bundle_sha256": "sha256:" + "0" * 64,
+        "commit_sha": None,
+        "proof_state_sha256": None,
+    }
+    qa_path.write_text(json.dumps(qa_ok), encoding="utf-8")
+    monkeypatch.setattr(mod, "_sign_lock_file", lambda *_args: None)
+    payload = mod.write_approval_lock(
+        "billing_core", root, approved_by="alice", run_dir=custom_run
+    )
+    assert payload["qa_pre_tdd_sha256"] == mod._sha256_file(qa_path)
+
+
+def test_write_approval_lock_direct_call_rejects_agent_without_writing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, spec_dir = _setup_generic_repo(tmp_path / "agent-lock")
+    mod = _load_ba_mod("approval_lock.py", "approval_lock_agent_denial_test")
+    monkeypatch.setenv("ODOO_HARNESS_AGENT", "1")
+    with pytest.raises(
+        ValueError, match=r"write_approval_lock.*ODOO_HARNESS_AGENT=1"
+    ):
+        mod.write_approval_lock("billing_core", root, approved_by="alice")
+    assert not (spec_dir / "approval_lock.json").exists()
+    assert not (spec_dir / "approval_lock.json.sig").exists()
 
 
 def test_ba_pipeline_plugin_isolation_and_config_schema_parity() -> None:

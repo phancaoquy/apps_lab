@@ -10,18 +10,18 @@ from typing import Any
 
 from harness.checks.loc_budget import check_feature_loc
 from harness.checks.odoo19_index import load_combined_index
-from harness.core.adapters.code_search import (
-    SOURCE_SUFFIXES,
-    CodeSearchParseError,
-    ICodeSearch,
-    is_excluded_path,
-)
 from harness.config import (
     get_adr_dir,
     get_effective_edition,
     get_project_state_dir,
     get_specs_dir,
     load_harness_config,
+)
+from harness.core.adapters.code_search import (
+    SOURCE_SUFFIXES,
+    CodeSearchParseError,
+    ICodeSearch,
+    is_excluded_path,
 )
 
 AC_LINE_RE = re.compile(r"^[-*]\s*(?:\[[ xX]\]\s*)?(AC-\d+):\s*(.+)$")

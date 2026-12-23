@@ -88,14 +88,15 @@ def _current_git_sha(repo_root: Path) -> str:
         proc = subprocess.run(
             ["git", "rev-parse", "--short", "HEAD"],
             cwd=str(repo_root),
+            check=False,
             capture_output=True,
             text=True,
             timeout=5,
         )
         if proc.returncode == 0:
             return proc.stdout.strip() or "unborn"
-    except Exception:
-        pass
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
     return "unknown"
 
 

@@ -76,6 +76,7 @@ def _git_changed_files(root: Path, base_ref: str | None) -> list[Path]:
         proc = subprocess.run(
             ["git", *git_args],
             cwd=str(root),
+            check=False,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -172,8 +173,8 @@ def _count_reverse_deps(module: str, root: Path) -> int:
                 continue
             try:
                 data = ast.literal_eval(manifest.read_text(encoding="utf-8"))
-            except Exception:
-                continue
+            except (SyntaxError, ValueError, TypeError, OSError):
+                data = None
             deps = data.get("depends") if isinstance(data, dict) else None
             if isinstance(deps, (list, tuple)) and module in deps:
                 count += 1

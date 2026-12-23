@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -51,7 +52,7 @@ def main() -> int:
     try:
         _ = sys.stdin.read()
         result = build_session_start_output()
-    except Exception:  # pragma: no cover - fail-safe session startup
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError):  # pragma: no cover - fail-safe session startup
         result = {}
     sys.stdout.write(json.dumps(result) + "\n")
     return 0

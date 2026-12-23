@@ -98,6 +98,12 @@ uv run odoo-harness project sync [--all]
 3. **Bugfix/CR scoping:** Inspect failures with `uv run odoo-harness verify <unit> --scoped` or `uv run odoo-harness debug repro` (never `debug start|propose|verify`), and scope checks with `odoo-harness impact`. Autonomous AADR-07 FSM requires `stage2.enabled: true`; Stage 1 workstations run `verify --scoped` / `premerge`.
 4. **Circuit breaker:** On `CIRCUIT_OPEN` (`max_stage_retries: 3`, `max_epoch_failed_attempts: 12`, `consecutive_identical_fail: 3` in `harness/config.yaml`), stop and hand diff plus goal summary to the human.
 
+## Execution Delegation Priority
+
+- **Orchestrator role:** Prefer Antigravity (`agy`) Gemini models (`gemini-pro-orchestrator-neon` / `gemini-4-*`) for planning, coordination, and review rather than heavy code execution.
+- **Execution priority order:** Delegate implementation and test execution in strict order: `1)` Codex `sol` (`codex/gpt-6-sol`), `2)` Antigravity (`agy`) Claude and GPT models (`claude-sonnet-5-5` / `claude-opus-5-5` / 3P GPT), `3)` Gemini models (fallback only when higher tiers are unavailable or exhausted).
+- **Fallback hygiene:** Inspect `list_profiles`, `list_providers`, and `list_models` before delegating, honor quota limits, and state the chosen tier explicitly when falling back.
+
 ## Default Agent Output Format (`P = 1.0` Contract)
 
 - **Template contract:** Load `.agents/skills/agentic-state-output/SKILL.md` for every operational task and match its `5` templates (`[DONE | REVIEW_REQUIRED]`, `[DONE | CLOSED]`, `[GAP | AMBIGUITY]`, `[ERROR | <CODE>]`, `[IN_PROGRESS]`).

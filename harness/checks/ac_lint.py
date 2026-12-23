@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from harness.checks.odoo19_structural import Violation
+from harness.checks.check_types import Violation
 from harness.config import get_specs_dir, load_harness_config
 
 AC_ITEM_RE = re.compile(r"\b(AC-\d+)\b")

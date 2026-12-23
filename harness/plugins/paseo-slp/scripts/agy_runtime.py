@@ -50,10 +50,27 @@ SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
 MAX_STREAM_BYTES = 16 * 1024 * 1024
 HOST_ENV_KEYS = frozenset(
     {
-        "APPDATA", "COMSPEC", "HOME", "HOMEDRIVE", "HOMEPATH", "LOCALAPPDATA",
-        "PATH", "PATHEXT", "PROGRAMDATA", "SYSTEMDRIVE", "SYSTEMROOT", "TEMP",
-        "TMP", "USERPROFILE", "WINDIR", "XDG_CACHE_HOME", "XDG_CONFIG_HOME",
-        "XDG_DATA_HOME", "LANG", "LC_ALL", "TZ",
+        "APPDATA",
+        "COMSPEC",
+        "HOME",
+        "HOMEDRIVE",
+        "HOMEPATH",
+        "LOCALAPPDATA",
+        "PATH",
+        "PATHEXT",
+        "PROGRAMDATA",
+        "SYSTEMDRIVE",
+        "SYSTEMROOT",
+        "TEMP",
+        "TMP",
+        "USERPROFILE",
+        "WINDIR",
+        "XDG_CACHE_HOME",
+        "XDG_CONFIG_HOME",
+        "XDG_DATA_HOME",
+        "LANG",
+        "LC_ALL",
+        "TZ",
     }
 )
 
@@ -98,6 +115,14 @@ def _git(root: Path, *args: str) -> str:
     return result.stdout.strip()
 
 
+def _git_raw(root: Path, *args: str) -> str:
+    prefix = ["git", "-c", "core.longpaths=true"] if os.name == "nt" else ["git"]
+    result = _run([*prefix, *args], cwd=root)
+    if result.returncode:
+        raise ValueError(f"git {args[0]} failed")
+    return result.stdout
+
+
 def _check_base_tree(root: Path, base: str) -> None:
     """Reject linked entries and path aliases before exposing a worktree to agy."""
     names: set[str] = set()
@@ -108,7 +133,8 @@ def _check_base_tree(root: Path, base: str) -> None:
         if (
             mode not in {"100644", "100755"}
             or any(part in {"", ".", ".."} for part in segments)
-            or ":" in path or "\\" in path
+            or ":" in path
+            or "\\" in path
             or path.casefold() in names
         ):
             raise ValueError("linked, aliased, or unsafe base path")
@@ -134,6 +160,14 @@ def _anchors(root: Path) -> dict[str, str]:
         "harness/core/policies/core.cedar",
         "harness/core/policies/core.cedarschema.json",
     ]
+    optional = [
+        "HARNESS_LOCK.sha256",
+        "docs/06_project/approvals.jsonl",
+        "harness/config.yaml",
+    ]
+    fixed.extend(
+        rel for rel in optional if (root / rel).exists() or (root / rel).is_symlink()
+    )
     hooks = sorted((root / "harness/hooks/pre_tool_guard").glob("*.py"))
     if not hooks:
         raise ValueError("pre-tool guard files missing")
@@ -163,8 +197,7 @@ def _hook_command(root: Path) -> str:
     ]
     if (
         len(entries) != 1
-        or entries[0].get("matcher")
-        != "write_file|edit_file|read_file|run_command|.*"
+        or entries[0].get("matcher") != "write_file|edit_file|read_file|run_command|.*"
     ):
         raise ValueError("PreToolUse does not cover the full tool surface")
     hooks = entries[0].get("hooks")
@@ -464,10 +497,21 @@ def _restore_anchors(peer: Path, baseline: dict[str, bytes | None]) -> None:
 
 
 def _changed_paths(peer: Path) -> set[str]:
-    result = _git(peer, "status", "--porcelain", "--untracked-files=all")
-    return {
-        line[3:].replace("\\", "/") for line in result.splitlines() if len(line) > 3
-    }
+    result = _git_raw(peer, "status", "--porcelain", "-z", "--untracked-files=all")
+    entries = result.split("\0")
+    changed: set[str] = set()
+    index = 0
+    while index < len(entries):
+        entry = entries[index]
+        index += 1
+        if len(entry) < 4:
+            continue
+        status, path = entry[:2], entry[3:]
+        changed.add(path.replace("\\", "/"))
+        if any(code in status for code in "RC") and index < len(entries):
+            changed.add(entries[index].replace("\\", "/"))
+            index += 1
+    return changed
 
 
 def _handoff_response(raw: str, expected: dict, changed: set[str]) -> dict:
@@ -630,7 +674,9 @@ def _accept_peer(
 
     def trusted_verify(_target: str) -> tuple[int, dict]:
         result = verify_candidate(
-            root, staged, expected,
+            root,
+            staged,
+            expected,
             lambda candidate, unit: run_scoped_verify(
                 candidate, unit, tool_root=context.config.venv_dir.parent
             ),

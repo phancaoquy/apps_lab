@@ -7,7 +7,10 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "harness/plugins/paseo-slp/scripts/handback.py"
+SCRIPT = (
+    Path(__file__).resolve().parents[1]
+    / "harness/plugins/paseo-slp/scripts/handback.py"
+)
 
 
 def _module():
@@ -23,7 +26,9 @@ def _case(tmp_path):
     path = tmp_path / unit / "models" / "alpha.py"
     path.parent.mkdir(parents=True)
     path.write_text("old\n", encoding="utf-8")
-    baseline = {path.relative_to(tmp_path).as_posix(): hashlib.sha256(b"old\n").hexdigest()}
+    baseline = {
+        path.relative_to(tmp_path).as_posix(): hashlib.sha256(b"old\n").hexdigest()
+    }
     path.write_text("new\n", encoding="utf-8")
     handback = {
         "schema_version": 1,
@@ -34,13 +39,22 @@ def _case(tmp_path):
         "changed_files": [f"{unit}/models/alpha.py"],
         "artifact_refs": [],
     }
-    expected = {"task_id": "T-019-A", "target_unit": "alpha", "base_commit": "a" * 40, "unit_path": unit, "files": baseline}
+    expected = {
+        "task_id": "T-019-A",
+        "target_unit": "alpha",
+        "base_commit": "a" * 40,
+        "unit_path": unit,
+        "files": baseline,
+    }
     return expected, handback
 
 
 def test_valid_handback_requires_trusted_verify(tmp_path):
     expected, handback = _case(tmp_path)
-    verify = lambda target: (0, {"status": "PASS", "remaining_goals": 0, "scope": target})
+    verify = lambda target: (
+        0,
+        {"status": "PASS", "remaining_goals": 0, "scope": target},
+    )
     assert _module().accept_handback(tmp_path, handback, expected, verify) == "ACCEPTED"
 
 
@@ -51,7 +65,15 @@ def test_trusted_verify_must_report_exact_scope(tmp_path):
         _module().accept_handback(tmp_path, handback, expected, verify)
 
 
-@pytest.mark.parametrize("field,value", [("base_commit", "b" * 40), ("task_id", "T-019-B"), ("target_unit", "beta"), ("status", "FAIL")])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("base_commit", "b" * 40),
+        ("task_id", "T-019-B"),
+        ("target_unit", "beta"),
+        ("status", "FAIL"),
+    ],
+)
 def test_wrong_identity_or_status_is_rejected(tmp_path, field, value):
     expected, handback = _case(tmp_path)
     handback[field] = value
@@ -76,6 +98,26 @@ def test_out_of_scope_empty_directory_is_rejected(tmp_path):
         _module().accept_handback(tmp_path, handback, expected, lambda _: None)
 
 
+@pytest.mark.parametrize(
+    "relative",
+    ["APPROVED.lock", "tests/golden/case.json", "tests/ac/case.json"],
+)
+def test_protected_reported_paths_are_rejected(tmp_path, relative):
+    expected, handback = _case(tmp_path)
+    handback["changed_files"] = [f"{expected['unit_path']}/{relative}"]
+    with pytest.raises(ValueError, match="scope"):
+        _module().accept_handback(tmp_path, handback, expected, lambda _: None)
+
+
+@pytest.mark.parametrize("relative", ["tests/golden", "tests/ac"])
+def test_protected_peer_directories_are_rejected(tmp_path, relative):
+    expected, _handback = _case(tmp_path)
+    directory = tmp_path / expected["unit_path"] / relative
+    directory.mkdir(parents=True)
+    with pytest.raises(ValueError, match="protected peer directory"):
+        _module()._current_files(tmp_path, expected["unit_path"])
+
+
 @pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="FIFO unavailable")
 def test_special_peer_file_is_rejected(tmp_path):
     expected, handback = _case(tmp_path)
@@ -98,7 +140,9 @@ def test_extra_handback_field_is_rejected(tmp_path):
         _module().accept_handback(tmp_path, handback, expected, lambda _: None)
 
 
-@pytest.mark.parametrize("field,value", [("changed_files", [None]), ("artifact_refs", [42])])
+@pytest.mark.parametrize(
+    "field,value", [("changed_files", [None]), ("artifact_refs", [42])]
+)
 def test_malformed_path_fields_are_rejected(tmp_path, field, value):
     expected, handback = _case(tmp_path)
     handback[field] = value

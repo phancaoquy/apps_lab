@@ -165,6 +165,7 @@ def _run_cmd(
     proc = subprocess.run(
         cmd,
         cwd=str(cwd),
+        check=False,
         env=env,
         capture_output=True,
         text=True,
@@ -786,8 +787,8 @@ def _git_metadata(repo_root: Path) -> tuple[str, bool]:
         rc_s, _, out_s, _ = _run_cmd(["git", "status", "--porcelain"], cwd=repo_root, timeout=5)
         if rc_s == 0:
             dirty = bool(out_s.strip())
-    except Exception:
-        pass
+    except (OSError, subprocess.SubprocessError):
+        dirty = False
     return commit, dirty
 
 

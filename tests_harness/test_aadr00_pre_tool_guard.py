@@ -304,3 +304,83 @@ def test_ac11_posix_case_folding_denylists_fail_closed(
         )
         is False
     )
+
+
+def test_default_fsm_ctx_locks_on_unsigned_or_legacy_approval(tmp_path: Path) -> None:
+    from harness.hooks.pre_tool_guard.attr_dispatch import _default_fsm_ctx
+
+    spec = tmp_path / "docs" / "02_specs" / "demo_mod"
+    spec.mkdir(parents=True)
+    (spec / "approval_lock.json").write_text("{}", encoding="utf-8")
+    assert _default_fsm_ctx(tmp_path, "demo_mod")["hitl1_locked"] is True
+    (spec / "approval_lock.json").unlink()
+    (spec / "APPROVED.lock").write_text("locked", encoding="utf-8")
+    assert _default_fsm_ctx(tmp_path, "demo_mod")["hitl1_locked"] is True
+
+
+def test_plugin_provider_cannot_override_core_context_or_outlive_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from harness.core.plugin_loader import Handler, Plugin
+    from harness.hooks.pre_tool_guard import attr_dispatch
+
+    plugin = Plugin("test-provider", Path("."), {})
+    handler = Handler("test-provider", "PreToolUse", "provider.py:provide", 0, None)
+    monkeypatch.setattr(attr_dispatch, "ordered_handlers", lambda *_: [handler])
+    monkeypatch.setattr(
+        attr_dispatch,
+        "_resolve_provider_fn",
+        lambda *_: lambda _event: {"context": {"fsm_active": True}},
+    )
+    with pytest.raises(RuntimeError, match="Core context override"):
+        attr_dispatch._run_plugin_providers(
+            [plugin], {}, frozenset(), frozenset({"fsm_active"})
+        )
+    with pytest.raises(RuntimeError, match="exceeded 50ms budget"):
+        attr_dispatch._run_plugin_providers([plugin], {}, frozenset(), start_ns=0)
+
+
+def test_assigned_writable_paths_constrain_scoped_command_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from harness.core.plugin_loader import Plugin
+    from harness.hooks.pre_tool_guard import run_command_parser as parser
+
+    root = _setup_sandbox_repo(tmp_path)
+    context = {
+        "repo_root": root,
+        "plugins": [Plugin("p", root, {})],
+        "fsm_ctx": {"locked_target_unit": "demo_mod"},
+        "unit_targets": {"demo_mod": "02_modules/apps/demo_mod"},
+        "forbidden": [],
+    }
+    rule = {
+        "scoped_mutating": True,
+        "allow_paths": ["02_modules/apps/demo_mod/**"],
+        "mutating_paths": ["02_modules/apps/demo_mod/**"],
+    }
+    monkeypatch.setenv("ODOO_HARNESS_WRITABLE_PATHS", '["02_modules/apps/demo_mod/models"]')
+    assert parser._validate_rule_paths(
+        ["02_modules/apps/demo_mod/models/item.py"], rule, "demo_mod", context
+    )[1]
+    assert not parser._validate_rule_paths(
+        ["02_modules/apps/demo_mod/tests/test_item.py"], rule, "demo_mod", context
+    )[1]
+    monkeypatch.setenv("ODOO_HARNESS_WRITABLE_PATHS", "not-json")
+    paths_ok, eff_ok, _ = parser._validate_rule_paths(
+        ["02_modules/apps/demo_mod/models/item.py"], rule, "demo_mod", context
+    )
+    assert not paths_ok and not eff_ok
+
+    no_path_rule = {
+        "cmd": "custom",
+        "allow_subcommand": ["run"],
+        "scoped_mutating": True,
+        "mutating_paths": ["02_modules/apps/demo_mod"],
+    }
+    monkeypatch.setenv("ODOO_HARNESS_WRITABLE_PATHS", '["02_modules/apps/demo_mod"]')
+    attrs = parser._match_rule("custom", ["run"], no_path_rule, context)
+    assert attrs is not None and attrs["in_effective_write_scope"] is True
+    no_path_rule["mutating_paths"] = ["02_modules/apps/other_mod/**"]
+    attrs = parser._match_rule("custom", ["run"], no_path_rule, context)
+    assert attrs is not None and attrs["in_effective_write_scope"] is False

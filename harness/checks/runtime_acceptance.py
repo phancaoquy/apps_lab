@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from harness.checks.odoo19_structural import Violation
+from harness.checks.check_types import Violation
 
 XML_ID_RE = re.compile(r"^[a-z0-9_]+\.[A-Za-z0-9_]+$")
 

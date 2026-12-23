@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from harness.checks.check_types import Violation, discover_addon_dirs
 from harness.checks.memory_lock import check_memory_integrity
-from harness.checks.odoo19_structural import Violation, discover_addon_dirs
 from harness.config import get_specs_dir
 from harness.state import (
     ADR_FILE_RE,
@@ -56,20 +55,18 @@ def check_project_state(repo_root: Path | None = None) -> list[Violation]:
 def _check_plugin_release_state(root: Path) -> list[Violation]:
     if not (root / "harness" / "config.yaml").is_file() or not (root / "harness" / "plugins").is_dir():
         return []
-    from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
+    from harness.core.plugin_loader import (
+        load_enabled_plugins,
+        load_entrypoint_callable,
+        ordered_handlers,
+    )
 
     plugins = load_enabled_plugins(root)
     pmap = {p.plugin_id: p for p in plugins}
     out: list[Violation] = []
     for handler in ordered_handlers(plugins, "ReleaseValidate"):
-        rel_py, fn_name = handler.entrypoint.split(":", 1)
-        target = (pmap[handler.plugin_id].plugin_dir / rel_py).resolve()
-        spec = importlib.util.spec_from_file_location(f"_state_rel_{handler.plugin_id}_{target.stem}", str(target))
-        if spec is None or spec.loader is None:
-            continue
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        errs = getattr(mod, fn_name)({"repo_root": root}) or []
+        fn = load_entrypoint_callable(pmap[handler.plugin_id], handler.entrypoint)
+        errs = fn({"repo_root": root}) or []
         out.extend(Violation("DOCS-008", "ERROR", "docs/06_project/module_releases.jsonl", 1, str(e)) for e in errs)
     return out
 
@@ -94,7 +91,7 @@ def _check_features(root: Path) -> tuple[list[Violation], set[str]]:
 
     try:
         data = json.loads(f_path.read_text(encoding="utf-8"))
-    except Exception as exc:
+    except (json.JSONDecodeError, ValueError, TypeError, OSError) as exc:
         violations.append(
             Violation(
                 rule_id="STATE-FEAT-001",
@@ -285,7 +282,7 @@ def _check_tasks(root: Path, registered_modules: set[str]) -> list[Violation]:
 
     try:
         data = json.loads(t_path.read_text(encoding="utf-8"))
-    except Exception as exc:
+    except (json.JSONDecodeError, ValueError, TypeError, OSError) as exc:
         violations.append(
             Violation("STATE-TASK-001", "ERROR", t_rel, 1, f"Invalid JSON in {t_rel}: {exc}")
         )
@@ -431,7 +428,7 @@ def _check_timeline(root: Path) -> list[Violation]:
             continue
         try:
             entry = json.loads(line)
-        except Exception as exc:
+        except (json.JSONDecodeError, ValueError, TypeError) as exc:
             violations.append(
                 Violation("STATE-TIME-001", "ERROR", tl_rel, lineno, f"Invalid JSONL entry: {exc}")
             )
@@ -452,7 +449,7 @@ def _check_timeline(root: Path) -> list[Violation]:
             parsed_ts = datetime.fromisoformat(ts_raw)
             if parsed_ts.tzinfo is None:
                 raise ValueError("timestamp_utc must include timezone")
-        except Exception as exc:
+        except (ValueError, TypeError) as exc:
             violations.append(
                 Violation("STATE-TIME-001", "ERROR", tl_rel, lineno, f"Invalid timestamp_utc {ts_raw!r}: {exc}")
             )

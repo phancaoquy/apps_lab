@@ -44,7 +44,8 @@ def _valid_assignment(**changes: object) -> dict[str, object]:
 
 
 def test_agy_config_accepts_pinned_version_account_and_bounded_timeouts(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     config = _config(tmp_path)
     account = "Signed in as test@example.invalid"
@@ -71,11 +72,16 @@ def test_agy_config_accepts_pinned_version_account_and_bounded_timeouts(
     for invalid in (
         agy.AgyHostConfig(config.agy_executable, config.venv_dir, frozenset()),
         agy.AgyHostConfig(
-            config.agy_executable, config.venv_dir, config.allowed_models,
-            timeout_seconds=90, print_timeout_seconds=90,
+            config.agy_executable,
+            config.venv_dir,
+            config.allowed_models,
+            timeout_seconds=90,
+            print_timeout_seconds=90,
         ),
         agy.AgyHostConfig(
-            config.agy_executable, config.venv_dir, config.allowed_models,
+            config.agy_executable,
+            config.venv_dir,
+            config.allowed_models,
             agy_version="1.6.2",
         ),
     ):
@@ -84,7 +90,8 @@ def test_agy_config_accepts_pinned_version_account_and_bounded_timeouts(
 
 
 def test_agy_rejects_account_drift_and_missing_headless_sign_in(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     config = _config(tmp_path)
     monkeypatch.setattr(
@@ -127,7 +134,8 @@ def test_agy_rejects_account_drift_and_missing_headless_sign_in(
 
 
 def test_agy_forbidden_assignment_is_rejected_before_worktree_creation(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     config = _config(tmp_path)
     git_calls: list[tuple[object, ...]] = []
@@ -166,6 +174,121 @@ def test_agy_trust_anchor_copy_is_hash_checked_and_rejects_symlinks(
     with pytest.raises(ValueError, match="trust anchor mismatch"):
         agy._check_anchors(peer, expected)
 
+
+@pytest.mark.parametrize(
+    "relative",
+    ["HARNESS_LOCK.sha256", "docs/06_project/approvals.jsonl", "harness/config.yaml"],
+)
+def test_agy_optional_trust_anchors_are_hashed_when_present(
+    tmp_path: Path, relative: str
+) -> None:
+    source = tmp_path / "source"
+    source.mkdir()
+    required = {
+        ".agents/hooks.json": b"{}\n",
+        "harness/core/policies/core.cedar": b"policy\n",
+        "harness/core/policies/core.cedarschema.json": b"{}\n",
+        "harness/hooks/pre_tool_guard/__init__.py": b"# guard\n",
+    }
+    for name, content in required.items():
+        path = source / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+    optional = source / relative
+    optional.parent.mkdir(parents=True, exist_ok=True)
+    optional.write_bytes(b"anchor\n")
+
+    assert relative in agy._anchors(source)
+
+
+@pytest.mark.parametrize(
+    "relative",
+    ["HARNESS_LOCK.sha256", "docs/06_project/approvals.jsonl", "harness/config.yaml"],
+)
+def test_agy_optional_symlink_trust_anchor_is_rejected(
+    tmp_path: Path, relative: str
+) -> None:
+    source = tmp_path / "source"
+    source.mkdir()
+    required = {
+        ".agents/hooks.json": b"{}\n",
+        "harness/core/policies/core.cedar": b"policy\n",
+        "harness/core/policies/core.cedarschema.json": b"{}\n",
+        "harness/hooks/pre_tool_guard/__init__.py": b"# guard\n",
+    }
+    for name, content in required.items():
+        path = source / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+    target = source / "target"
+    target.write_text("anchor\n", encoding="utf-8")
+    optional = source / relative
+    optional.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        optional.symlink_to(target)
+    except OSError as exc:
+        pytest.skip(f"symlinks unavailable: {exc}")
+
+    with pytest.raises(ValueError, match="missing or linked trust anchor"):
+        agy._anchors(source)
+
+
+def test_agy_changed_paths_preserves_status_and_rename_paths(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "-C", str(repo), "init"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "Test"], check=True)
+    subprocess.run(
+        ["git", "-C", str(repo), "config", "user.email", "test@example.invalid"],
+        check=True,
+    )
+    old = repo / "02_modules/old.py"
+    old.parent.mkdir(parents=True)
+    old.write_text("old\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "-m", "base"],
+        check=True,
+        capture_output=True,
+    )
+    renamed = repo / "02_modules/new.py"
+    old.rename(renamed)
+    renamed.write_text("new content\n", encoding="utf-8")
+    extra = repo / "02_modules/extra.py"
+    extra.write_text("extra\n", encoding="utf-8")
+
+    changed = agy._changed_paths(repo)
+
+    assert changed == {"02_modules/new.py", "02_modules/old.py", "02_modules/extra.py"}
+
+
+@pytest.mark.parametrize(
+    ("status", "new_path", "old_path"),
+    [
+        ("R  ", "02_modules/new name.py", "02_modules/old name.py"),
+        ("C  ", "02_modules/copied\\name.py", "02_modules/source\\path.py"),
+    ],
+)
+def test_agy_changed_paths_parses_rename_and_copy_nul_records(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    status: str,
+    new_path: str,
+    old_path: str,
+) -> None:
+    raw = (
+        " M 02_modules/modified file.py\0"
+        + f"{status}{new_path}\0{old_path}\0"
+    )
+    monkeypatch.setattr(agy, "_git_raw", lambda *_args: raw)
+
+    changed = agy._changed_paths(tmp_path)
+
+    assert changed == {
+        "02_modules/modified file.py",
+        new_path.replace("\\", "/"),
+        old_path.replace("\\", "/"),
+    }
 
 
 def test_agy_tool_audit_requires_one_matching_healthy_record_per_call(
@@ -207,7 +330,9 @@ def test_agy_tool_audit_requires_one_matching_healthy_record_per_call(
     }
     audit.write_text(json.dumps(healthy) + "\n", encoding="utf-8")
     assert agy.correlate_tool_audit(stream, audit, peer) == (
-        ["read_file"], ["read_file", "write_file"], "done"
+        ["read_file"],
+        ["read_file", "write_file"],
+        "done",
     )
 
     for bad_record in (
@@ -226,11 +351,14 @@ def test_agy_tool_audit_requires_one_matching_healthy_record_per_call(
 
 def test_agy_handback_accepts_only_identical_exact_objects() -> None:
     expected = {
-        "task_id": "T-AGY", "target_unit": "unit",
+        "task_id": "T-AGY",
+        "target_unit": "unit",
         "base_commit": "a" * 40,
     }
     wanted = {
-        "schema_version": 1, **expected, "status": "PASS",
+        "schema_version": 1,
+        **expected,
+        "status": "PASS",
         "changed_files": ["02_modules/custom/unit/README.md"],
         "artifact_refs": [],
     }
@@ -247,7 +375,8 @@ def test_agy_rejects_linked_or_aliased_base_entries(
     for tree in (
         "120000 blob a\t02_modules/custom/alpha/link.py\0",
         "100644 blob a\t02_modules/custom/alpha/../escape.py\0",
-        ("100644 blob a\tDocs/README.md\0" "100644 blob b\tdocs/readme.md\0"),
+        "100644 blob a\tDocs/README.md\0"
+        + "100644 blob b\tdocs/readme.md\0",
     ):
         monkeypatch.setattr(agy, "_git", lambda *_args, _t=tree: _t)
         with pytest.raises(ValueError, match="unsafe base path"):
@@ -255,7 +384,8 @@ def test_agy_rejects_linked_or_aliased_base_entries(
 
 
 def test_agy_hook_invocation_denies_errors_bad_json_and_timeout(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls = {"mode": "exit"}
 
@@ -276,7 +406,8 @@ def test_agy_hook_invocation_denies_errors_bad_json_and_timeout(
 
 
 def test_hook_audit_write_failure_returns_deny(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from harness.hooks.pre_tool_guard import evaluate_pre_tool
 
@@ -289,7 +420,8 @@ def test_hook_audit_write_failure_returns_deny(
 
 
 def test_agy_environment_strips_inherited_secrets_and_sets_writable_paths(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     config = _config(tmp_path)
     for key in ("OPENAI_API_KEY", "DEEPSEEK_API_KEY", "GITHUB_TOKEN"):
@@ -302,7 +434,8 @@ def test_agy_environment_strips_inherited_secrets_and_sets_writable_paths(
 
 
 def test_agy_rejects_missing_empty_or_escaping_writable_paths(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     config = _config(tmp_path)
     git_calls: list[tuple[object, ...]] = []
@@ -325,7 +458,8 @@ def test_agy_rejects_missing_empty_or_escaping_writable_paths(
 
 
 def test_agy_requires_account_hash_pin_even_when_signed_in(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     config = _config(tmp_path)
     monkeypatch.setattr(

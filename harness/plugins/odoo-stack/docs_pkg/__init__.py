@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
 import re
 import subprocess
@@ -11,6 +10,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+
+from harness.core.plugin_loader import load_module_from_path
 
 FRAGMENT_RE = re.compile(r"^([A-Za-z0-9_-]+)\.(breaking|removal|feature|bugfix|doc|misc)\.md$")
 SERIES_RE = re.compile(r"^(\d+\.\d+)")
@@ -28,18 +29,13 @@ class DocsParseError(Exception):
 
 def load_sibling(module_name: str) -> Any:
     """Import a sibling module inside docs_pkg without hyphenated package paths."""
-    full_name = f"_aadr08_docs_pkg.{module_name}"
-    mod_path = Path(__file__).resolve().parent / f"{module_name}.py"
-    spec = importlib.util.spec_from_file_location(full_name, mod_path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"Cannot load sibling docs_pkg module: {module_name}")
-    import sys
-
-    if full_name not in sys.modules:
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[full_name] = mod
-        spec.loader.exec_module(mod)
-    return sys.modules[full_name]
+    docs_dir = Path(__file__).resolve().parent
+    return load_module_from_path(
+        docs_dir / f"{module_name}.py",
+        mod_name=f"_aadr08_docs_pkg.{module_name}",
+        contain_within=docs_dir,
+        cache=True,
+    )
 
 
 def canonical_json(data: Any) -> str:

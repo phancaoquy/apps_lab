@@ -8,8 +8,8 @@ import re
 import sys
 from pathlib import Path
 
+from harness.checks.check_types import Violation
 from harness.checks.freeze_lock import normalize_rel_posix
-from harness.checks.odoo19_structural import Violation
 from harness.config import get_requirements_dir, get_specs_dir, load_harness_config
 
 REQUIRED_DIAGRAMS = ("flow.mmd", "state.mmd", "erd.mmd")

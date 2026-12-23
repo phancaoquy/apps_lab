@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
 import os
 import re
@@ -14,7 +13,11 @@ from typing import Any
 
 from harness.core.checks.anti_gaming import check_unit_anti_gaming
 from harness.core.fsm.store import StateStore
-from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
+from harness.core.plugin_loader import (
+    load_enabled_plugins,
+    load_module_from_path,
+    ordered_handlers,
+)
 
 _FAILED_NODE_RE = re.compile(r"^FAILED\s+(\S+)", re.MULTILINE)
 
@@ -79,12 +82,8 @@ def _check_repro_preseal(
         rel_py, fn_name = h.entrypoint.split(":", 1)
         target = (pmap[h.plugin_id].plugin_dir / rel_py).resolve()
         mod_name = f"_aadr_dbg_vf_{idx}_{hashlib.sha256(str(target).encode('utf-8')).hexdigest()[:8]}"
-        spec = importlib.util.spec_from_file_location(mod_name, str(target))
-        if spec is None or spec.loader is None:
-            continue
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[mod_name] = mod
-        spec.loader.exec_module(mod)
+        sys.modules.pop(mod_name, None)
+        mod = load_module_from_path(target, mod_name=mod_name, cache=True)
         for fpath in files:
             res = getattr(mod, fn_name)({"repo_root": str(wt_root), "target_unit": unit_name, "edited_path": fpath.relative_to(wt_root).as_posix(), "state": "AADR04_DEBUG_GATE"})
             violations.extend(v for v in (res or {}).get("violations", []) if v.get("severity") == "ERROR")

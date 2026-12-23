@@ -41,12 +41,17 @@ jobs:
       - name: Detect target Odoo modules
         id: modules
         shell: bash
+        env:
+          INPUT_MODULE_NAME: ${{ inputs.module_name }}
         run: |
           set -euo pipefail
           declare -A seen=()
-          input_mod="${{ inputs.module_name }}"
-          if [[ -n "${input_mod}" ]]; then
-            seen["${input_mod}"]=1
+          if [[ -n "${INPUT_MODULE_NAME}" ]]; then
+            if [[ ! "${INPUT_MODULE_NAME}" =~ ^[a-z][a-z0-9_]*$ ]]; then
+              echo "::error::Invalid module name"
+              exit 1
+            fi
+            seen["${INPUT_MODULE_NAME}"]=1
           else
             for manifest in 02_modules/apps/*/__manifest__.py 02_modules/custom/*/__manifest__.py; do
               [[ -f "${manifest}" ]] || continue
@@ -67,9 +72,12 @@ jobs:
       - name: Verify modules with Stage 2 Docker Odoo runtime
         if: steps.modules.outputs.list != ''
         shell: bash
+        env:
+          TARGET_MODULES: ${{ steps.modules.outputs.list }}
         run: |
           set -euo pipefail
-          for mod in ${{ steps.modules.outputs.list }}; do
+          read -r -a mods <<< "${TARGET_MODULES}"
+          for mod in "${mods[@]}"; do
             echo "::group::Stage 2 verify ${mod}"
             uv run odoo-harness verify "${mod}" --with-runtime
             if [[ -f ".harness/evidence/latest-${mod}.md" ]]; then

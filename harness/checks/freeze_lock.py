@@ -10,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from harness.checks.odoo19_structural import Violation
+from harness.checks.check_types import Violation
 
 FROZEN_PREFIXES = (
     "harness/",

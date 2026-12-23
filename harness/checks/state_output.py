@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from harness.checks.odoo19_structural import Violation
+from harness.checks.check_types import Violation
 
 HEADER_RE = re.compile(
     r"^\[(DONE \| (?:REVIEW_REQUIRED|CLOSED)"

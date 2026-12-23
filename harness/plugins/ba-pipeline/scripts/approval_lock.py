@@ -98,6 +98,10 @@ def write_approval_lock(
     run_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Write HITL-1 approval_lock.json and detached approval_lock.json.sig cleanly."""
+    if os.environ.get("ODOO_HARNESS_AGENT") == "1":
+        raise ValueError(
+            "Human-only gate: write_approval_lock is blocked when ODOO_HARNESS_AGENT=1."
+        )
     root = repo_root.resolve()
     spec_dir = root / "docs" / "02_specs" / unit
     ac_path = spec_dir / "ac_contract.json"
@@ -117,11 +121,12 @@ def write_approval_lock(
         if qa_data.get("status") != "PASS" or int(qa_data.get("blocking_count", 1)) != 0 or qa_data.get("ac_contract_sha256") != ac_sha:
             raise ValueError("Latest qa_review.pre_tdd must PASS with 0 blockers and exact ac_contract_sha256")
         qa_sha = _sha256_file(latest)
-        if rdir.resolve() == shared_run.resolve():
-            qa = validate_qa_review_round(root, task_id, "pre_tdd", ac_path=ac_path)
-            if qa["status"] != "PASS":
-                raise ValueError("Invalid pre-TDD review: " + "; ".join(qa["errors"]))
-            qa_sha = qa["qa_sha256"]
+        qa = validate_qa_review_round(
+            root, task_id, "pre_tdd", ac_path=ac_path, run_dir=rdir
+        )
+        if qa["status"] != "PASS":
+            raise ValueError("Invalid pre-TDD review: " + "; ".join(qa["errors"]))
+        qa_sha = qa["qa_sha256"]
 
     lock_payload: dict[str, Any] = {
         "schema_version": 1,
@@ -166,12 +171,19 @@ def _check_lock_fields(
     if qa_expected and not lock_data["qa_pre_tdd_sha256"]:
         errors.append(_v(rel_lock, "qa_pre_tdd_sha256 required when QAReview hook is registered."))
     unit = str(lock_data["target_unit"])
-    for key, exp_sha in collect_lock_artifacts(unit, root, contract).items():
+    current_artifacts = collect_lock_artifacts(unit, root, contract)
+    for key, exp_sha in current_artifacts.items():
         got = lock_data["artifact_hashes"].get(key)
         if got is None:
             errors.append(_v(key, f"Unhashed or missing artifact entry in approval_lock: {key!r}"))
         elif got != exp_sha:
             errors.append(_v(key, f"Approved artifact checksum mismatch for {key!r}."))
+    for locked_key in sorted(lock_data["artifact_hashes"]):
+        if locked_key not in current_artifacts:
+            errors.append(_v(
+                locked_key,
+                f"Locked artifact deleted or missing from disk: {locked_key!r}.",
+            ))
     return errors
 
 

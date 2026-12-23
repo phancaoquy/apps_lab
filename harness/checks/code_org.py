@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from harness.checks.odoo19_structural import Violation, _rel_posix
+from harness.checks.check_types import Violation, _rel_posix
 from harness.standards import get_effective_odoo_version, load_standards_profile
 
 NESTING_NODE_TYPES = (

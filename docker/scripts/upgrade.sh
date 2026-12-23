@@ -1,12 +1,40 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+load_env_file() {
+    local line key value
+    while IFS= read -r line || [[ -n "${line}" ]]; do
+        line="${line%$'\r'}"
+        [[ "${line}" =~ ^[[:space:]]*$ || "${line}" =~ ^[[:space:]]*# ]] && continue
+        if [[ "${line}" != *=* ]]; then
+            echo "Invalid .env assignment" >&2
+            return 1
+        fi
+        key="${line%%=*}"
+        value="${line#*=}"
+        if [[ ! "${key}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+            echo "Invalid .env key" >&2
+            return 1
+        fi
+        if [[ ${#value} -ge 2 ]] &&
+            [[ ( "${value:0:1}" == '"' && "${value: -1}" == '"' ) ||
+               ( "${value:0:1}" == "'" && "${value: -1}" == "'" ) ]]; then
+            value="${value:1:${#value}-2}"
+        fi
+        export "${key}=${value}"
+    done < "$1"
+}
+
 if [[ $# -lt 1 ]]; then
     echo "Usage: $0 <comma_separated_modules>" >&2
     exit 1
 fi
 
 MODULES="$1"
+if [[ ! "${MODULES}" =~ ^[A-Za-z0-9_]+(,[A-Za-z0-9_]+)*$ ]]; then
+    echo "Invalid module list" >&2
+    exit 1
+fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DOCKER_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 ENV_FILE="${DOCKER_DIR}/.env"
@@ -18,10 +46,7 @@ if [[ ! -f "${ENV_FILE}" ]]; then
     exit 1
 fi
 
-set -a
-# shellcheck disable=SC1090
-source "${ENV_FILE}"
-set +a
+load_env_file "${ENV_FILE}"
 
 : "${POSTGRES_DB:?POSTGRES_DB must be set in .env}"
 : "${POSTGRES_USER:?POSTGRES_USER must be set in .env}"
@@ -42,7 +67,11 @@ rendered = re.sub(r"\$\{([A-Z0-9_]+)\}", lambda m: os.environ[m.group(1)], tmpl)
 open(sys.argv[2], "w", encoding="utf-8").write(rendered)
 ' "${TEMPLATE_FILE}" "${RENDERED_CONF}"
 fi
-chmod 600 "${RENDERED_CONF}"
+if [[ "$(id -u)" -eq 0 ]]; then
+    chown 101:101 "${RENDERED_CONF}" && chmod 600 "${RENDERED_CONF}"
+else
+    chmod 644 "${RENDERED_CONF}"
+fi
 
 COMPOSE=(docker compose -f "${DOCKER_DIR}/docker-compose.prod.yml" --env-file "${ENV_FILE}")
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"

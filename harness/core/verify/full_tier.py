@@ -3,18 +3,21 @@
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
 import re
 import subprocess
-import sys
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from harness.core.fsm.store import resolve_harness_dir
-from harness.core.plugin_loader import has_hook, load_enabled_plugins, ordered_handlers
+from harness.core.plugin_loader import (
+    has_hook,
+    load_enabled_plugins,
+    load_module_from_path,
+    ordered_handlers,
+)
 from harness.core.verify.fast_tier import (
     FastOptions,
     build_fail_delta,
@@ -106,14 +109,7 @@ def _invoke_event(plugins: list[Any], event: str, ctx: dict[str, Any]) -> list[d
         rel_py, fn_name = h.entrypoint.split(":", 1)
         target = (pmap[h.plugin_id].plugin_dir / rel_py).resolve()
         key = f"_aadr05_hk_{hashlib.sha256(str(target).encode('utf-8')).hexdigest()[:10]}"
-        mod = sys.modules.get(key)
-        if mod is None:
-            spec = importlib.util.spec_from_file_location(key, str(target))
-            if spec is None or spec.loader is None:
-                continue
-            mod = importlib.util.module_from_spec(spec)
-            sys.modules[key] = mod
-            spec.loader.exec_module(mod)
+        mod = load_module_from_path(target, mod_name=key, cache=True)
         out = getattr(mod, fn_name)(ctx)
         if isinstance(out, dict):
             results.append({"plugin_id": h.plugin_id, **out})
@@ -174,7 +170,7 @@ def _execute_plugin_pipeline(root: Path, unit: str, contract: dict[str, Any], op
                     raise RuntimeError(str(td.get("message") or "VerifyTeardown failed"))
             if artifacts.get("teardown_handle") and not state["teardown_observed"]:
                 raise RuntimeError("VerifyTeardown provider is required to prove database cleanup")
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
             return state, build_fail_delta(opts.task_id, "full", {"rule_id": "TEARDOWN-UNPROVED", "location": unit, "message": str(exc)[:380], "hint": "Provide measured cleanup evidence before PROVED"}, opts.commit_sha)
     return state, None
 

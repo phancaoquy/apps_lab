@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import ast
 import hashlib
-import importlib.util
 import json
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
+
+from harness.core.plugin_loader import load_module_from_path
 
 
 class DepParseError(Exception):
@@ -24,36 +24,32 @@ def load_sibling(module_name: str) -> Any:
     """Import sibling module inside _aadr03_dep_pkg safely."""
     pkg_name = "_aadr03_dep_pkg"
     dep_dir = Path(__file__).resolve().parent
-    if pkg_name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(pkg_name, dep_dir / "__init__.py", submodule_search_locations=[str(dep_dir)])
-        if spec is None or spec.loader is None:
-            raise ImportError(f"Cannot load {pkg_name}")
-        pkg = importlib.util.module_from_spec(spec)
-        sys.modules[pkg_name] = pkg
-        spec.loader.exec_module(pkg)
-    full = f"{pkg_name}.{module_name}"
-    if full not in sys.modules:
-        spec = importlib.util.spec_from_file_location(full, dep_dir / f"{module_name}.py")
-        if spec is None or spec.loader is None:
-            raise ImportError(f"Cannot load {full}")
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[full] = mod
-        spec.loader.exec_module(mod)
-    return sys.modules[full]
+    load_module_from_path(
+        dep_dir / "__init__.py",
+        mod_name=pkg_name,
+        contain_within=dep_dir,
+        cache=True,
+        submodule_search_locations=[str(dep_dir)],
+    )
+    return load_module_from_path(
+        dep_dir / f"{module_name}.py",
+        mod_name=f"{pkg_name}.{module_name}",
+        contain_within=dep_dir,
+        cache=True,
+    )
 
 
 def load_docs_sibling(module_name: str) -> Any:
     """Reuse docs_pkg helper within odoo-stack without hyphenated imports."""
-    pkg_name = "_aadr08_docs_pkg"
     docs_dir = Path(__file__).resolve().parents[1] / "docs_pkg"
-    if pkg_name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(pkg_name, docs_dir / "__init__.py", submodule_search_locations=[str(docs_dir)])
-        if spec is None or spec.loader is None:
-            raise ImportError(f"Cannot load {pkg_name}")
-        pkg = importlib.util.module_from_spec(spec)
-        sys.modules[pkg_name] = pkg
-        spec.loader.exec_module(pkg)
-    return sys.modules[pkg_name].load_sibling(module_name)
+    pkg = load_module_from_path(
+        docs_dir / "__init__.py",
+        mod_name="_aadr08_docs_pkg",
+        contain_within=docs_dir,
+        cache=True,
+        submodule_search_locations=[str(docs_dir)],
+    )
+    return pkg.load_sibling(module_name)
 
 
 def canonical_json(data: Any) -> str:

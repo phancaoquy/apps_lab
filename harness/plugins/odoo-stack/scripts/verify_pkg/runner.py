@@ -3,33 +3,29 @@
 from __future__ import annotations
 
 import ast
-import importlib.util
 import json
 import os
 import re
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+from harness.core.plugin_loader import load_module_from_path
 
 HOOT_ADAPTER_TIMEOUT_SECONDS = 300
 HOOT_ADAPTER_OUTPUT_LIMIT = 65536
 
 
 def _load_vpkg_mod(stem: str) -> Any:
-    key = f"_aadr05_vpkg_{stem}"
-    if key in sys.modules:
-        return sys.modules[key]
     p = Path(__file__).resolve().parent / f"{stem}.py"
-    spec = importlib.util.spec_from_file_location(key, str(p))
-    if spec is None or spec.loader is None:
-        raise RuntimeError(f"Cannot load verify_pkg module: {p}")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[key] = mod
-    spec.loader.exec_module(mod)
-    return mod
+    return load_module_from_path(
+        p,
+        mod_name=f"_aadr05_vpkg_{stem}",
+        contain_within=p.parent,
+        cache=True,
+    )
 
 
 def _resolve_unit_dir(root: Path, unit: str, contract: dict[str, Any]) -> Path:
@@ -159,7 +155,7 @@ def _run_hoot_if_applicable(unit_dir: Path, contract: dict[str, Any], ctx: dict[
     runner = ctx.get("hoot_runner") or _run_configured_hoot
     try:
         res = runner(ctx)
-    except Exception as exc:
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
         return None, [], {"status": "FAIL", "exit_code": 2, "rule_id": "HOOT-RUNNER-ABSENT", "message": str(exc)}
     counts = ("passed", "failed", "skipped", "errors")
     if not isinstance(res, dict) or any(type(res.get(key)) is not int or res[key] < 0 for key in counts):
@@ -280,6 +276,6 @@ def run_verify_teardown(ctx: dict[str, Any]) -> dict[str, Any]:
             result = drop_fn(db)
             if result is False:
                 raise RuntimeError(f"Teardown provider did not confirm database removal: {db}")
-    except Exception as exc:
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
         return {"status": "FAIL", "exit_code": 1, "orphaned_dbs": len(db_names), "message": str(exc)}
     return {"status": "PASS", "exit_code": 0, "orphaned_dbs": 0, "cleanup_observed": True}

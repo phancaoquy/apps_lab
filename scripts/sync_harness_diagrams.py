@@ -6,7 +6,6 @@ import argparse
 import hashlib
 import json
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -61,9 +60,10 @@ def _git_changed_files(root: Path, scope_base: str | None) -> list[str]:
         ["git", "ls-files", "--others", "--exclude-standard"],
     ]
     for cmd in cmds:
-        proc = subprocess.run(
+        proc = subprocess.run(  # noqa: S603 - static hardcoded git command list
             cmd,
             cwd=str(root),
+            check=False,
             capture_output=True,
             text=True,
             encoding="utf-8",

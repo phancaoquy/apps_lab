@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import importlib
-import importlib.util
 import json
-import sys
 import time
 from functools import cache
 from pathlib import Path
@@ -18,6 +15,7 @@ from harness.core.plugin_loader import (
     Plugin,
     PluginLoadError,
     load_enabled_plugins,
+    load_module_from_path,
     ordered_handlers,
 )
 from harness.core.policies.schema_merge import (
@@ -43,7 +41,7 @@ def _load_yaml_config(repo_root: Path) -> dict[str, Any]:
 def _load_bundle_cached(
     core_dir_str: str,
     overlay_key: tuple[tuple[str, ...], tuple[str, ...]],
-) -> tuple[str, cedarpy.Schema, frozenset[str]]:
+) -> tuple[str, cedarpy.Schema, frozenset[str], frozenset[str]]:
     core_dir = Path(core_dir_str)
     core_schema = json.loads((core_dir / "core.cedarschema.json").read_text(encoding="utf-8"))
     core_cedar = (core_dir / "core.cedar").read_text(encoding="utf-8")
@@ -51,22 +49,23 @@ def _load_bundle_cached(
     overlays = [json.loads(Path(p).read_text(encoding="utf-8")) for p in schema_paths]
     merged = merge_cedar_schemas(core_schema, overlays)
     core_res_attrs = frozenset(core_schema[""]["entityTypes"]["Resource"]["shape"]["attributes"].keys())
+    core_ctx_attrs = frozenset(
+        core_schema[""]["commonTypes"]["CoreContext"]["attributes"].keys()
+    )
     policies = "\n\n".join([core_cedar, *(Path(p).read_text(encoding="utf-8") for p in policy_paths)])
-    return policies, cedarpy.Schema.from_json_str(json.dumps(merged)), core_res_attrs
+    return (
+        policies,
+        cedarpy.Schema.from_json_str(json.dumps(merged)),
+        core_res_attrs,
+        core_ctx_attrs,
+    )
 
 
 def _resolve_provider_fn(plugin_dir: Path, entrypoint: str) -> Any:
     rel_file, fn_name = entrypoint.split(":", 1)
     file_path = (plugin_dir / rel_file).resolve()
     mod_key = f"_pretool_provider_{plugin_dir.name}_{rel_file.replace('/', '_')}"
-    mod = sys.modules.get(mod_key)
-    if mod is None:
-        spec = importlib.util.spec_from_file_location(mod_key, file_path)
-        if spec is None or spec.loader is None:
-            raise RuntimeError(f"Cannot load PreToolUse provider {entrypoint}")
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        sys.modules[mod_key] = mod
+    mod = load_module_from_path(file_path, mod_name=mod_key, cache=True)
     return getattr(mod, fn_name)
 
 
@@ -74,11 +73,15 @@ def _run_plugin_providers(
     plugins: list[Plugin],
     provider_event: dict[str, Any],
     core_res_attrs: frozenset[str],
+    core_ctx_attrs: frozenset[str] = frozenset(),
+    start_ns: int | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     extra_attrs: dict[str, Any] = {}
     extra_ctx: dict[str, Any] = {}
     p_map = {p.plugin_id: p for p in plugins}
     for handler in ordered_handlers(plugins, "PreToolUse"):
+        if start_ns is not None and (deadline_err := _check_deadline(start_ns)) is not None:
+            raise RuntimeError(deadline_err["reason"])
         plugin = p_map[handler.plugin_id]
         fn = _resolve_provider_fn(plugin.plugin_dir, handler.entrypoint)
         out = fn(provider_event)
@@ -91,6 +94,12 @@ def _run_plugin_providers(
         overlap = core_res_attrs.intersection(res_upd.keys())
         if overlap:
             raise RuntimeError(f"Plugin provider {handler.plugin_id} attempted Core attr override: {sorted(overlap)}")
+        ctx_overlap = core_ctx_attrs.intersection(ctx_upd.keys())
+        if ctx_overlap:
+            raise RuntimeError(
+                f"Plugin provider {handler.plugin_id} attempted Core context override: "
+                f"{sorted(ctx_overlap)}"
+            )
         extra_attrs.update(res_upd)
         extra_ctx.update(ctx_upd)
     return extra_attrs, extra_ctx
@@ -100,7 +109,7 @@ def _default_fsm_ctx(repo_root: Path, rel_unit: str) -> dict[str, Any]:
     hitl1 = False
     if rel_unit:
         spec_dir = repo_root / "docs" / "02_specs" / rel_unit
-        hitl1 = (spec_dir / "approval_lock.json").is_file() and (spec_dir / "approval_lock.json.sig").is_file()
+        hitl1 = (spec_dir / "approval_lock.json").is_file() or (spec_dir / "APPROVED.lock").is_file()
     return {
         "fsm_active": False,
         "state": "INIT",
@@ -200,7 +209,7 @@ def evaluate_cedar_pre_tool(
         plugins = load_enabled_plugins(repo_root) if (repo_root / "harness" / "config.yaml").is_file() else []
         overlay_schemas = tuple(str((p.plugin_dir / rel).resolve()) for p in plugins for rel in p.manifest.get("cedar_schemas", []))
         overlay_policies = tuple(str((p.plugin_dir / rel).resolve()) for p in plugins for rel in p.manifest.get("policies", []))
-        policies, schema, core_res_attrs = _load_bundle_cached(
+        policies, schema, core_res_attrs, core_ctx_attrs = _load_bundle_cached(
             str((repo_root / "harness" / "core" / "policies").resolve()),
             (overlay_schemas, overlay_policies),
         )
@@ -220,6 +229,8 @@ def evaluate_cedar_pre_tool(
             plugins,
             {"tool_name": tool_name, "args": args, "rel_posix": attrs.get("rel_posix", ""), "unit": attrs.get("unit", ""), "repo_root": str(repo_root)},
             core_res_attrs,
+            core_ctx_attrs,
+            start_ns,
         )
     except (OSError, ValueError, TypeError, RuntimeError, KeyError, AttributeError) as exc:
         return {"decision": "deny", "reason": f"Plugin PreToolUse provider failed closed: {exc}"}

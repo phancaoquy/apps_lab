@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
 from pathlib import Path
 from typing import Any
@@ -10,17 +9,18 @@ from typing import Any
 import yaml
 
 from harness.checks.ba_diagram_gate import check_open_questions, validate_mermaid_file
+from harness.core.plugin_loader import load_module_from_path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
 
 
 def _load_sibling(mod_name: str, filename: str) -> Any:
-    spec = importlib.util.spec_from_file_location(mod_name, SCRIPTS_DIR / filename)
-    if spec is None or spec.loader is None:
-        raise RuntimeError(f"Cannot load ba-pipeline helper: {filename}")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    return load_module_from_path(
+        SCRIPTS_DIR / filename,
+        mod_name=mod_name,
+        contain_within=SCRIPTS_DIR,
+        cache=False,
+    )
 
 
 _ac_check = _load_sibling("_ba_ac_contract_check", "ac_contract_check.py")

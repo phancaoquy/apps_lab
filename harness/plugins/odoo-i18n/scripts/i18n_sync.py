@@ -3,24 +3,22 @@
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import sys
 from pathlib import Path
 from typing import Any
 
+from harness.core.plugin_loader import load_module_from_path
+
 
 def _load(stem: str) -> Any:
-    name = f"_aadr10_i18n_{stem}"
-    if name not in sys.modules:
-        path = Path(__file__).resolve().parent / f"{stem}.py"
-        spec = importlib.util.spec_from_file_location(name, str(path))
-        if spec is None or spec.loader is None:
-            raise ImportError(f"Cannot load {path}")
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[name] = mod
-        spec.loader.exec_module(mod)
-    return sys.modules[name]
+    path = Path(__file__).resolve().parent / f"{stem}.py"
+    return load_module_from_path(
+        path,
+        mod_name=f"_aadr10_i18n_{stem}",
+        contain_within=path.parent,
+        cache=True,
+    )
 
 
 def _merge_po_text(existing_po: str, pot_ids: list[str]) -> str:

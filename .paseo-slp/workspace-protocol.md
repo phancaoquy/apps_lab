@@ -10,3 +10,4 @@
 3. **Hard Handback Edge**: A Peer handback MUST include `uv run odoo-harness verify <module> --scoped --fail-fast --format goal` with `status == "PASS"` (`remaining_goals == 0`). Agent self-claims without a passing kernel check run are rejected.
 4. **Automatic Review Invalidation**: Any code or diff change inside an addon invalidates prior Peer reviews for that scope and triggers `uv run odoo-harness impact --json` to recompute required gates.
 5. **Debug Lock (`bugfix` / `CR`)**: Bugfix Peers MUST confirm a failing `RED` repro via `odoo-harness debug repro` and AC-aligned `debug propose` before modifying production files under `02_modules/`.
+6. **Model Delegation Priority**: Prefer Antigravity (`agy`) Gemini models for Orchestrator/planning/review roles. Delegate heavy code and test execution in strict order: `1) codex/gpt-6-sol` > `2) agy Claude & GPT models` > `3) Gemini models` (fallback only when higher tiers are unavailable or quota-exhausted).

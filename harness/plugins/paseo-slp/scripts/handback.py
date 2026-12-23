@@ -9,10 +9,38 @@ from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 
 FIELDS = frozenset(
-    {"schema_version", "task_id", "target_unit", "base_commit", "status", "changed_files", "artifact_refs"}
+    {
+        "schema_version",
+        "task_id",
+        "target_unit",
+        "base_commit",
+        "status",
+        "changed_files",
+        "artifact_refs",
+    }
 )
 MAX_PEER_FILES = 1_000
 MAX_PEER_BYTES = 64 * 1024 * 1024
+
+
+def _is_protected_unit_path(rel_posix: str, unit: str) -> bool:
+    unit_prefix = unit.rstrip("/").casefold() + "/"
+    low = rel_posix.casefold()
+    if not low.startswith(unit_prefix):
+        return False
+    parts = PurePosixPath(low[len(unit_prefix) :]).parts
+    protected_names = {
+        "approved.lock",
+        "approval_lock.json",
+        "approval_lock.json.sig",
+        "design_contract.json",
+        "design_contract.json.sig",
+        "decisions.jsonl",
+    }
+    return bool(parts and parts[-1] in protected_names) or any(
+        (parts[index], parts[index + 1]) in {("tests", "golden"), ("tests", "ac")}
+        for index in range(len(parts) - 1)
+    )
 
 
 def _hash_regular_file(path: Path) -> tuple[str, int]:
@@ -44,6 +72,7 @@ def _safe_path(raw: str, unit: str) -> bool:
         and ":" not in raw
         and "\\" not in raw
         and (raw == unit or raw.startswith(unit + "/"))
+        and not _is_protected_unit_path(raw, unit)
     )
 
 
@@ -57,7 +86,11 @@ def _current_files(peer_root: Path, unit: str) -> dict[str, str]:
             raise ValueError("scope: symlink in peer tree")
         rel = path.relative_to(peer_root).as_posix()
         if path.is_dir():
-            if not (unit.startswith(rel + "/") or rel == unit or rel.startswith(unit + "/")):
+            if _is_protected_unit_path(rel, unit):
+                raise ValueError(f"scope: protected peer directory {rel}")
+            if not (
+                unit.startswith(rel + "/") or rel == unit or rel.startswith(unit + "/")
+            ):
                 raise ValueError(f"scope: unexpected peer directory {rel}")
             continue
         if not path.is_file():
@@ -101,12 +134,18 @@ def accept_handback(
     unit_path = expected["unit_path"]
     baseline = expected["files"]
     identity = (task_id, target_unit, base_commit, "PASS")
-    received = tuple(handback[key] for key in ("task_id", "target_unit", "base_commit", "status"))
+    received = tuple(
+        handback[key] for key in ("task_id", "target_unit", "base_commit", "status")
+    )
     if received != identity:
         raise ValueError("stale, wrong task, wrong unit, or failed handback")
     reported, artifacts = _reported_paths(handback, unit_path)
     current = _current_files(peer_root, unit_path)
-    changed = {path for path in baseline.keys() | current.keys() if baseline.get(path) != current.get(path)}
+    changed = {
+        path
+        for path in baseline.keys() | current.keys()
+        if baseline.get(path) != current.get(path)
+    }
     if set(reported) != changed:
         raise ValueError("scope: handback diff does not match actual files")
     if any(not (peer_root / path).is_file() for path in artifacts):

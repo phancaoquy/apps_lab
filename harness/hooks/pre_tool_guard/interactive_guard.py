@@ -16,6 +16,7 @@ from harness.hooks.pre_tool_guard.legacy_guard import (
     AGENT_FORBIDDEN_WRITE_RELS,
     DANGEROUS_COMMAND_PATTERNS,
     _check_legacy_write,
+    _normalize_cmd,
 )
 from harness.hooks.pre_tool_guard.path_scope import match_any_glob
 
@@ -77,16 +78,18 @@ _FROZEN_SHELL_TARGET = (
 SEALED_INTERACTIVE_COMMAND_PATTERNS = (
     (
         re.compile(
-            rf"(?:\b(?:rm|del|Remove-Item|mv|Move-Item|Set-Content|Out-File)\b[^\n]*{_FROZEN_SHELL_TARGET}"
+            rf"(?:\b(?:rm|del|ri|Remove-Item|mv|mi|Move-Item|cp|cpi|Copy-Item|"
+            rf"Set-Content|sc|Add-Content|ac|Out-File|New-Item|ni|tee|Tee-Object|"
+            rf"touch|truncate|chmod|chown)\b[^\n]*{_FROZEN_SHELL_TARGET}"
             rf"|\bsed\s+-i[^\n]*{_FROZEN_SHELL_TARGET}"
-            rf"|>\s*[\"']?[^\"'\s]*{_FROZEN_SHELL_TARGET})",
+            rf"|>>?\s*[\"']?[^\"'\s]*{_FROZEN_SHELL_TARGET})",
             re.IGNORECASE,
         ),
         "frozen harness configuration/scripts cannot be mutated via shell.",
     ),
     (
         re.compile(
-            r"\b(?:Get-Content|gc|cat|type|head|tail|more|less)\b[^\n]*"
+            r"\b(?:Get-Content|gc|cat|type|head|tail|more|less|Select-String|sls)\b[^\n]*"
             r"(?:01_base|01_enterprise|tests[/\\](?:golden|ac)|\.dsh[/\\]\.credentials|\.codex[/\\]auth\.json)",
             re.IGNORECASE,
         ),
@@ -221,9 +224,35 @@ def _is_frozen_casefold(rel_posix: str) -> bool:
 
 def _is_locked_spec_write(root: Path, rel_posix: str) -> bool:
     parts = rel_posix.split("/")
-    if not rel_posix.casefold().startswith("docs/02_specs/") or len(parts) < 4:
-        return False
-    return (root / "docs" / "02_specs" / parts[2] / "approval_lock.json").is_file()
+    rel_cf = rel_posix.casefold()
+    if len(parts) >= 4 and rel_cf.startswith("docs/02_specs/"):
+        unit = parts[2]
+        spec_dir = root / "docs" / "02_specs" / unit
+        if (spec_dir / "approval_lock.json").is_file() or (
+            spec_dir / "APPROVED.lock"
+        ).is_file():
+            return True
+    if (
+        len(parts) == 3
+        and rel_cf.startswith("docs/01_requirements/")
+        and parts[2].lower().endswith(".md")
+    ):
+        unit = parts[2][:-3]
+        spec_dir = root / "docs" / "02_specs" / unit
+        return (spec_dir / "approval_lock.json").is_file() or (
+            spec_dir / "APPROVED.lock"
+        ).is_file()
+    if (
+        len(parts) == 3
+        and rel_cf.startswith("docs/02_specs/")
+        and parts[2].lower().endswith(".md")
+    ):
+        unit = parts[2][:-3]
+        spec_dir = root / "docs" / "02_specs" / unit
+        return (spec_dir / "approval_lock.json").is_file() or (
+            spec_dir / "APPROVED.lock"
+        ).is_file()
+    return False
 
 
 def _check_interactive_write(root: Path, raw_path: str) -> dict[str, str]:
@@ -256,6 +285,7 @@ def _check_interactive_command(cmd: str) -> dict[str, str]:
         return _deny("Empty command string is denied.")
     if _CONTROL_RE.search(cmd):
         return _deny("Control bytes in command string are denied.")
+    cmd = _normalize_cmd(cmd)
     for pattern, msg in (
         *DANGEROUS_COMMAND_PATTERNS,
         *SEALED_INTERACTIVE_COMMAND_PATTERNS,

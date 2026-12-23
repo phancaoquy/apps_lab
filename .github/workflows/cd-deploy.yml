@@ -25,6 +25,7 @@ jobs:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
         run: |
           set -euo pipefail
@@ -32,6 +33,7 @@ jobs:
           [[ -z "${DEPLOY_HOST}" ]] && missing+=("DEPLOY_HOST")
           [[ -z "${DEPLOY_USER}" ]] && missing+=("DEPLOY_USER")
           [[ -z "${DEPLOY_SSH_KEY}" ]] && missing+=("DEPLOY_SSH_KEY")
+          [[ -z "${DEPLOY_SSH_KNOWN_HOSTS}" ]] && missing+=("DEPLOY_SSH_KNOWN_HOSTS")
           [[ -z "${DEPLOY_PATH}" ]] && missing+=("DEPLOY_PATH")
           if [[ ${#missing[@]} -gt 0 ]]; then
             echo "::error::Production environment secrets not configured: ${missing[*]}. See docker/RUNBOOK.md."
@@ -41,10 +43,20 @@ jobs:
       - name: Resolve target ref and modules
         id: target
         shell: bash
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+          INPUT_MODULES: ${{ inputs.modules_to_upgrade }}
         run: |
           set -euo pipefail
-          echo "ref=${{ inputs.ref }}" >> "${GITHUB_OUTPUT}"
-          echo "modules=${{ inputs.modules_to_upgrade }}" >> "${GITHUB_OUTPUT}"
+          if [[ ! "${INPUT_REF}" =~ ^[A-Za-z0-9._/-]+$ || "${INPUT_REF}" == -* || "${INPUT_REF}" == *..* ]]; then
+            echo "::error::Invalid deployment ref"
+            exit 1
+          fi
+          if [[ ! "${INPUT_MODULES}" =~ ^[A-Za-z0-9_]+(,[A-Za-z0-9_]+)*$ ]]; then
+            echo "::error::Invalid module list"
+            exit 1
+          fi
+          printf 'ref=%s\nmodules=%s\n' "${INPUT_REF}" "${INPUT_MODULES}" >> "${GITHUB_OUTPUT}"
 
       - name: Deploy & upgrade via SSH
         shell: bash
@@ -52,6 +64,7 @@ jobs:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
           TARGET_REF: ${{ steps.target.outputs.ref }}
@@ -59,10 +72,34 @@ jobs:
         run: |
           set -euo pipefail
           install -d -m 0700 ~/.ssh
+          trap 'rm -f ~/.ssh/deploy_key ~/.ssh/known_hosts' EXIT
           printf '%s\n' "${DEPLOY_SSH_KEY}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${DEPLOY_SSH_KNOWN_HOSTS}" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
           port="${DEPLOY_PORT:-22}"
-          ssh-keyscan -p "${port}" -H "${DEPLOY_HOST}" >> ~/.ssh/known_hosts
-          ssh -i ~/.ssh/deploy_key -p "${port}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
-            "set -euo pipefail; cd '${DEPLOY_PATH}'; git fetch --tags origin; git checkout '${TARGET_REF}'; git pull --ff-only origin '${TARGET_REF}' || true; bash docker/scripts/upgrade.sh '${MODULES}'"
-          rm -f ~/.ssh/deploy_key
+          printf -v remote_command 'bash -s -- %q %q %q' "${DEPLOY_PATH}" "${TARGET_REF}" "${MODULES}"
+          ssh -i ~/.ssh/deploy_key -p "${port}" \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts \
+            -- "${DEPLOY_USER}@${DEPLOY_HOST}" "${remote_command}" <<'REMOTE'
+          set -euo pipefail
+          deploy_path="$1"
+          target_ref="$2"
+          modules="$3"
+          cd -- "${deploy_path}"
+          git fetch --prune --tags origin
+          branch_ref="$(git for-each-ref --format='%(refname)' "refs/remotes/origin/${target_ref}")"
+          tag_ref="$(git for-each-ref --format='%(refname)' "refs/tags/${target_ref}")"
+          if [[ "${branch_ref}" == "refs/remotes/origin/${target_ref}" ]]; then
+            git checkout --detach "${branch_ref}"
+          elif [[ "${tag_ref}" == "refs/tags/${target_ref}" ]]; then
+            git checkout --detach "${tag_ref}"
+          elif [[ "${target_ref}" =~ ^[0-9a-fA-F]{7,40}$ ]]; then
+            commit="$(git rev-parse --verify "${target_ref}^{commit}")"
+            git checkout --detach "${commit}"
+          else
+            echo "Unknown deployment branch, tag or commit: ${target_ref}" >&2
+            exit 1
+          fi
+          bash docker/scripts/upgrade.sh "${modules}"
+          REMOTE

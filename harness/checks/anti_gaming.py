@@ -9,7 +9,7 @@ import tokenize
 from collections.abc import Iterable
 from pathlib import Path
 
-from harness.checks.odoo19_structural import (
+from harness.checks.check_types import (
     Violation,
     _rel_posix,
     discover_addon_dirs,

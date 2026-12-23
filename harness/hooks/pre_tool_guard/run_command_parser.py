@@ -8,6 +8,7 @@ from typing import Any
 from harness.core.plugin_loader import Plugin
 from harness.hooks.pre_tool_guard.path_scope import (
     GuardEnv,
+    _assigned_writable_paths,
     collect_forbidden_writes,
     discover_unit_targets,
     load_ac_write_scope,
@@ -176,11 +177,17 @@ def _validate_rule_paths(
     unit_targets: dict[str, str] = context["unit_targets"]
     forbidden: list[str] = context["forbidden"]
     unit_path = unit_targets.get(unit, "")
-
     excl_specs = [t for t in pos if t.startswith(":!")]
     pos_paths = [t for t in pos if not t.startswith(":!")]
     req_excl = list(rule.get("require_exclude_pathspecs", []))
     uses_bad_path = bool(excl_specs and not req_excl) or bool(req_excl and sorted(excl_specs) != sorted(req_excl))
+    assigned_paths, assigned_err = _assigned_writable_paths()
+    if assigned_err is not None:
+        return False, False, uses_bad_path
+    mutating_globs = (
+        _expand_rule_globs(list(rule.get("mutating_paths", [])), unit_path, plugins, fsm_ctx)
+        if rule.get("mutating_paths") else []
+    )
 
     allow_globs = _expand_rule_globs(list(rule.get("allow_paths", [])), unit_path, plugins, fsm_ctx)
     excl_globs = _expand_rule_globs(list(rule.get("exclude_paths", [])), unit_path, plugins, fsm_ctx) + forbidden
@@ -193,7 +200,17 @@ def _validate_rule_paths(
         if err or rel is None or match_any_glob(rel, excl_globs, case_insensitive=True) or not match_any_glob(rel, allow_globs):
             return False, False, uses_bad_path
         if rule.get("scoped_mutating"):
-            in_ws = (not allowed_ws or match_any_glob(rel, allowed_ws)) and not match_any_glob(rel, exclude_ws + forbidden, case_insensitive=True)
+            in_ws = (not allowed_ws or match_any_glob(rel, allowed_ws)) and not match_any_glob(
+                rel, exclude_ws + forbidden, case_insensitive=True
+            )
+            in_ws = in_ws and (not mutating_globs or match_any_glob(rel, mutating_globs))
+            in_ws = in_ws and (
+                assigned_paths is None
+                or any(
+                    (rel.casefold() + "/").startswith(p.casefold().rstrip("/") + "/")
+                    for p in assigned_paths
+                )
+            )
             if not in_ws:
                 return True, False, uses_bad_path
     return True, True, uses_bad_path
@@ -212,6 +229,29 @@ def _eval_positionals(
     if rule.get("require_paths"):
         return _validate_rule_paths(pos, rule, unit, context)
     return (True, True, False) if not pos else None
+
+
+def _mutations_within_assigned_paths(
+    rule: dict[str, Any], unit: str, context: dict[str, Any]
+) -> bool:
+    assigned_paths, assigned_err = _assigned_writable_paths()
+    if assigned_err is not None:
+        return False
+    if assigned_paths is None:
+        return True
+    mutating_globs = _expand_rule_globs(
+        list(rule.get("mutating_paths", [])),
+        context["unit_targets"].get(unit, ""),
+        context["plugins"],
+        context["fsm_ctx"],
+    ) if rule.get("mutating_paths") else []
+    return bool(mutating_globs) and all(
+        any(
+            (glob.casefold() + "/").startswith(path.casefold().rstrip("/") + "/")
+            for path in assigned_paths
+        )
+        for glob in mutating_globs
+    )
 
 
 def _match_rule(
@@ -247,6 +287,11 @@ def _match_rule(
     if pos_res is None:
         return None
     paths_ok, eff_ok, uses_bad_path = pos_res
+    eff_ok = eff_ok and (
+        not rule.get("scoped_mutating")
+        or rule.get("require_paths")
+        or _mutations_within_assigned_paths(rule, unit, context)
+    )
     allow_stages = list(rule.get("allow_stages", []))
     return {
         **_deny_cmd_attrs(False),

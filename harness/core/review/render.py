@@ -3,29 +3,24 @@
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
 from harness.core.fsm.store import resolve_harness_dir
-from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
+from harness.core.plugin_loader import (
+    load_enabled_plugins,
+    load_module_from_path,
+    ordered_handlers,
+)
 
 
 def _load_hook_fn(plugin_dir: Path, entrypoint: str) -> Any:
     rel_py, fn_name = entrypoint.split(":", 1)
     target = (plugin_dir / rel_py).resolve()
     key = f"_aadr06_rr_{hashlib.sha256(str(target).encode('utf-8')).hexdigest()[:10]}"
-    mod = sys.modules.get(key)
-    if mod is None:
-        spec = importlib.util.spec_from_file_location(key, str(target))
-        if spec is None or spec.loader is None:
-            raise RuntimeError(f"Cannot load ReviewRender hook: {entrypoint}")
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[key] = mod
-        spec.loader.exec_module(mod)
+    mod = load_module_from_path(target, mod_name=key, cache=True)
     return getattr(mod, fn_name)
 
 

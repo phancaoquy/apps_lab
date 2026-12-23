@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ast
 import hashlib
-import importlib.util
 import json
 import os
 import re
@@ -15,7 +14,11 @@ from pathlib import Path
 from typing import Any
 
 from harness.core.checks.anti_gaming import check_unit_anti_gaming
-from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
+from harness.core.plugin_loader import (
+    load_enabled_plugins,
+    load_module_from_path,
+    ordered_handlers,
+)
 
 _NODE_INLINE_RE = re.compile(r"^(\S+::\S+)\s+(PASSED|FAILED|ERROR|SKIPPED)\b", re.MULTILINE)
 
@@ -109,14 +112,7 @@ def _load_plugin_fn(plugin_dir: Path, entrypoint: str, prefix: str) -> Any:
     rel_py, fn_name = entrypoint.split(":", 1)
     target = (plugin_dir / rel_py).resolve()
     key = f"_{prefix}_{hashlib.sha256(str(target).encode('utf-8')).hexdigest()[:10]}"
-    mod = sys.modules.get(key)
-    if mod is None:
-        spec = importlib.util.spec_from_file_location(key, str(target))
-        if spec is None or spec.loader is None:
-            raise RuntimeError(f"Cannot load entrypoint {entrypoint}")
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[key] = mod
-        spec.loader.exec_module(mod)
+    mod = load_module_from_path(target, mod_name=key, cache=True)
     return getattr(mod, fn_name)
 
 

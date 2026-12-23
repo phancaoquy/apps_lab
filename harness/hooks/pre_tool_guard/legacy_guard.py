@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from typing import cast
 
 from harness.checks.freeze_lock import is_frozen_harness_path
 from harness.config import get_specs_dir
@@ -30,46 +31,59 @@ AGENT_FORBIDDEN_WRITE_RELS = {
     "HARNESS_LOCK.sha256",
 }
 
+_GIT_GLOBAL_FLAGS = r"(?:\s+(?:-[Cc]\s+\S+|--(?:git-dir|work-tree)(?:=|\s+)\S+|--no-pager))*\s+"
+_SHELL_MUTATORS = r"(?:rm|del|ri|Remove-Item|mv|mi|Move-Item|cp|cpi|Copy-Item|Set-Content|sc|Add-Content|ac|Out-File|New-Item|ni|tee|Tee-Object|touch|truncate|chmod|chown)"
+
+
+def _normalize_cmd(cmd: str) -> str:
+    return re.sub(r"(?:\\|`)\r?\n", " ", cmd)
+
+
+def _malformed_payload(payload: dict[str, object]) -> bool:
+    tool_call = payload.get("toolCall")
+    return not isinstance(tool_call, dict) or (
+        "args" in tool_call and not isinstance(tool_call["args"], dict)
+    )
+
 DANGEROUS_COMMAND_PATTERNS = (
     (re.compile(r"--no-verify\b"), "do not bypass pre-commit hooks (--no-verify)."),
-    (re.compile(r"\bgit\s+push\b"), "direct/force git push is blocked; pushing to remote is a human-only release action."),
+    (re.compile(r"\bgit" + _GIT_GLOBAL_FLAGS + r"push\b"), "direct/force git push is blocked; pushing to remote is a human-only release action."),
     (re.compile(r"\brm\b[^\n]*(?:-(?:[a-zA-Z]*r[a-zA-Z]*f|[a-zA-Z]*f[a-zA-Z]*r)\b|(?:--recursive\b[^\n]*--force\b|--force\b[^\n]*--recursive\b))"), "destructive recursive force delete (rm -rf) is blocked."),
     (re.compile(r"\b(?:Remove-Item|ri|del)\b[^\n]*(?:-Recurse\b[^\n]*-Force\b|-Force\b[^\n]*-Recurse\b)", re.IGNORECASE), "destructive Remove-Item -Recurse -Force is blocked."),
-    (re.compile(r"\bgit\s+reset\s+--hard\b"), "destructive git reset --hard is blocked."),
-    (re.compile(r"\bgit\s+clean\b[^\n]*-[a-zA-Z]*f"), "destructive git clean -f is blocked."),
-    (re.compile(r"\bgit\s+branch\b[^\n]*\s-D\b"), "destructive git branch -D is blocked."),
-    (re.compile(r"\bodoo-harness\b[^\n]*\bapprove\b"), "human-only approval gate: agents cannot execute `odoo-harness approve`."),
-    (re.compile(r"\bodoo-harness\b[^\n]*\bslp-fleet\s+sync\b[^\n]*--apply\b"), "human-only remote fleet sync gate: agents cannot execute `slp-fleet sync --apply`."),
-    (re.compile(r"\bodoo-harness\b[^\n]*\bharness\s+unlock\b"), "human-only gate: agents cannot execute `odoo-harness harness unlock`."),
-    (re.compile(r"\bmemory_lock\b[^\n]*\bunseal_harness\b"), "human-only gate: agents cannot invoke unseal_harness via shell."),
-    (re.compile(r"\bodoo-harness\b[^\n]*\breview\s+decide\b"), "human-only HITL-4/5 gate: agents cannot execute `odoo-harness review decide`."),
-    (re.compile(r"\bodoo-harness\b[^\n]*\bfsm\s+unlock\b"), "human-only HITL-3 gate: agents cannot execute `odoo-harness fsm unlock`."),
-    (re.compile(r"\bodoo-harness\b[^\n]*\bfsm\s+abort\b[^\n]*--keep-main\b"), "human-only gate: agents cannot execute `odoo-harness fsm abort --keep-main`."),
-    (re.compile(r"\bmemory_lock\b[^\n]*\bapprove_artifact\b"), "human-only approval gate: agents cannot invoke approve_artifact via shell."),
-    (re.compile(r"\bodoo-harness\b[^\n]*\btask\b[^\n]*\bdone\b[^\n]*--no-require-verified\b"), "--no-require-verified is blocked; task completion requires verified Stage 1 evidence."),
+    (re.compile(r"\bgit" + _GIT_GLOBAL_FLAGS + r"reset\s+--hard\b"), "destructive git reset --hard is blocked."),
+    (re.compile(r"\bgit" + _GIT_GLOBAL_FLAGS + r"clean\b[^\n]*-[a-zA-Z]*f"), "destructive git clean -f is blocked."),
+    (re.compile(r"\bgit" + _GIT_GLOBAL_FLAGS + r"branch\b[^\n]*\s-D\b"), "destructive git branch -D is blocked."),
+    (re.compile(r"(?:\bodoo-harness\b|\bharness\.cli\b)[^\n]*\bapprove\b"), "human-only approval gate: agents cannot execute `odoo-harness approve`."),
+    (re.compile(r"(?:\bodoo-harness\b|\bharness\.cli\b)[^\n]*\bslp-fleet\s+sync\b[^\n]*--apply\b"), "human-only remote fleet sync gate: agents cannot execute `slp-fleet sync --apply`."),
+    (re.compile(r"(?:\bodoo-harness\b|\bharness\.cli\b)[^\n]*\bharness\s+unlock\b"), "human-only gate: agents cannot execute `odoo-harness harness unlock`."),
+    (re.compile(r"(?:\bmemory_lock\b[^\n]*\b(?:unseal_harness|approve_artifact)\b|\b(?:unseal_harness|approve_artifact)\s*\()"), "human-only gate: agents cannot invoke approval or unseal functions."),
+    (re.compile(r"(?:\bodoo-harness\b|\bharness\.cli\b)[^\n]*\breview\s+decide\b"), "human-only HITL-4/5 gate: agents cannot execute `odoo-harness review decide`."),
+    (re.compile(r"(?:\bodoo-harness\b|\bharness\.cli\b)[^\n]*\bfsm\s+unlock\b"), "human-only HITL-3 gate: agents cannot execute `odoo-harness fsm unlock`."),
+    (re.compile(r"(?:\bodoo-harness\b|\bharness\.cli\b)[^\n]*\bfsm\s+abort\b[^\n]*--keep-main\b"), "human-only gate: agents cannot execute `odoo-harness fsm abort --keep-main`."),
+    (re.compile(r"(?:\bodoo-harness\b|\bharness\.cli\b)[^\n]*\btask\b[^\n]*\bdone\b[^\n]*--no-require-verified\b"), "--no-require-verified is blocked; task completion requires verified Stage 1 evidence."),
     (
         re.compile(
-            r"(?:\b(?:rm|del|Remove-Item|mv|Move-Item|Set-Content|Out-File)\b[^\n]*(?:APPROVED\.lock|approval_lock\.json(?:\.sig)?|design_contract\.json(?:\.sig)?|decisions\.jsonl|HARNESS_LOCK\.sha256|(?:docs[/\\]06_project|project)[/\\]approvals\.jsonl|\.github[/\\](?:CODEOWNERS|allowed_signers))"
+            r"(?:\b" + _SHELL_MUTATORS + r"\b[^\n]*(?:APPROVED\.lock|approval_lock\.json(?:\.sig)?|design_contract\.json(?:\.sig)?|decisions\.jsonl|HARNESS_LOCK\.sha256|(?:docs[/\\]06_project|project)[/\\]approvals\.jsonl|\.github[/\\](?:CODEOWNERS|allowed_signers))"
             r"|\bsed\s+-i[^\n]*(?:APPROVED\.lock|approval_lock\.json(?:\.sig)?|design_contract\.json(?:\.sig)?|decisions\.jsonl|HARNESS_LOCK\.sha256|(?:docs[/\\]06_project|project)[/\\]approvals\.jsonl|\.github[/\\](?:CODEOWNERS|allowed_signers))"
-            r"|>\s*[\"']?[^\"'\s]*(?:APPROVED\.lock|approval_lock\.json(?:\.sig)?|design_contract\.json(?:\.sig)?|decisions\.jsonl|HARNESS_LOCK\.sha256|(?:docs[/\\]06_project|project)[/\\]approvals\.jsonl|\.github[/\\](?:CODEOWNERS|allowed_signers)))",
+            r"|>>?\s*[\"']?[^\"'\s]*(?:APPROVED\.lock|approval_lock\.json(?:\.sig)?|design_contract\.json(?:\.sig)?|decisions\.jsonl|HARNESS_LOCK\.sha256|(?:docs[/\\]06_project|project)[/\\]approvals\.jsonl|\.github[/\\](?:CODEOWNERS|allowed_signers)))",
             re.IGNORECASE,
         ),
         "approval locks and ledgers are human-owned; shell mutations are blocked.",
     ),
     (
         re.compile(
-            r"(?:\b(?:rm|del|Remove-Item|mv|Move-Item|Set-Content|Out-File)\b[^\n]*(?:(?:^|[\s\"'\\./])harness[/\\]|\.paseo-slp[/\\]?|\.agents[/\\]hooks\.json|docs[/\\]02_specs[/\\]templates[/\\])"
+            r"(?:\b" + _SHELL_MUTATORS + r"\b[^\n]*(?:(?:^|[\s\"'\\./])harness[/\\]|\.paseo-slp[/\\]?|\.agents[/\\]hooks\.json|docs[/\\]02_specs[/\\]templates[/\\])"
             r"|\bsed\s+-i[^\n]*(?:harness[/\\]|\.paseo-slp|\.agents[/\\]hooks\.json|docs[/\\]02_specs[/\\]templates)"
-            r"|>\s*[\"']?[^\"'\s]*(?:harness[/\\]|\.paseo-slp|\.agents[/\\]hooks\.json|docs[/\\]02_specs[/\\]templates))",
+            r"|>>?\s*[\"']?[^\"'\s]*(?:harness[/\\]|\.paseo-slp|\.agents[/\\]hooks\.json|docs[/\\]02_specs[/\\]templates))",
             re.IGNORECASE,
         ),
         "frozen harness assets cannot be mutated via shell.",
     ),
     (
         re.compile(
-            r"(?:\b(?:rm|del|Remove-Item|mv|Move-Item|Set-Content|Out-File)\b[^\n]*(?:01_base|01_enterprise|docs[/\\]00_raw_inputs)"
+            r"(?:\b" + _SHELL_MUTATORS + r"\b[^\n]*(?:01_base|01_enterprise|docs[/\\]00_raw_inputs)"
             r"|\bsed\s+-i[^\n]*(?:01_base|01_enterprise|docs[/\\]00_raw_inputs)"
-            r"|>\s*[\"']?[^\"'\s]*(?:01_base|01_enterprise|docs[/\\]00_raw_inputs))",
+            r"|>>?\s*[\"']?[^\"'\s]*(?:01_base|01_enterprise|docs[/\\]00_raw_inputs))",
             re.IGNORECASE,
         ),
         "01_base/, 01_enterprise/, and docs/00_raw_inputs/ are read-only; shell mutations are blocked.",
@@ -152,13 +166,11 @@ def _check_legacy_read(root: Path, raw_path: str) -> dict[str, str] | None:
 
 def evaluate_legacy_pre_tool(payload: dict[str, object], root: Path) -> dict[str, str]:
     """Evaluate legacy Stage 1 guardrails when Cedar enforcement is inactive."""
-    tool_call = payload.get("toolCall") or {}
-    if not isinstance(tool_call, dict):
-        return {"decision": "allow"}
+    if _malformed_payload(payload):
+        return {"decision": "deny", "reason": "Malformed PreToolUse payload."}
+    tool_call = cast(dict[str, object], payload.get("toolCall"))
     tool_name = str(tool_call.get("name", ""))
     args = tool_call.get("args") or {}
-    if not isinstance(args, dict):
-        return {"decision": "allow"}
     if tool_name == "read_file":
         raw_path = args.get("Path") or args.get("TargetFile") or args.get("file_path") or ""
         if isinstance(raw_path, str) and raw_path.strip():
@@ -174,6 +186,6 @@ def evaluate_legacy_pre_tool(payload: dict[str, object], root: Path) -> dict[str
     if tool_name == "run_command":
         cmd = str(args.get("CommandLine") or args.get("command") or "")
         for pattern, msg in DANGEROUS_COMMAND_PATTERNS:
-            if pattern.search(cmd):
+            if pattern.search(_normalize_cmd(cmd)):
                 return {"decision": "deny", "reason": f"Blocked by deterministic guardrail: {msg}"}
     return {"decision": "allow"}

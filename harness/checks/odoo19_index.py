@@ -144,7 +144,7 @@ def _extract_xml_ids_from_xml(xml_file: Path, module_name: str) -> list[str]:
                 if norm:
                     ids.append(norm)
         return ids
-    except Exception:
+    except (etree.ParseError, OSError, UnicodeDecodeError, ValueError):
         text = xml_file.read_text(encoding="utf-8", errors="replace")
         for match in XML_ID_ATTR_RE.finditer(text):
             norm = _normalize_xml_id(match.group(1), module_name)
@@ -166,7 +166,7 @@ def _extract_xml_ids_from_csv(csv_file: Path, module_name: str) -> list[str]:
                 norm = _normalize_xml_id(raw_id, module_name)
                 if norm:
                     ids.append(norm)
-    except Exception:
+    except (OSError, UnicodeDecodeError, ValueError, csv.Error):
         return ids
     return ids
 
@@ -182,8 +182,8 @@ def scan_addon_metadata(addon_dir: Path) -> dict[str, list[str]]:
             raw_deps = manifest.get("depends") or []
             if isinstance(raw_deps, (list, tuple)):
                 depends = [d for d in raw_deps if isinstance(d, str) and d.strip()]
-    except Exception:
-        pass
+    except (SyntaxError, ValueError, TypeError, OSError):
+        depends = []
 
     models_set: set[str] = set()
     xml_ids_set: set[str] = set()

@@ -2,24 +2,20 @@
 
 from __future__ import annotations
 
-import importlib.util
-import sys
 from pathlib import Path
 from typing import Any
+
+from harness.core.plugin_loader import load_module_from_path
 
 
 def _load_sibling(stem: str) -> Any:
     target = Path(__file__).resolve().parent / f"{stem}.py"
-    mod_name = f"_aadr04_checks_{stem}"
-    if mod_name in sys.modules:
-        return sys.modules[mod_name]
-    spec = importlib.util.spec_from_file_location(mod_name, str(target))
-    if spec is None or spec.loader is None:
-        raise RuntimeError(f"Cannot load check module: {target}")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[mod_name] = mod
-    spec.loader.exec_module(mod)
-    return mod
+    return load_module_from_path(
+        target,
+        mod_name=f"_aadr04_checks_{stem}",
+        contain_within=target.parent,
+        cache=True,
+    )
 
 
 def _find_unit_dir(root: Path, unit: str, edited_path: str | None) -> Path | None:

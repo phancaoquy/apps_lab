@@ -9,13 +9,13 @@ from pathlib import Path
 
 from lxml import etree
 
-from harness.checks.odoo19_structural import (
-    ALL_MODEL_BASES,
+from harness.checks.check_types import (
     Violation,
-    _extract_name_and_inherits,
     _rel_posix,
     discover_addon_dirs,
 )
+from harness.checks.structural_pkg.constants import ALL_MODEL_BASES
+from harness.checks.structural_pkg.python_model import _extract_name_and_inherits
 
 ADDON_NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 MODEL_PY_DIRS = {"models", "wizard", "wizards", "report", "reports"}

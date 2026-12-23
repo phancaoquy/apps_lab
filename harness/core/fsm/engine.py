@@ -11,7 +11,12 @@ from typing import Any
 
 import yaml
 
-from harness.core.fsm.store import ScopeLockConflictError, StateStore, Transition, resolve_harness_dir
+from harness.core.fsm.store import (
+    ScopeLockConflictError,
+    StateStore,
+    Transition,
+    resolve_harness_dir,
+)
 from harness.core.plugin_loader import load_enabled_plugins
 from harness.core.skill_sync import sync_skills, write_projected_manifest
 from harness.core.validate_contract import (
@@ -242,12 +247,20 @@ def fsm_status(repo_root: Path, task_id: str | None = None) -> dict[str, Any]:
 
 def validate_qa_review_round(
     repo_root: Path, task_id: str, phase: str, *, ac_path: Path | None = None, commit_sha: str | None = None,
+    run_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Validate max(r<N>) qa_review.<phase>.r<N>.json against qa_review.v1.json and upstream SHAs."""
     root = repo_root.resolve()
-    run_dir = resolve_harness_dir(root) / "runs" / task_id
+    effective_run_dir = (
+        run_dir.resolve()
+        if run_dir is not None
+        else (resolve_harness_dir(root) / "runs" / task_id)
+    )
     cands = sorted(
-        (p for p in run_dir.glob(f"qa_review.{phase}.r*.json") if p.stem.rsplit(".r", 1)[-1].isdigit()),
+        (
+            p for p in effective_run_dir.glob(f"qa_review.{phase}.r*.json")
+            if p.stem.rsplit(".r", 1)[-1].isdigit()
+        ),
         key=lambda p: int(p.stem.rsplit(".r", 1)[-1]),
     )
     if not cands:
@@ -273,7 +286,7 @@ def validate_qa_review_round(
     if phase == "post_code":
         if commit_sha is not None and qa["commit_sha"] != commit_sha:
             errs.append("post_code qa_review commit_sha mismatch")
-        ps_file = run_dir / "proof_state.json"
+        ps_file = effective_run_dir / "proof_state.json"
         if not ps_file.is_file() or qa.get("proof_state_sha256") != sha256_file(ps_file):
             errs.append("post_code qa_review proof_state_sha256 mismatch")
     return {"status": "PASS" if not errs else "BLOCKED", "exit_code": 0 if not errs else 10, "errors": errs, "qa_sha256": sha256_file(qa_file)}

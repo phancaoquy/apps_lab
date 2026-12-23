@@ -71,7 +71,11 @@ def _connect_pinned(addresses: list[str], timeout: float) -> socket.socket:
 
 def _safe_endpoint(endpoint: str) -> tuple[str, str]:
     parsed = urlsplit(endpoint)
-    if parsed.scheme != "https" or not parsed.hostname or parsed.port not in (None, 443):
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.port not in (None, 443)
+    ):
         raise ValueError("provider endpoint must use HTTPS on port 443")
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError("provider endpoint has forbidden URL parts")
@@ -104,6 +108,10 @@ class ProxyPolicy:
         self.host, self.path = _safe_endpoint(endpoint)
         if not credentials or min(limits) <= 0:
             raise ValueError("host credential source and positive caps are required")
+        if isinstance(credentials, str) and (
+            "\r" in credentials or "\n" in credentials
+        ):
+            raise ValueError("host credential contains forbidden newline")
         if callable(credentials) and endpoint != CODEX_SESSION_ENDPOINT:
             raise ValueError("Codex session endpoint mismatch")
         if isinstance(credentials, str) and endpoint not in API_KEY_ENDPOINTS:
@@ -140,11 +148,15 @@ class ProxyPolicy:
             return {"status": 429, "body": "peer request cap reached"}
         try:
             addresses = (resolve or self._resolve)(self.host)
-            if not addresses or any(not ipaddress.ip_address(ip).is_global for ip in addresses):
+            if not addresses or any(
+                not ipaddress.ip_address(ip).is_global for ip in addresses
+            ):
                 return _forbidden()
             safe_headers = self._host_headers(streaming=False)
             if forward is forward_https:
-                status, response_body = forward_https(self.endpoint, safe_headers, body, addresses=addresses)
+                status, response_body = forward_https(
+                    self.endpoint, safe_headers, body, addresses=addresses
+                )
             else:
                 status, response_body = forward(self.endpoint, safe_headers, body)
             if not isinstance(status, int) or not isinstance(response_body, str):
@@ -152,14 +164,22 @@ class ProxyPolicy:
             if status < 200 or status >= 300:
                 return {"status": 502, "body": "provider request failed"}
             response_bytes = len(response_body.encode("utf-8"))
-            if response_bytes > self._limits.max_response_bytes or not self._consume_bytes(response_bytes):
+            if (
+                response_bytes > self._limits.max_response_bytes
+                or not self._consume_bytes(response_bytes)
+            ):
                 return {"status": 502, "body": "provider response too large"}
             secrets = self._redaction_secrets(safe_headers)
             return {"status": status, "body": self._redact_text(response_body, secrets)}
         except (OSError, ValueError, TypeError, ssl.SSLError):
             return {"status": 502, "body": "provider unavailable"}
 
-    def stream(self, request: dict[str, Any], forward: StreamForward, emit: Callable[[dict[str, Any]], None]) -> None:
+    def stream(
+        self,
+        request: dict[str, Any],
+        forward: StreamForward,
+        emit: Callable[[dict[str, Any]], None],
+    ) -> None:
         """Send bounded response frames as provider bytes arrive."""
         error = self._stream_request_error(request)
         if error is not None:
@@ -169,12 +189,16 @@ class ProxyPolicy:
         chunks: Iterable[bytes] | None = None
         try:
             addresses = self._resolve(self.host)
-            if not addresses or any(not ipaddress.ip_address(ip).is_global for ip in addresses):
+            if not addresses or any(
+                not ipaddress.ip_address(ip).is_global for ip in addresses
+            ):
                 emit(_forbidden())
                 return
             headers = self._host_headers(streaming=True)
             if forward is forward_https_stream:
-                status, chunks = forward_https_stream(self.endpoint, headers, request["body"], addresses=addresses)
+                status, chunks = forward_https_stream(
+                    self.endpoint, headers, request["body"], addresses=addresses
+                )
             else:
                 status, chunks = forward(self.endpoint, headers, request["body"])
             if not isinstance(status, int) or status < 200 or status >= 300:
@@ -190,7 +214,11 @@ class ProxyPolicy:
         except (BrokenPipeError, ConnectionResetError):
             return
         except (OSError, ValueError, TypeError, ssl.SSLError):
-            emit({"error": "provider unavailable"} if started else {"status": 502, "body": "provider unavailable"})
+            emit(
+                {"error": "provider unavailable"}
+                if started
+                else {"status": 502, "body": "provider unavailable"}
+            )
         finally:
             if chunks is not None and hasattr(chunks, "close"):
                 chunks.close()  # type: ignore[union-attr]
@@ -217,9 +245,16 @@ class ProxyPolicy:
             if not isinstance(chunk, bytes):
                 raise TypeError("invalid provider chunk")
             response_bytes += len(chunk)
-            if response_bytes > self._limits.max_response_bytes or not self._consume_bytes(len(chunk)):
+            if (
+                response_bytes > self._limits.max_response_bytes
+                or not self._consume_bytes(len(chunk))
+            ):
                 raise ValueError("provider response too large")
             pending += chunk
+            for token in sorted(
+                (secret for secret in secrets if secret), key=len, reverse=True
+            ):
+                pending = pending.replace(token, b"[REDACTED]")
             hold = max(
                 (
                     size
@@ -230,8 +265,6 @@ class ProxyPolicy:
                 default=0,
             )
             safe = pending[:-hold] if hold else pending
-            for token in secrets:
-                safe = safe.replace(token, b"[REDACTED]")
             pending = pending[-hold:] if hold else b""
             if safe:
                 emit({"chunk_b64": base64.b64encode(safe).decode("ascii")})
@@ -262,7 +295,10 @@ class ProxyPolicy:
                     "Content-Type": "application/json",
                     "Accept": "text/event-stream" if streaming else "application/json",
                 }
-            return {"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"}
+            return {
+                "Authorization": f"Bearer {self._api_key}",
+                "Content-Type": "application/json",
+            }
         headers = self._auth_headers()
         if set(headers) != {"Authorization", "ChatGPT-Account-Id"}:
             raise ValueError("invalid host session headers")
@@ -296,7 +332,11 @@ def _valid_request(request: Any, endpoint: str, *, streaming: bool = False) -> b
     expected = {"method", "url", "headers", "body"}
     if streaming:
         expected.add("stream")
-    if not isinstance(request, dict) or set(request) != expected or (streaming and request["stream"] is not True):
+    if (
+        not isinstance(request, dict)
+        or set(request) != expected
+        or (streaming and request["stream"] is not True)
+    ):
         return False
     if request["method"] != "POST" or request["url"] != endpoint:
         return False
@@ -320,7 +360,9 @@ def forward_https(
     resolved = list(addresses) if addresses is not None else public_addresses(host)
     connection = http.client.HTTPSConnection(host, timeout=20)
 
-    def pinned_connect(_target: tuple[str, int], timeout: float, _source_address: Any = None) -> socket.socket:
+    def pinned_connect(
+        _target: tuple[str, int], timeout: float, _source_address: Any = None
+    ) -> socket.socket:
         return _connect_pinned(resolved, timeout)
 
     connection._create_connection = pinned_connect
@@ -336,7 +378,11 @@ def forward_https(
 
 
 class _HTTPSChunks:
-    def __init__(self, response: http.client.HTTPResponse, connection: http.client.HTTPSConnection) -> None:
+    def __init__(
+        self,
+        response: http.client.HTTPResponse,
+        connection: http.client.HTTPSConnection,
+    ) -> None:
         self.response = response
         self.connection = connection
 
@@ -370,7 +416,9 @@ def forward_https_stream(
     resolved = list(addresses) if addresses is not None else public_addresses(host)
     connection = http.client.HTTPSConnection(host, timeout=STREAM_READ_TIMEOUT_SECONDS)
 
-    def pinned_connect(_target: tuple[str, int], timeout: float, _source_address: Any = None) -> socket.socket:
+    def pinned_connect(
+        _target: tuple[str, int], timeout: float, _source_address: Any = None
+    ) -> socket.socket:
         return _connect_pinned(resolved, timeout)
 
     connection._create_connection = pinned_connect
@@ -397,7 +445,9 @@ class _Handler(socketserver.StreamRequestHandler):
             try:
                 request = json.loads(frame)
                 if isinstance(request, dict) and request.get("stream") is True:
-                    self.server.policy.stream(request, self.server.stream_forward, self._emit)  # type: ignore[attr-defined]
+                    self.server.policy.stream(
+                        request, self.server.stream_forward, self._emit
+                    )  # type: ignore[attr-defined]
                     return
                 response = self.server.policy.handle(request, self.server.forward)  # type: ignore[attr-defined]
             except (UnicodeDecodeError, json.JSONDecodeError):
@@ -409,7 +459,10 @@ class _Handler(socketserver.StreamRequestHandler):
         self.wfile.flush()
 
 
-class ProxyServer(socketserver.ThreadingMixIn, getattr(socketserver, "UnixStreamServer", socketserver.BaseServer)):
+class ProxyServer(
+    socketserver.ThreadingMixIn,
+    getattr(socketserver, "UnixStreamServer", socketserver.BaseServer),
+):
     daemon_threads = True
 
     def __init__(
@@ -424,6 +477,7 @@ class ProxyServer(socketserver.ThreadingMixIn, getattr(socketserver, "UnixStream
             raise OSError("Unix sockets require a Linux host")
         if path.exists():
             raise FileExistsError(path)
+        self._socket_path = path
         if resolve is not None:
             policy._resolve = resolve
         self.policy = policy
@@ -431,6 +485,10 @@ class ProxyServer(socketserver.ThreadingMixIn, getattr(socketserver, "UnixStream
         self.stream_forward = forward_https_stream
         super().__init__(str(path), _Handler)
         path.chmod(0o660)
+
+    def server_close(self) -> None:
+        super().server_close()
+        self._socket_path.unlink(missing_ok=True)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -447,7 +505,12 @@ def main(argv: list[str] | None = None) -> int:
     policy = ProxyPolicy(
         endpoint=args.endpoint,
         credentials=key,
-        limits=ProxyLimits(args.max_requests, args.max_request_bytes, args.max_response_bytes, args.max_total_bytes),
+        limits=ProxyLimits(
+            args.max_requests,
+            args.max_request_bytes,
+            args.max_response_bytes,
+            args.max_total_bytes,
+        ),
     )
     with ProxyServer(args.socket, policy) as server:
         server.serve_forever()

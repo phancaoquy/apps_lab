@@ -195,7 +195,7 @@ def _handle_deploy(root: Path, ctx: dict[str, Any], seq: int, receipt_p: Path) -
     try:
         r1 = deploy_fn(ctx, 1)
         r2 = deploy_fn(ctx, 2)
-    except Exception as exc:
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
         return {"status": "FAIL", "exit_code": 1, "message": f"Deployment backend failed: {exc}"}
     probes = r2.get("smoke_probes") if isinstance(r2, dict) else None
     if not isinstance(r1, dict) or not isinstance(r2, dict) or not isinstance(probes, dict):
@@ -230,7 +230,7 @@ def _handle_rollback(root: Path, ctx: dict[str, Any], seq: int, receipt_p: Path)
         return {"status": "ROLLBACK_FAILED", "exit_code": 20, "message": "Rollback backend is not configured"}
     try:
         out = rb_fn(ctx, prev_ref)
-    except Exception as exc:
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
         return {"status": "ROLLBACK_FAILED", "exit_code": 20, "message": str(exc)}
     if not isinstance(out, dict) or out.get("ok") is not True:
         return {"status": "ROLLBACK_FAILED", "exit_code": 20, "message": str(out.get("error") if isinstance(out, dict) else "Rollback backend omitted restoration result")}

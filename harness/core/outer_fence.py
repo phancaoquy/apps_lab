@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import fnmatch
-import importlib.util
 import json
 import subprocess
 from pathlib import Path
@@ -12,7 +11,11 @@ from typing import Any
 from harness.core.checks.anti_gaming import check_unit_anti_gaming
 from harness.core.checks.loc_budget import check_worktree_loc_budget
 from harness.core.fsm.store import resolve_harness_dir
-from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
+from harness.core.plugin_loader import (
+    load_enabled_plugins,
+    load_module_from_path,
+    ordered_handlers,
+)
 from harness.core.validate_contract import load_schema_registry, validate_artifact
 
 _CORE_FORBIDDEN_FALLBACK = (
@@ -96,11 +99,7 @@ def _git_changed_and_untracked(root: Path, base_sha: str) -> list[str]:
 def _invoke_fence_handler(plugin_dir: Path, entrypoint: str, ctx: dict[str, Any]) -> dict[str, Any] | int | None:
     rel_py, fn_name = entrypoint.split(":", 1)
     target = (plugin_dir / rel_py).resolve()
-    spec = importlib.util.spec_from_file_location(f"_fence_{plugin_dir.name}_{target.stem}", str(target))
-    if spec is None or spec.loader is None:
-        return None
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    mod = load_module_from_path(target, mod_name=f"_fence_{plugin_dir.name}_{target.stem}")
     return getattr(mod, fn_name)(ctx)
 
 

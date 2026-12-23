@@ -3,24 +3,20 @@
 from __future__ import annotations
 
 import hashlib
-import importlib.util
-import sys
 from pathlib import Path
 from typing import Any
 
+from harness.core.plugin_loader import load_module_from_path
+
 
 def _load_precheck() -> Any:
-    key = "_aadr05_dev_precheck"
-    if key in sys.modules:
-        return sys.modules[key]
     p = Path(__file__).resolve().parent / "precheck.py"
-    spec = importlib.util.spec_from_file_location(key, str(p))
-    if spec is None or spec.loader is None:
-        raise RuntimeError(f"Cannot load precheck module: {p}")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[key] = mod
-    spec.loader.exec_module(mod)
-    return mod
+    return load_module_from_path(
+        p,
+        mod_name="_aadr05_dev_precheck",
+        contain_within=p.parent,
+        cache=True,
+    )
 
 
 def _default_playwright_probe(ctx: dict[str, Any]) -> dict[str, Any]:

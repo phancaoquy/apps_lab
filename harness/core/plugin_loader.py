@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import importlib.util
 import json
+import sys
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 import yaml
 from jsonschema import Draft202012Validator
@@ -62,6 +65,10 @@ class PluginLoadError(RuntimeError):
     def __init__(self, violations: list[PluginViolation]) -> None:
         self.violations = violations
         super().__init__("; ".join(f"{v.rule_id} {v.plugin_id}: {v.message}" for v in violations))
+
+
+class ModuleContainmentError(PluginLoadError, ValueError):
+    """Raised when a module path escapes its declared containment directory."""
 
 
 @cache
@@ -288,19 +295,70 @@ def has_hook(plugins: list[Plugin], event: str) -> bool:
     return bool(ordered_handlers(plugins, event))
 
 
-def invoke_entrypoint(plugin: Plugin, entrypoint: str, argv: list[str]) -> int:
-    """Load a contained plugin module entrypoint and invoke func(argv) -> int."""
+def load_module_from_path(
+    path: Path,
+    *,
+    mod_name: str | None = None,
+    contain_within: Path | None = None,
+    cache: bool = False,
+    submodule_search_locations: list[str] | None = None,
+) -> Any:
+    """Load a Python file as a module; the single `spec_from_file_location` call site in `harness/`.
+
+    `contain_within` rejects paths outside that directory. When `mod_name` is omitted the name is
+    `_harness_mod_<stem>_<sha256(resolved)[:12]>`, so equal stems in different dirs never collide.
+    `cache=True` registers the module in `sys.modules` and reuses an existing entry.
+    """
+    resolved = Path(path).resolve()
+    if contain_within is not None and not resolved.is_relative_to(Path(contain_within).resolve()):
+        raise ModuleContainmentError([_v("PLUG-001", "loader", f"module path escapes containment: {path}")])
+    if not resolved.is_file():
+        raise PluginLoadError([_v("PLUG-001", "loader", f"module file not found: {path}")])
+    if mod_name is None:
+        digest = hashlib.sha256(str(resolved).encode("utf-8")).hexdigest()[:12]
+        mod_name = f"_harness_mod_{resolved.stem}_{digest}"
+    if cache and mod_name in sys.modules:
+        return sys.modules[mod_name]
+    spec = importlib.util.spec_from_file_location(
+        mod_name,
+        str(resolved),
+        submodule_search_locations=submodule_search_locations,
+    )
+    if spec is None or spec.loader is None:
+        raise PluginLoadError([_v("PLUG-001", "loader", f"cannot load module spec: {path}")])
+    mod = importlib.util.module_from_spec(spec)
+    if cache:
+        sys.modules[mod_name] = mod
+    try:
+        spec.loader.exec_module(mod)
+    except BaseException:
+        if cache:
+            sys.modules.pop(mod_name, None)
+        raise
+    return mod
+
+
+def load_entrypoint_callable(
+    plugin: Plugin,
+    entrypoint: str,
+    *,
+    mod_name: str | None = None,
+    cache: bool = False,
+) -> Any:
+    """Resolve `rel_py:fn_name` inside `plugin.plugin_dir` and return the callable."""
     rel_py, fn_name = entrypoint.split(":", 1)
     target = _contained(plugin.plugin_dir, rel_py)
     if target is None or not target.is_file():
         raise PluginLoadError([_v("PLUG-001", plugin.plugin_id, f"missing or escaping entrypoint: {entrypoint}")])
-    mod_name = f"_harness_plugin_{plugin.plugin_id.replace('-', '_')}_{target.stem}"
-    spec = importlib.util.spec_from_file_location(mod_name, str(target))
-    if spec is None or spec.loader is None:
-        raise PluginLoadError([_v("PLUG-001", plugin.plugin_id, f"cannot load entrypoint spec: {entrypoint}")])
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    func = getattr(mod, fn_name)
+    if mod_name is None:
+        mod_name = f"_harness_plugin_{plugin.plugin_id.replace('-', '_')}_{target.stem}"
+    mod = load_module_from_path(target, mod_name=mod_name, contain_within=plugin.plugin_dir, cache=cache)
+    return getattr(mod, fn_name)
+
+
+def invoke_entrypoint(plugin: Plugin, entrypoint: str, argv: list[str]) -> int:
+    """Load a contained plugin module entrypoint and invoke func(argv) -> int."""
+    func = load_entrypoint_callable(plugin, entrypoint)
     res = func(argv)
     return int(res) if isinstance(res, int) else 0
 

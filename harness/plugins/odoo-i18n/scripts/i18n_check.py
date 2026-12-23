@@ -5,16 +5,16 @@ from __future__ import annotations
 import ast
 import csv
 import hashlib
-import importlib.util
 import json
 import re
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+from harness.core.plugin_loader import load_module_from_path
 
 _EXCEPTION_CLASSES = frozenset({"UserError", "ValidationError", "AccessError", "RedirectWarning"})
 _PCT_FMT_RE = re.compile(r"%(?:\(([a-zA-Z0-9_]+)\))?([diouxXeEfFgGcrs])")
@@ -22,16 +22,13 @@ _BRACE_FMT_RE = re.compile(r"\{([a-zA-Z0-9_]*)\}")
 
 
 def _ext() -> Any:
-    name = "_aadr10_i18n_extract"
-    if name not in sys.modules:
-        path = Path(__file__).resolve().parent / "i18n_extract.py"
-        spec = importlib.util.spec_from_file_location(name, str(path))
-        if spec is None or spec.loader is None:
-            raise ImportError(f"Cannot load {path}")
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[name] = mod
-        spec.loader.exec_module(mod)
-    return sys.modules[name]
+    path = Path(__file__).resolve().parent / "i18n_extract.py"
+    return load_module_from_path(
+        path,
+        mod_name="_aadr10_i18n_extract",
+        contain_within=path.parent,
+        cache=True,
+    )
 
 
 def _is_trans_call(node: ast.AST) -> bool:

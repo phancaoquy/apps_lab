@@ -389,3 +389,76 @@ def test_worker_and_fsm_sessions_deny_coordinator_subagents_docs_and_cli(
                 fsm_context=fsm_ctx,
             )
             assert cmd_res["decision"] == "deny", f"{label}/{denied_cmd}: {cmd_res}"
+
+
+def test_shell_guard_blocks_global_git_flags_python_calls_and_continuations(
+    tmp_path: Path,
+) -> None:
+    from harness.hooks.pre_tool_guard.interactive_guard import (
+        _check_interactive_command,
+    )
+    from harness.hooks.pre_tool_guard.legacy_guard import (
+        evaluate_legacy_pre_tool,
+    )
+
+    for command in (
+        "git -C repo push origin main",
+        "git --git-dir=/tmp/repo reset --hard HEAD",
+        "git --no-pager clean -fd",
+        "git -c core.pager=cat branch -D topic",
+        "harness.cli approve task T-1",
+        "python -c 'memory_lock.approve_artifact()'",
+        "python -c 'unseal_harness()'",
+        "git \\\npush origin main",
+        "Add-Content HARNESS_LOCK.sha256 x",
+        "command >> docs/06_project/approvals.jsonl",
+    ):
+        assert _check_interactive_command(command)["decision"] == "deny", command
+        assert evaluate_legacy_pre_tool(
+            {"toolCall": {"name": "run_command", "args": {"CommandLine": command}}},
+            tmp_path,
+        )["decision"] == "deny", command
+
+    for command in (
+        'git commit -m "message"',
+        'git add docs/06_project/STAGE3_OPEN.md && git commit -m "sync"',
+    ):
+        assert _check_interactive_command(command)["decision"] == "allow", command
+
+
+def test_legacy_payload_and_interactive_locked_requirement_guards(
+    tmp_path: Path,
+) -> None:
+    from harness.hooks.pre_tool_guard.interactive_guard import (
+        evaluate_interactive_sealed_pre_tool,
+    )
+    from harness.hooks.pre_tool_guard.legacy_guard import (
+        evaluate_legacy_pre_tool,
+    )
+
+    assert evaluate_legacy_pre_tool({"toolCall": "bad"}, tmp_path)["decision"] == "deny"
+    malformed = {"toolCall": {"name": "read_file", "args": []}}
+    assert evaluate_legacy_pre_tool(malformed, tmp_path)["decision"] == "deny"
+    for lock_name in ("approval_lock.json", "APPROVED.lock"):
+        spec_dir = tmp_path / "docs" / "02_specs" / "sample"
+        spec_dir.mkdir(parents=True, exist_ok=True)
+        (spec_dir / lock_name).write_text("locked", encoding="utf-8")
+        for path in (
+            "docs/01_requirements/sample.md",
+            "docs/02_specs/sample.md",
+            "docs/02_specs/sample/sample.md",
+        ):
+            result = evaluate_interactive_sealed_pre_tool(
+                {"toolCall": {"name": "write_file", "args": {"Path": path}}}, tmp_path
+            )
+            assert result["decision"] == "deny", path
+        (spec_dir / lock_name).unlink()
+
+    for command in (
+        "Select-String 01_base/community/odoo/release.py",
+        "sls tests/ac/test_secret.py",
+    ):
+        assert evaluate_interactive_sealed_pre_tool(
+            {"toolCall": {"name": "run_command", "args": {"CommandLine": command}}},
+            tmp_path,
+        )["decision"] == "deny"

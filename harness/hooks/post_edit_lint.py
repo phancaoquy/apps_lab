@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
 import os
 import shutil
@@ -128,6 +127,7 @@ def evaluate_post_tool(payload: dict[str, object], repo_root: Path | None = None
                 str(target_path),
             ],
             cwd=str(root),
+            check=False,
             env=env,
             capture_output=True,
             text=True,
@@ -152,6 +152,7 @@ def evaluate_post_tool(payload: dict[str, object], repo_root: Path | None = None
                 str(target_path),
             ],
             cwd=str(root),
+            check=False,
             env=env,
             capture_output=True,
             text=True,
@@ -173,6 +174,7 @@ def evaluate_post_tool(payload: dict[str, object], repo_root: Path | None = None
                 str(target_path),
             ],
             cwd=str(root),
+            check=False,
             env=env,
             capture_output=True,
             text=True,
@@ -254,7 +256,11 @@ def _run_verify_fast_handlers(
 ) -> tuple[str, list[dict[str, Any]], list[str]]:
     if not ((root / "harness" / "config.yaml").is_file() and (root / "harness" / "plugins").is_dir()):
         return "SKIP", [], []
-    from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
+    from harness.core.plugin_loader import (
+        load_enabled_plugins,
+        load_module_from_path,
+        ordered_handlers,
+    )
 
     plugins = load_enabled_plugins(root)
     pmap = {p.plugin_id: p for p in plugins}
@@ -265,14 +271,7 @@ def _run_verify_fast_handlers(
     for h in handlers:
         rel_py, fn_name = h.entrypoint.split(":", 1)
         mod_name = f"vf_{h.plugin_id}_{Path(rel_py).stem}"
-        mod = sys.modules.get(mod_name)
-        if mod is None:
-            spec = importlib.util.spec_from_file_location(mod_name, str((pmap[h.plugin_id].plugin_dir / rel_py).resolve()))
-            if spec is None or spec.loader is None:
-                continue
-            mod = importlib.util.module_from_spec(spec)
-            sys.modules[mod_name] = mod
-            spec.loader.exec_module(mod)
+        mod = load_module_from_path((pmap[h.plugin_id].plugin_dir / rel_py).resolve(), mod_name=mod_name, cache=True)
         res = getattr(mod, fn_name)({"repo_root": str(root), "target_unit": unit, "edited_path": rel_file, "stage": stage, "state": stage})
         for pv in (res or {}).get("violations", []):
             sev = str(pv.get("severity") or "ERROR")
@@ -340,7 +339,15 @@ def main() -> int:
         raw = sys.stdin.read()
         payload = json.loads(raw) if raw.strip() else {}
         result = evaluate_post_tool(payload)
-    except Exception:  # pragma: no cover - never break tool loop
+    except (
+        OSError,
+        ValueError,
+        TypeError,
+        KeyError,
+        RuntimeError,
+        json.JSONDecodeError,
+        subprocess.SubprocessError,
+    ):  # pragma: no cover - never break tool loop
         result = {}
     sys.stdout.write(json.dumps(result) + "\n")
     return 0

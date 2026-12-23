@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
 import os
 import subprocess
-import sys
 import threading
 import time
 from collections.abc import Iterator
@@ -19,7 +17,11 @@ from typing import Any
 
 from harness.core.fsm.engine import fsm_transition
 from harness.core.fsm.store import StateStore, Transition, resolve_harness_dir
-from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
+from harness.core.plugin_loader import (
+    load_enabled_plugins,
+    load_module_from_path,
+    ordered_handlers,
+)
 from harness.core.validate_contract import (
     BridgeInput,
     validate_dual_sha_bridge,
@@ -102,14 +104,7 @@ def _invoke_plugin_event(
         rel_py, fn_name = h.entrypoint.split(":", 1)
         target = (pmap[h.plugin_id].plugin_dir / rel_py).resolve()
         key = f"_aadr07_mt_{hashlib.sha256(str(target).encode('utf-8')).hexdigest()[:10]}"
-        mod = sys.modules.get(key)
-        if mod is None:
-            spec = importlib.util.spec_from_file_location(key, str(target))
-            if spec is None or spec.loader is None:
-                continue
-            mod = importlib.util.module_from_spec(spec)
-            sys.modules[key] = mod
-            spec.loader.exec_module(mod)
+        mod = load_module_from_path(target, mod_name=key, cache=True)
         if preflight:
             # An event handler may expose a side-effect-free companion check.
             check = getattr(mod, f"{fn_name}_preflight", None)

@@ -1,18 +1,43 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+load_env_file() {
+    local line key value
+    while IFS= read -r line || [[ -n "${line}" ]]; do
+        line="${line%$'\r'}"
+        [[ "${line}" =~ ^[[:space:]]*$ || "${line}" =~ ^[[:space:]]*# ]] && continue
+        if [[ "${line}" != *=* ]]; then
+            echo "Invalid .env assignment" >&2
+            return 1
+        fi
+        key="${line%%=*}"
+        value="${line#*=}"
+        if [[ ! "${key}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+            echo "Invalid .env key" >&2
+            return 1
+        fi
+        if [[ ${#value} -ge 2 ]] &&
+            [[ ( "${value:0:1}" == '"' && "${value: -1}" == '"' ) ||
+               ( "${value:0:1}" == "'" && "${value: -1}" == "'" ) ]]; then
+            value="${value:1:${#value}-2}"
+        fi
+        export "${key}=${value}"
+    done < "$1"
+}
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DOCKER_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 ENV_FILE="${DOCKER_DIR}/.env"
 
 if [[ -f "${ENV_FILE}" ]]; then
-    set -a
-    # shellcheck disable=SC1090
-    source "${ENV_FILE}"
-    set +a
+    load_env_file "${ENV_FILE}"
 fi
 
 POSTGRES_DB="${POSTGRES_DB:-odoo_prod}"
+if [[ ! "${POSTGRES_DB}" =~ ^[A-Za-z0-9_]+$ ]]; then
+    echo "Invalid database name" >&2
+    exit 1
+fi
 POSTGRES_USER="${POSTGRES_USER:-odoo}"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/apps_lab}"
 BACKUP_RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-14}"

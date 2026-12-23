@@ -3,19 +3,22 @@
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
 import os
 import subprocess
-import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from harness.core.plugin_loader import has_hook, load_enabled_plugins, ordered_handlers
 from harness.core.fsm.store import StateStore, resolve_harness_dir
+from harness.core.plugin_loader import (
+    has_hook,
+    load_enabled_plugins,
+    load_module_from_path,
+    ordered_handlers,
+)
 from harness.core.review.render import check_required_artifacts
 from harness.core.validate_contract import (
     load_schema_registry,
@@ -67,14 +70,7 @@ def _run_review_validate_hooks(root: Path, target_unit: str, dec: dict[str, Any]
         rel_py, fn_name = h.entrypoint.split(":", 1)
         target = (pmap[h.plugin_id].plugin_dir / rel_py).resolve()
         key = f"_aadr06_rv_{hashlib.sha256(str(target).encode('utf-8')).hexdigest()[:10]}"
-        mod = sys.modules.get(key)
-        if mod is None:
-            spec = importlib.util.spec_from_file_location(key, str(target))
-            if spec is None or spec.loader is None:
-                continue
-            mod = importlib.util.module_from_spec(spec)
-            sys.modules[key] = mod
-            spec.loader.exec_module(mod)
+        mod = load_module_from_path(target, mod_name=key, cache=True)
         out = getattr(mod, fn_name)({"repo_root": str(root), "target_unit": target_unit, "review_decision": dec})
         if isinstance(out, dict) and out.get("errors"):
             errs.extend(str(e) for e in out["errors"])

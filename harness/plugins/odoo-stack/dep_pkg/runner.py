@@ -3,26 +3,24 @@
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import os
 import sys
 from pathlib import Path
 from typing import Any
 
 from harness.core.fsm.store import resolve_harness_dir
+from harness.core.plugin_loader import load_module_from_path
 
 
 def _pkg() -> Any:
-    pkg_name = "_aadr03_dep_pkg"
-    if pkg_name not in sys.modules:
-        init_p = Path(__file__).resolve().parent / "__init__.py"
-        spec = importlib.util.spec_from_file_location(pkg_name, init_p, submodule_search_locations=[str(init_p.parent)])
-        if spec is None or spec.loader is None:
-            raise ImportError("Cannot load _aadr03_dep_pkg")
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[pkg_name] = mod
-        spec.loader.exec_module(mod)
-    return sys.modules[pkg_name]
+    init_p = Path(__file__).resolve().parent / "__init__.py"
+    return load_module_from_path(
+        init_p,
+        mod_name="_aadr03_dep_pkg",
+        contain_within=init_p.parent,
+        cache=True,
+        submodule_search_locations=[str(init_p.parent)],
+    )
 
 
 def _build_dep_manifest_payload(ctx: dict[str, Any]) -> dict[str, Any]:

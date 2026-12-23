@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from harness.checks.odoo19_structural import Violation
+from harness.checks.check_types import Violation
 from harness.config import get_specs_dir
 
 REQUIRED_SPEC_HEADINGS = (

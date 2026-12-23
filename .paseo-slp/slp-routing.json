@@ -24,6 +24,33 @@
     "escalation_node": {
       "tier": "frontier_reasoning",
       "trigger": "CIRCUIT_OPEN_OR_FAILED_TWICE"
+    },
+    "execution_delegation": {
+      "orchestrator_preferred": [
+        "antigravity/gemini-pro-orchestrator-neon",
+        "antigravity/gemini-*"
+      ],
+      "execute_priority": [
+        {
+          "rank": 1,
+          "provider": "codex",
+          "model": "gpt-6-sol",
+          "selector": "codex/gpt-6-sol"
+        },
+        {
+          "rank": 2,
+          "provider": "antigravity",
+          "family": "claude_and_gpt",
+          "selectors": ["antigravity/claude-*", "antigravity/gpt-*"]
+        },
+        {
+          "rank": 3,
+          "provider": "antigravity",
+          "family": "gemini",
+          "selectors": ["antigravity/gemini-*"],
+          "fallback_only": true
+        }
+      ]
     }
   },
   "hard_edges": {

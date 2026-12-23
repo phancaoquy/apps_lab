@@ -2,25 +2,24 @@
 
 from __future__ import annotations
 
-import importlib.util
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
+from harness.core.plugin_loader import load_module_from_path
+
 
 def _pkg() -> Any:
-    pkg_name = "_aadr08_docs_pkg"
-    if pkg_name not in sys.modules:
-        init_path = Path(__file__).resolve().parent / "__init__.py"
-        spec = importlib.util.spec_from_file_location(pkg_name, init_path, submodule_search_locations=[str(init_path.parent)])
-        if spec is None or spec.loader is None:
-            raise ImportError("Cannot load _aadr08_docs_pkg")
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[pkg_name] = mod
-        spec.loader.exec_module(mod)
-    return sys.modules[pkg_name]
+    init_path = Path(__file__).resolve().parent / "__init__.py"
+    return load_module_from_path(
+        init_path,
+        mod_name="_aadr08_docs_pkg",
+        contain_within=init_path.parent,
+        cache=True,
+        submodule_search_locations=[str(init_path.parent)],
+    )
 
 
 def find_gen_readme_bin(repo_root: Path | None = None) -> str | None:

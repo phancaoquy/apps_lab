@@ -63,7 +63,12 @@ def test_injects_host_key_and_strips_peer_override(policy):
         return 200, '{"ok":true}'
 
     response = policy.handle(
-        request(headers={"Authorization": "Bearer PEER_OVERRIDE", "Content-Type": "application/json"}),
+        request(
+            headers={
+                "Authorization": "Bearer PEER_OVERRIDE",
+                "Content-Type": "application/json",
+            }
+        ),
         forward,
     )
     assert response == {"status": 200, "body": '{"ok":true}'}
@@ -84,16 +89,26 @@ def test_rejects_method_schema_and_request_caps(policy):
 
 def test_fail_closed_on_dns_private_and_transport_error(policy):
     private = lambda _host: ["169.254.169.254"]
-    assert policy.handle(request(), lambda *_: (200, "ok"), resolve=private)["status"] == 403
+    assert (
+        policy.handle(request(), lambda *_: (200, "ok"), resolve=private)["status"]
+        == 403
+    )
     mixed = lambda _host: ["8.8.8.8", "192.168.1.1"]
-    assert policy.handle(request(), lambda *_: (200, "ok"), resolve=mixed)["status"] == 403
+    assert (
+        policy.handle(request(), lambda *_: (200, "ok"), resolve=mixed)["status"] == 403
+    )
     other = proxy.ProxyPolicy(
         endpoint="https://api.openai.com/v1/responses",
         credentials="HOST_SECRET_SENTINEL",
         limits=proxy.ProxyLimits(1, 512, 512, 2048),
         resolve=lambda _: ["8.8.8.8"],
     )
-    assert other.handle(request(), lambda *_: (_ for _ in ()).throw(OSError("HOST_SECRET_SENTINEL")))["status"] == 502
+    assert (
+        other.handle(
+            request(), lambda *_: (_ for _ in ()).throw(OSError("HOST_SECRET_SENTINEL"))
+        )["status"]
+        == 502
+    )
 
 
 def test_rejects_ip_literal_provider_configuration():
@@ -103,6 +118,30 @@ def test_rejects_ip_literal_provider_configuration():
             credentials="secret",
             limits=proxy.ProxyLimits(1, 10, 10, 20),
         )
+
+
+@pytest.mark.parametrize("credential", ["secret\nline", "secret\rline"])
+def test_rejects_credentials_with_newlines(credential):
+    with pytest.raises(ValueError, match="forbidden newline"):
+        proxy.ProxyPolicy(
+            endpoint="https://api.openai.com/v1/responses",
+            credentials=credential,
+            limits=proxy.ProxyLimits(1, 10, 10, 20),
+        )
+
+
+@pytest.mark.parametrize("secret", [b"sk-1234567890s", b"aba"])
+def test_stream_redacts_complete_secret_before_prefix_hold(secret):
+    policy = proxy.ProxyPolicy(
+        endpoint="https://api.openai.com/v1/responses",
+        credentials="host-key",
+        limits=proxy.ProxyLimits(1, 512, 512, 1024),
+    )
+    frames = []
+    policy._emit_chunks([secret], (secret,), frames.append)
+    decoded = b"".join(base64.b64decode(frame["chunk_b64"]) for frame in frames)
+    assert decoded == b"[REDACTED]"
+    assert secret not in decoded
 
 
 @pytest.mark.parametrize(
@@ -195,7 +234,11 @@ def test_https_transport_uses_pinned_public_ip(monkeypatch):
 
     monkeypatch.setattr(proxy, "public_addresses", lambda _: ["8.8.8.8"])
     monkeypatch.setattr(proxy.http.client, "HTTPSConnection", FakeConnection)
-    monkeypatch.setattr(proxy.socket, "create_connection", lambda target, timeout: calls.update(target=target, socket_timeout=timeout))
+    monkeypatch.setattr(
+        proxy.socket,
+        "create_connection",
+        lambda target, timeout: calls.update(target=target, socket_timeout=timeout),
+    )
     status, body = proxy.forward_https(
         "https://api.openai.com/v1/responses",
         {"Authorization": "Bearer host-key"},
@@ -222,7 +265,9 @@ def test_real_https_connection_reaches_pinned_socket(monkeypatch):
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Unix socket server runs on WSL/Linux")
-def test_unix_socket_stream_emits_first_event_before_provider_finishes(policy, tmp_path):
+def test_unix_socket_stream_emits_first_event_before_provider_finishes(
+    policy, tmp_path
+):
     first_sent = threading.Event()
     release = threading.Event()
 
@@ -244,7 +289,11 @@ def test_unix_socket_stream_emits_first_event_before_provider_finishes(policy, t
         with socket.socket(socket.AF_UNIX) as client:
             client.settimeout(2)
             client.connect(str(path))
-            client.sendall((json.dumps(request(body='{"stream":true}', stream=True)) + "\n").encode())
+            client.sendall(
+                (
+                    json.dumps(request(body='{"stream":true}', stream=True)) + "\n"
+                ).encode()
+            )
             source = client.makefile("rb")
             assert json.loads(source.readline()) == {"status": 200, "stream": True}
             first = json.loads(source.readline())
@@ -259,12 +308,15 @@ def test_unix_socket_stream_emits_first_event_before_provider_finishes(policy, t
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+    assert not path.exists()
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Unix socket server runs on WSL/Linux")
 def test_unix_socket_one_request(policy, tmp_path):
     path = tmp_path / "llm.sock"
-    server = proxy.ProxyServer(path, policy, lambda *_: (200, '{"ok":true}'), resolve=lambda _: ["8.8.8.8"])
+    server = proxy.ProxyServer(
+        path, policy, lambda *_: (200, '{"ok":true}'), resolve=lambda _: ["8.8.8.8"]
+    )
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
