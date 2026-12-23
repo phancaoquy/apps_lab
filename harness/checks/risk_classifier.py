@@ -23,6 +23,24 @@ JS_CORE_IMPORT_RE = re.compile(
     r"""["']@(?:web|mail|point_of_sale|sale|account|stock|hr|mrp|crm|website)/"""
 )
 
+DEFAULT_RISK_CONFIG: dict[str, Any] = {
+    "core_codebase_index": True,
+    "high_paths": [
+        "security/", "migrations/", "controllers/", "hooks.py", "harness/",
+        "docker/", ".github/workflows/",
+    ],
+    "high_patterns": [
+        ".sudo(", 'auth="public"', "auth='public'", 'auth="none"', "auth='none'",
+        "csrf=False", "cr.execute(", "SQL(", "pre_init_hook", "post_init_hook",
+        'noupdate="1"',
+    ],
+    "reverse_dep_threshold": 2,
+}
+DEFAULT_EVIDENCE_HINTS: dict[str, int] = {
+    "flow_nodes_gte": 3,
+    "state_transitions_gte": 2,
+}
+
 
 @dataclass
 class ClassificationResult:
@@ -217,8 +235,8 @@ def classify_change(
     """Classify a module or diff into HITL tier T0-T3 using Risk x AC Clarity."""
     root = repo_root.resolve()
     cfg = load_harness_config(root)
-    risk_cfg = cfg.get("risk", {})
-    ev_cfg = cfg.get("evidence", {})
+    risk_cfg = DEFAULT_RISK_CONFIG
+    ev_cfg = {"video_required_if": DEFAULT_EVIDENCE_HINTS}
 
     path_list = list(paths)
     files = _collect_target_files(root, module, path_list, base_ref)
@@ -342,9 +360,9 @@ def classify_change(
         required_hitl.extend(["HITL-4:acceptance", "HITL-5:release"])
         merge_allowed = True
 
-        video_cfg = ev_cfg.get("video_required_if", {})
-        flow_gte = int(video_cfg.get("flow_nodes_gte", 3))
-        state_gte = int(video_cfg.get("state_transitions_gte", 2))
+        video_cfg = ev_cfg["video_required_if"]
+        flow_gte = video_cfg["flow_nodes_gte"]
+        state_gte = video_cfg["state_transitions_gte"]
         flow_edges, state_trans = _count_diagram_complexity(spec_dir) if spec_dir else (0, 0)
         if work_kind == "workflow" or flow_edges >= flow_gte or state_trans >= state_gte:
             evidence_mode = "video"

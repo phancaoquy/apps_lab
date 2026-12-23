@@ -13,6 +13,7 @@ from typing import Any
 import yaml
 from jsonschema import Draft202012Validator
 
+from harness.checks.ba_diagram_gate import DEFAULT_REQUIRED_DIAGRAMS_BY_KIND
 from harness.core.fsm.engine import validate_qa_review_round
 from harness.core.fsm.store import resolve_harness_dir
 from harness.core.plugin_loader import load_enabled_plugins, ordered_handlers
@@ -54,13 +55,18 @@ def collect_lock_artifacts(unit: str, repo_root: Path, contract: dict[str, Any])
             files[candidate.relative_to(root).as_posix()] = candidate
 
     cfg = yaml.safe_load((root / "harness" / "config.yaml").read_text(encoding="utf-8")) or {}
-    req_diags = (cfg.get("ba_gate") or {}).get("required_diagrams_by_kind", {}).get(str(contract.get("work_kind")), [])
+    req_diags = (
+        cfg.get("plugins", {})
+        .get("ba_pipeline", {})
+        .get("required_diagrams_by_kind", DEFAULT_REQUIRED_DIAGRAMS_BY_KIND)
+        .get(str(contract.get("work_kind")), [])
+    )
     for diag_name in req_diags:
         diag_path = spec_dir / str(diag_name)
         if diag_path.is_file():
             files[diag_path.relative_to(root).as_posix()] = diag_path
 
-    if (cfg.get("hitl") or {}).get("hash_requirements_md", True):
+    if cfg.get("hitl", {}).get("hash_requirements_md", True):
         req_file = root / "docs" / "01_requirements" / f"{unit}.md"
         if req_file.is_file():
             files[req_file.relative_to(root).as_posix()] = req_file

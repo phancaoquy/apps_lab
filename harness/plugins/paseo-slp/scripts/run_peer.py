@@ -1,4 +1,4 @@
-"""Host-side orchestration for pinned Codex and OpenCode OCI peer containers."""
+"""Host-side orchestration for pinned Codex, DSH, and AGY peer containers."""
 
 from __future__ import annotations
 
@@ -17,10 +17,8 @@ from candidate import _files
 from host_auth import (
     CODEX_SESSION_ENDPOINT,
     DEEPSEEK_MESSAGES_ENDPOINT,
-    OPENROUTER_CHAT_ENDPOINT,
     CodexSessionAuth,
     DeepSeekAuth,
-    OpenCodeAuth,
 )
 from host_ipc import HostIPC, HostIPCServer, IPCPolicy
 from host_proxy import ProxyLimits, ProxyPolicy, ProxyServer
@@ -46,15 +44,6 @@ class CodexHostConfig(NamedTuple):
     proxy_limits: ProxyLimits = DEFAULT_PROXY_LIMITS
     worker_timeout_seconds: int = DEFAULT_WORKER_TIMEOUT_SECONDS
     session_refresher: SessionRefresher | None = None
-
-
-class OpenCodeHostConfig(NamedTuple):
-    pin: dict
-    auth_file: Path
-    provider: str = "openrouter"
-    endpoint: str = OPENROUTER_CHAT_ENDPOINT
-    proxy_limits: ProxyLimits = DEFAULT_PROXY_LIMITS
-    worker_timeout_seconds: int = DEFAULT_WORKER_TIMEOUT_SECONDS
 
 
 class DshHostConfig(NamedTuple):
@@ -222,25 +211,10 @@ def run_codex_peer(
 
 
 def run_opencode_peer(
-    repo_root: Path,
-    config: OpenCodeHostConfig,
-    assignment: dict,
-    code_search: CodeSearch,
-) -> dict:
-    """Run one pinned OpenCode peer over host-owned API-key proxy sockets."""
+    *_args: Any, **_kwargs: Any,
+) -> None:
+    """Reject the retired OpenCode adapter before any runtime work starts."""
     reject_disabled_adapter("opencode")
-    auth = OpenCodeAuth(config.auth_file, provider=config.provider)
-    api_key = auth.api_key()
-    spec = _PeerRuntimeSpec(
-        pin=config.pin,
-        proxy_limits=config.proxy_limits,
-        worker_timeout_seconds=config.worker_timeout_seconds,
-        endpoint=config.endpoint,
-        credentials=api_key,
-        adapter="opencode",
-    )
-    _validate_peer_spec(spec, code_search)
-    return _run_peer_common(repo_root, spec, assignment, code_search)
 
 
 def run_agy_peer(

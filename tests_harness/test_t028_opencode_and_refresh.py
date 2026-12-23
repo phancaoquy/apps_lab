@@ -1,9 +1,8 @@
-"""Tests for Stage 3 B1 (OpenCode OCI adapter) and B2 (Codex host session refresh)."""
+"""Tests for retired OpenCode rejection and B2 Codex session refresh."""
 
 from __future__ import annotations
 
 import base64
-import importlib.util
 import json
 import os
 import subprocess
@@ -24,14 +23,6 @@ import host_auth
 import host_proxy
 import oci_runtime
 import scheduler
-
-
-def _load_bridge_opencode():
-    spec = importlib.util.spec_from_file_location("t028_bridge_opencode", WORKER / "bridge_opencode.py")
-    assert spec and spec.loader
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def _jwt(exp: int) -> str:
@@ -135,18 +126,7 @@ def test_b2_make_codex_cli_refresher_validates_and_runs(tmp_path: Path, monkeypa
     assert seen == [["codex", "login", "status"]]
 
 
-def test_b1_opencode_auth_proxy_retained_but_worker_command_disabled(tmp_path: Path) -> None:
-    auth_file = tmp_path / "opencode.json"
-    auth_file.write_text(
-        json.dumps({"openrouter": {"type": "api", "key": "or-secret-value"}, "bad": {"type": "oauth"}}),
-        encoding="utf-8",
-    )
-    assert host_auth.OpenCodeAuth(auth_file, provider="openrouter").api_key() == "or-secret-value"
-    with pytest.raises(ValueError, match="unavailable"):
-        host_auth.OpenCodeAuth(auth_file, provider="missing").api_key()
-    with pytest.raises(ValueError, match="unavailable"):
-        host_auth.OpenCodeAuth(auth_file, provider="bad").api_key()
-
+def test_b1_opencode_worker_command_disabled() -> None:
     pol = host_proxy.ProxyPolicy(
         endpoint=host_auth.OPENROUTER_CHAT_ENDPOINT,
         credentials="or-secret-value",
@@ -183,31 +163,6 @@ def test_b1_opencode_auth_proxy_retained_but_worker_command_disabled(tmp_path: P
         })
 
 
-def test_b1_bridge_opencode_paths_config_and_snapshot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    bridge = _load_bridge_opencode()
-    cfg = bridge.build_opencode_config(12345, "qwen/qwen3-coder")
-    assert cfg["provider"]["s3"]["options"]["baseURL"] == "http://127.0.0.1:12345/v1"
-    assert "openrouter" not in json.dumps(cfg).lower()
-
-    bad = bridge.BridgeRequest(host_auth.OPENROUTER_CHAT_ENDPOINT, "POST", "/v1/models", {}, b"{}")
-    assert bridge.forward_inference(tmp_path / "missing.sock", bad)[0] == 403
-    ok_chat = bridge.BridgeRequest(host_auth.OPENROUTER_CHAT_ENDPOINT, "POST", "/v1/chat/completions", {}, b"{}")
-    assert bridge.forward_inference(tmp_path / "missing.sock", ok_chat)[0] == 502
-    assert bridge.query_code_search(tmp_path / "missing.sock", "raw", "01_base/community/odoo/release.py")["status"] == 403
-
-    calls = []
-
-    def fake_run(args, **kwargs):
-        calls.append((args, kwargs))
-        return SimpleNamespace(returncode=0)
-
-    monkeypatch.setattr(bridge.subprocess, "run", fake_run)
-    assert bridge.run_opencode(host_auth.OPENROUTER_CHAT_ENDPOINT, "m1", "edit") == 0
-    assert calls[0][0][:4] == ["opencode", "run", "--model", "s3/m1"]
-    assert calls[0][1]["cwd"] == "/workspace"
-    assert "OPENROUTER_API_KEY" not in calls[0][1]["env"]
-
-
 def test_b1_direct_peer_rejects_before_auth_or_staging(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -216,14 +171,16 @@ def test_b1_direct_peer_rejects_before_auth_or_staging(
     def unexpected(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("OpenCode auth or staging must not run")
 
-    monkeypatch.setattr(run_peer.OpenCodeAuth, "api_key", unexpected)
     monkeypatch.setattr(run_peer, "_run_peer_common", unexpected)
-    config = run_peer.OpenCodeHostConfig(
-        {"worker_image_id": "sha256:" + "d" * 64}, tmp_path / "missing-auth.json",
-    )
     with pytest.raises(ValueError, match="adapter_disabled"):
-        run_peer.run_opencode_peer(tmp_path, config, {}, lambda query: query)
+        run_peer.run_opencode_peer(tmp_path, object(), {}, lambda query: query)
     assert not (tmp_path / ".harness").exists()
+
+
+def test_b1_opencode_audit_files_are_removed() -> None:
+    assert not (WORKER / "bridge_opencode.py").exists()
+    assert not (WORKER / "Dockerfile.opencode").exists()
+    assert not (ROOT / ".paseo-slp/s3-opencode-manifest.json").exists()
 
 
 def test_b1_multi_adapter_binding_blocks_before_either_peer_runs(

@@ -150,7 +150,7 @@ def test_detect_version_priority_and_live_workspace(tmp_path: Path) -> None:
     (repo / "docker").mkdir(parents=True)
     (repo / "harness").mkdir(parents=True)
     (repo / "harness" / "config.yaml").write_text(
-        "odoo:\n  version: '16.0'\n", encoding="utf-8"
+        'plugins:\n  odoo_stack:\n    version: "16.0"\n', encoding="utf-8"
     )
     assert detect_project_odoo_version(repo).version == "16.0"
 
@@ -173,7 +173,7 @@ def test_version_profile_drives_new_deterministic_rules(tmp_path: Path) -> None:
     repo19 = tmp_path / "repo19"
     (repo19 / "harness").mkdir(parents=True)
     (repo19 / "harness" / "config.yaml").write_text(
-        "odoo:\n  version: '19.0'\n", encoding="utf-8"
+        'plugins:\n  odoo_stack:\n    version: "19.0"\n', encoding="utf-8"
     )
     addon19 = _write_fake_addon(repo19, ver="19.0")
     ids19 = {v.rule_id for v in check_single_addon(addon19, repo_root=repo19)}
@@ -196,7 +196,7 @@ def test_version_profile_drives_new_deterministic_rules(tmp_path: Path) -> None:
     repo17 = tmp_path / "repo17"
     (repo17 / "harness").mkdir(parents=True)
     (repo17 / "harness" / "config.yaml").write_text(
-        "odoo:\n  version: '17.0'\n", encoding="utf-8"
+        'plugins:\n  odoo_stack:\n    version: "17.0"\n', encoding="utf-8"
     )
     addon17 = _write_fake_addon(repo17, ver="17.0")
     ids17 = {v.rule_id for v in check_single_addon(addon17, repo_root=repo17)}
@@ -224,7 +224,7 @@ def test_sync_standards_additive_and_apply(tmp_path: Path) -> None:
         ws / "harness" / "standards" / "versions",
     )
     (ws / "harness" / "config.yaml").write_text(
-        "odoo:\n  version: '18.0'\n", encoding="utf-8"
+        'plugins:\n  odoo_stack:\n    version: "18.0"\n', encoding="utf-8"
     )
     (ws / ".pylintrc-mandatory").write_text(
         "[ODOOLINT]\nvalid-odoo-versions=18.0\n", encoding="utf-8"
@@ -267,7 +267,7 @@ def test_sync_standards_additive_and_apply(tmp_path: Path) -> None:
     )
     assert rep_apply.version == "19.0"
     assert rep_apply.applied is True
-    assert 'version: "19.0"' in (ws / "harness" / "config.yaml").read_text(
+    assert '    version: "19.0"' in (ws / "harness" / "config.yaml").read_text(
         encoding="utf-8"
     )
     assert "valid-odoo-versions=19.0" in (ws / ".pylintrc-mandatory").read_text(
@@ -284,7 +284,7 @@ def test_multi_project_registry_and_version_aware_sync(tmp_path: Path) -> None:
         "<!-- HARNESS:BEGIN -->\nCore\n<!-- HARNESS:END -->\n", encoding="utf-8"
     )
     (src / "harness" / "config.yaml").write_text(
-        "odoo:\n  version: '19.0'\n", encoding="utf-8"
+        'plugins:\n  odoo_stack:\n    version: "19.0"\n', encoding="utf-8"
     )
     (src / ".pylintrc-mandatory").write_text(
         "[ODOOLINT]\nvalid-odoo-versions=19.0\n", encoding="utf-8"
@@ -328,14 +328,14 @@ def test_multi_project_registry_and_version_aware_sync(tmp_path: Path) -> None:
     p17_cfg = yaml.safe_load(
         (proj17 / "harness" / "config.yaml").read_text(encoding="utf-8")
     )
-    assert p17_cfg["odoo"]["version"] == "17.0"
+    assert p17_cfg["plugins"]["odoo_stack"]["version"] == "17.0"
     assert "valid-odoo-versions=17.0" in (proj17 / ".pylintrc-mandatory").read_text(
         encoding="utf-8"
     )
     p19_cfg = yaml.safe_load(
         (proj19 / "harness" / "config.yaml").read_text(encoding="utf-8")
     )
-    assert p19_cfg["odoo"]["version"] == "19.0"
+    assert p19_cfg["plugins"]["odoo_stack"]["version"] == "19.0"
 
     post = {s.name: s for s in list_projects(src, registry_path=reg_path)}
     assert post["erp17"].in_sync is True
@@ -403,7 +403,7 @@ def test_generic_config_index_and_scaffold_follow_base(tmp_path: Path) -> None:
         tmp_path / "harness" / "standards" / "versions",
     )
     (tmp_path / "harness" / "config.yaml").write_text(
-        "odoo:\n  version: 'auto'\n", encoding="utf-8"
+        'plugins:\n  odoo_stack:\n    version: "auto"\n', encoding="utf-8"
     )
     _setup_fake_base(tmp_path, "17.0", "legacy_17_mod")
     assert get_effective_odoo_version(tmp_path) == "17.0"
@@ -459,7 +459,7 @@ def test_runner_and_hooks_pass_detected_odoo_version(monkeypatch, tmp_path: Path
 
     (tmp_path / "harness").mkdir(parents=True)
     (tmp_path / "harness" / "config.yaml").write_text(
-        "odoo:\n  version: 'auto'\n", encoding="utf-8"
+        'plugins:\n  odoo_stack:\n    version: "auto"\n', encoding="utf-8"
     )
     _setup_fake_base(tmp_path, "17.0", "demo_base")
     addon = tmp_path / "02_modules" / "custom" / "demo_js"

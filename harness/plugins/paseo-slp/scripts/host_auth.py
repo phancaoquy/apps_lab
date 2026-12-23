@@ -1,4 +1,4 @@
-"""Host-only credential sources for Codex subscription and OpenCode API-key peers."""
+"""Host-only credential sources for Codex subscription and DSH API-key peers."""
 
 from __future__ import annotations
 
@@ -135,29 +135,6 @@ class CodexSessionAuth:
             return float(expiry) <= time.time() + 60
         except (binascii.Error, UnicodeError, KeyError, TypeError, ValueError) as exc:
             raise ValueError("Codex session token is invalid") from exc
-
-
-class OpenCodeAuth:
-    """Read host OpenCode API-key provider credentials without exposing them to peers."""
-
-    def __init__(self, auth_file: Path, *, provider: str = "openrouter") -> None:
-        if not isinstance(provider, str) or not provider.strip():
-            raise ValueError("OpenCode provider name is required")
-        self._auth_file = auth_file
-        self._provider = provider.strip()
-
-    def api_key(self) -> str:
-        """Return the validated API key string for the configured provider."""
-        try:
-            data = json.loads(self._auth_file.read_text(encoding="utf-8"))
-            entry = data[self._provider]
-            key_type = entry["type"]
-            key = entry["key"]
-        except (OSError, UnicodeError, KeyError, TypeError, ValueError) as exc:
-            raise ValueError("OpenCode credentials unavailable") from exc
-        if key_type != "api" or not _is_safe_secret_value(key):
-            raise ValueError("OpenCode credentials are invalid")
-        return key
 
 
 class DeepSeekAuth:

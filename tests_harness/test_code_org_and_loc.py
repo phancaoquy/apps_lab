@@ -5,12 +5,12 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from harness.checks.loc_budget import (
+from harness.checks.odoo19_structural import check_addons
+from harness.core.checks.loc_budget import (
     DiffCheckOptions,
     check_diff_loc,
     check_feature_loc,
 )
-from harness.checks.odoo19_structural import check_addons
 from harness.runner import (
     _chunk_file_args,
     find_node_bin,

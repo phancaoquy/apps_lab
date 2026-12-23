@@ -22,8 +22,8 @@ from harness.plugins.verifiers.cedar_policy.vectors import (
     AccessVector,
     build_access_matrix_vectors,
     build_dominance_vectors,
-    build_odoo_stack_overlay_vectors,
     build_sabotage_case,
+    load_plugin_overlay_vectors,
 )
 from harness.plugins.verifiers.common import (
     REPO_ROOT,
@@ -196,8 +196,8 @@ def _eval_real_plugin_overlays(
         return [], ["real_plugin_overlays: none"]
     merged = merge_cedar_schemas(core_schema, overlay_schemas)
     policies = "\n\n".join([core_cedar, *overlay_policies]) + "\n"
-    enabled_ids = {p.plugin_id for p in plugins}
-    acc_vecs, dom_vecs = build_odoo_stack_overlay_vectors() if "odoo-stack" in enabled_ids else ([], [])
+    vector_paths = [p.plugin_dir / rel for p in plugins for rel in p.manifest.get("cedar_vectors", [])]
+    acc_vecs, dom_vecs = load_plugin_overlay_vectors(vector_paths)
     m3, log3 = _evaluate_bundle(cedar_bin, policies, merged, acc_vecs)
     m4, log4 = _evaluate_bundle(cedar_bin, policies + "\n" + PERMISSIVE_WORKER_PERMIT + "\n", merged, dom_vecs)
     return m3 + m4, log3 + log4

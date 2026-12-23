@@ -5,20 +5,26 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
-import sys
 from pathlib import Path
 
-_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
-if _SCRIPTS_DIR not in sys.path:
-    sys.path.insert(0, _SCRIPTS_DIR)
+from harness.core.plugin_loader import load_module_from_path
 
-from fleet import FleetRequest, FleetTarget, plan_fleet, retry_fleet, run_fleet
-from fleet_sync import (
-    SyncApplyOptions,
-    SyncTarget,
-    apply_fleet_sync,
-    preview_fleet_sync,
+_siblings = load_module_from_path(
+    Path(__file__).resolve().parent / "_siblings.py",
+    mod_name="_siblings",
+    contain_within=Path(__file__).resolve().parent,
+    cache=True,
 )
+_fleet, _fleet_sync = _siblings.load_siblings("fleet", "fleet_sync")
+FleetRequest = _fleet.FleetRequest
+FleetTarget = _fleet.FleetTarget
+plan_fleet = _fleet.plan_fleet
+retry_fleet = _fleet.retry_fleet
+run_fleet = _fleet.run_fleet
+SyncApplyOptions = _fleet_sync.SyncApplyOptions
+SyncTarget = _fleet_sync.SyncTarget
+apply_fleet_sync = _fleet_sync.apply_fleet_sync
+preview_fleet_sync = _fleet_sync.preview_fleet_sync
 
 from harness.projects import default_registry_path
 

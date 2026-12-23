@@ -9,7 +9,15 @@ from pathlib import Path
 
 from harness.checks.check_types import Violation, _rel_posix, discover_addon_dirs
 from harness.checks.odoo19_index import load_combined_index, transitive_depends
-from harness.checks.structural_pkg.constants import ALL_MODEL_BASES, ALLOWED_LICENSES
+from harness.checks.structural_pkg.constants import (
+    ALL_MODEL_BASES,
+    DEFAULT_ALLOWED_LICENSES_BY_EDITION,
+    DEFAULT_BAN_SLOP_COMMENTS,
+    DEFAULT_BLOCK_UNSOLICITED_MD,
+    DEFAULT_ENFORCE_TIER_ISOLATION,
+    DEFAULT_ENTERPRISE_ONLY_MODULES,
+    DEFAULT_PRIMITIVE_MODULES,
+)
 from harness.checks.structural_pkg.manifest import (
     _check_inherit_dependencies,
     _check_manifest_and_layout,
@@ -43,16 +51,14 @@ def check_single_addon(addon_dir: Path, repo_root: Path | None = None) -> list[V
     odoo_version = get_effective_odoo_version(base, cfg)
     profile = load_standards_profile(odoo_version, base)
     edition = get_effective_edition(base, cfg)
-    enterprise_only = set(cfg.get("odoo", {}).get("enterprise_only_modules", ()))
+    enterprise_only = set(DEFAULT_ENTERPRISE_ONLY_MODULES)
     allowed_licenses = set(
-        cfg.get("odoo", {}).get("allowed_licenses", {}).get(edition, ALLOWED_LICENSES)
+        DEFAULT_ALLOWED_LICENSES_BY_EDITION.get(edition, DEFAULT_ALLOWED_LICENSES_BY_EDITION["community"])
     )
-    arch_cfg = cfg.get("architecture", {})
-    enforce_tier_isolation = bool(arch_cfg.get("enforce_tier_isolation", True))
-    primitive_modules = set(arch_cfg.get("primitive_modules", ()))
-    slop_cfg = cfg.get("anti_slop", {})
-    block_unsolicited_md = bool(slop_cfg.get("block_unsolicited_markdown", True))
-    ban_slop_comments = bool(slop_cfg.get("ban_slop_comments", True))
+    enforce_tier_isolation = DEFAULT_ENFORCE_TIER_ISOLATION
+    primitive_modules = set(DEFAULT_PRIMITIVE_MODULES)
+    block_unsolicited_md = DEFAULT_BLOCK_UNSOLICITED_MD
+    ban_slop_comments = DEFAULT_BAN_SLOP_COMMENTS
 
     violations: list[Violation] = []
 

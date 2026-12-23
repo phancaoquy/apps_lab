@@ -11,10 +11,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from harness.checks.anti_gaming import check_anti_gaming
+from harness.checks.check_types import Violation
 from harness.checks.naming_conventions import check_naming_conventions
 from harness.checks.odoo19_structural import check_addons
-from harness.core.checks.anti_gaming import check_unit_anti_gaming
+from harness.core.checks.anti_gaming import check_lean_sorry, check_unit_anti_gaming
 from harness.runner import find_node_bin, find_venv_bin
 from harness.standards import get_effective_odoo_version
 
@@ -205,7 +205,7 @@ def evaluate_post_tool(payload: dict[str, object], repo_root: Path | None = None
                 + "\n".join(v.format_line() for v in name_viols)
             )
     if suffix == ".py":
-        gaming_viols = check_anti_gaming([target_path], repo_root=root)
+        gaming_viols = [Violation(**item) for item in check_lean_sorry(target_path, repo_root=root)]
         if gaming_viols:
             findings.append(
                 "[anti-gaming]\n" + "\n".join(v.format_line() for v in gaming_viols)

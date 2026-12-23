@@ -205,14 +205,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_ctx.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_ctx.set_defaults(func=_cmd_context)
 
-    p_spec = sub.add_parser("check-spec", help="Validate docs/02_specs/<module>.md and test AC traceability")
+    p_spec = sub.add_parser("check-spec", help="Validate docs/02_specs/<unit>/<unit>.md and test AC traceability")
     p_spec.add_argument("module_name", help="Addon technical name")
     p_spec.set_defaults(func=_cmd_check_spec)
 
-    p_ba = sub.add_parser("check-ba", help="Validate docs/02_specs/<module>/ BA artifacts & APPROVED.lock")
+    p_ba = sub.add_parser("check-ba", help="Validate docs/02_specs/<unit>/ BA artifacts and approval_lock.json")
     p_ba.add_argument("module_name", help="Addon technical name")
     p_ba.add_argument("--tid", default=None, help="Task ID for linked worktree resolution")
-    p_ba.add_argument("--no-lock", action="store_true", help="Skip APPROVED.lock checksum check")
+    p_ba.add_argument("--no-lock", action="store_true", help="Skip approval_lock.json check")
     p_ba.add_argument(
         "--kind",
         choices=["workflow", "data_only", "small_feature", "bugfix", "tinker"],
@@ -222,7 +222,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_ba.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_ba.set_defaults(func=_cmd_check_ba)
 
-    p_ac = sub.add_parser("check-ac", help="Lint docs/02_specs/<module>.md Acceptance Criteria quality")
+    p_ac = sub.add_parser("check-ac", help="Lint docs/02_specs/<unit>/<unit>.md Acceptance Criteria quality")
     p_ac.add_argument("module_name", help="Addon technical name")
     p_ac.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
     p_ac.set_defaults(func=_cmd_check_ac)

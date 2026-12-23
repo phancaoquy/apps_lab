@@ -102,7 +102,9 @@ def get_effective_odoo_version(
 
     root = (repo_root or Path.cwd()).resolve()
     loaded = cfg if cfg is not None else load_harness_config(root)
-    cfg_ver = str(loaded.get("odoo", {}).get("version", "auto")).strip()
+    cfg_ver = str(
+        loaded.get("plugins", {}).get("odoo_stack", {}).get("version", "auto")
+    ).strip()
     if cfg_ver.lower() == "auto":
         from harness.standards.detector import detect_project_odoo_version
 

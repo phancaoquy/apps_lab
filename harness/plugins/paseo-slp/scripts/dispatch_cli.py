@@ -3,50 +3,46 @@
 from __future__ import annotations
 
 import argparse
-import ast
-import io
 import json
 import os
 import re
 import shutil
 import sys
-import tokenize
-import xml.parsers.expat
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
-if _SCRIPTS_DIR not in sys.path:
-    sys.path.insert(0, _SCRIPTS_DIR)
+from harness.core.adapters.code_search import ICodeSearch, ast_outline, code_stripped
+from harness.core.plugin_loader import load_module_from_path
 
-from host_auth import (
-    DEEPSEEK_MESSAGES_ENDPOINT,
-    OPENROUTER_CHAT_ENDPOINT,
-    make_codex_cli_refresher,
+_siblings = load_module_from_path(
+    Path(__file__).resolve().parent / "_siblings.py",
+    mod_name="_siblings",
+    contain_within=Path(__file__).resolve().parent,
+    cache=True,
 )
-from host_proxy import ProxyLimits
-from oci_runtime import validate_enabled_pin
-from run_peer import (
-    DEFAULT_WORKER_TIMEOUT_SECONDS,
-    CodexHostConfig,
-    DshHostConfig,
-    preflight_dsh,
+_host_auth, _host_proxy, _oci_runtime, _run_peer, _scheduler = _siblings.load_siblings(
+    "host_auth", "host_proxy", "oci_runtime", "run_peer", "scheduler",
 )
-from scheduler import (
-    _TASK_ID,
-    CodexScheduleHost,
-    MultiAdapterScheduleHost,
-    _runs_root,
-    plan_schedule,
-    recover_schedule,
-    run_codex_schedule,
-    run_multi_adapter_schedule,
-)
+DEEPSEEK_MESSAGES_ENDPOINT = _host_auth.DEEPSEEK_MESSAGES_ENDPOINT
+make_codex_cli_refresher = _host_auth.make_codex_cli_refresher
+ProxyLimits = _host_proxy.ProxyLimits
+validate_enabled_pin = _oci_runtime.validate_enabled_pin
+DEFAULT_WORKER_TIMEOUT_SECONDS = _run_peer.DEFAULT_WORKER_TIMEOUT_SECONDS
+CodexHostConfig = _run_peer.CodexHostConfig
+DshHostConfig = _run_peer.DshHostConfig
+preflight_dsh = _run_peer.preflight_dsh
+_TASK_ID = _scheduler._TASK_ID
+CodexScheduleHost = _scheduler.CodexScheduleHost
+MultiAdapterScheduleHost = _scheduler.MultiAdapterScheduleHost
+_runs_root = _scheduler._runs_root
+plan_schedule = _scheduler.plan_schedule
+recover_schedule = _scheduler.recover_schedule
+run_codex_schedule = _scheduler.run_codex_schedule
+run_multi_adapter_schedule = _scheduler.run_multi_adapter_schedule
 
 _SEARCH_MODES = frozenset({"ast_outline", "code_stripped"})
 _ALLOWED_SUFFIXES = frozenset({".py", ".xml", ".js", ".scss", ".css"})
-_REGEX_PREFIX = frozenset("=(,:!&|?{};[\n")
 
 
 def _safe_base_target(repo_root: Path, raw_path: str) -> tuple[Path, str]:
@@ -69,133 +65,13 @@ def _safe_base_target(repo_root: Path, raw_path: str) -> tuple[Path, str]:
     return target, target.relative_to(root).as_posix()
 
 
-def _blank_span(chars: list[list[str]], start: tuple[int, int], end: tuple[int, int]) -> None:
-    for row in range(start[0], end[0] + 1):
-        line = chars[row - 1]
-        c0 = start[1] if row == start[0] else 0
-        c1 = end[1] if row == end[0] else len(line)
-        for idx in range(c0, min(c1, len(line))):
-            if line[idx] not in ("\n", "\r"):
-                line[idx] = " "
-
-
-def _strip_python(text: str) -> str:
-    tree = ast.parse(text)
-    spans = [
-        (node.body[0].lineno, node.body[0].end_lineno)
-        for node in ast.walk(tree)
-        if isinstance(getattr(node, "body", None), list)
-        and node.body
-        and isinstance(node.body[0], ast.Expr)
-        and isinstance(node.body[0].value, ast.Constant)
-        and isinstance(node.body[0].value.value, str)
-        and node.body[0].end_lineno is not None
-    ]
-    chars = [list(line) for line in text.splitlines(keepends=True)]
-    for tok in tokenize.generate_tokens(io.StringIO(text).readline):
-        in_doc = tok.type == tokenize.STRING and any(s <= tok.start[0] <= e for s, e in spans)
-        if tok.type == tokenize.COMMENT or in_doc:
-            _blank_span(chars, tok.start, tok.end)
-    return "".join("".join(line) for line in chars)
-
-
-def _strip_xml(text: str) -> str:
-    upper = text.upper()
-    if "<!DOCTYPE" in upper or "<!ENTITY" in upper:
-        raise ValueError("XML declarations with DTD/ENTITY are denied")
-    parser = xml.parsers.expat.ParserCreate()
-    parser.Parse(text.encode("utf-8"), True)
-    out = list(text)
-    idx, limit = 0, len(text)
-    while idx < limit:
-        if text.startswith("<![CDATA[", idx):
-            end = text.find("]]>", idx + 9)
-            idx = end + 3 if end != -1 else limit
-        elif text.startswith("<!--", idx):
-            end = text.find("-->", idx + 4)
-            stop = end + 3 if end != -1 else limit
-            for pos in range(idx, stop):
-                if out[pos] not in ("\n", "\r"):
-                    out[pos] = " "
-            idx = stop
-        else:
-            idx += 1
-    return "".join(out)
-
-
-def _skip_quoted(text: str, start: int, quote: str) -> int:
-    idx, limit = start + 1, len(text)
-    while idx < limit and text[idx] != quote:
-        idx += 2 if text[idx] == "\\" else 1
-    return idx + 1
-
-
-def _mask_comment(text: str, out: list[str], start: int) -> tuple[int, str]:
-    if text.startswith("//", start):
-        end = text.find("\n", start)
-        stop = end if end != -1 else len(text)
-        for pos in range(start, stop):
-            out[pos] = " "
-        return stop, "\n"
-    end = text.find("*/", start + 2)
-    if end == -1:
-        raise ValueError("unterminated block comment")
-    for pos in range(start, end + 2):
-        if out[pos] not in ("\n", "\r"):
-            out[pos] = " "
-    return end + 2, " "
-
-
-def _strip_js_scss(text: str) -> str:
-    out = list(text)
-    idx, limit, prev = 0, len(text), "\n"
-    while idx < limit:
-        ch = text[idx]
-        if ch in ("'", '"', "`"):
-            idx, prev = _skip_quoted(text, idx, ch), ch
-            continue
-        if text.startswith(("//", "/*"), idx):
-            idx, prev = _mask_comment(text, out, idx)
-            continue
-        if not ch.isspace():
-            prev = "r" if ch == "/" and prev in _REGEX_PREFIX else ch
-        idx += 1
-    return "".join(out)
-
-
-def _python_outline(clean: str) -> str:
-    tree = ast.parse(clean)
-    rows: list[tuple[int, str]] = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ClassDef):
-            rows.append((node.lineno, f"L{node.lineno}: class {node.name}"))
-        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            args = ", ".join(a.arg for a in node.args.args)
-            rows.append((node.lineno, f"L{node.lineno}: def {node.name}({args})"))
-    return "\n".join(line for _, line in sorted(rows, key=lambda item: item[0]))
-
-
-def _stdlib_search(repo_root: Path, query: dict[str, str]) -> dict[str, Any]:
+def _base_code_search(repo_root: Path, query: dict[str, str]) -> dict[str, Any]:
+    """Read only confined base source through the shared stripping adapter."""
     mode = query.get("mode", "")
     if mode not in _SEARCH_MODES:
         raise ValueError("unsupported search mode")
     target, rel = _safe_base_target(repo_root, query.get("path", ""))
-    raw = target.read_text(encoding="utf-8")
-    suf = target.suffix.lower()
-    strippers = {".py": _strip_python, ".xml": _strip_xml}
-    clean = strippers.get(suf, _strip_js_scss)(raw)
-    if mode == "ast_outline":
-        text = (
-            _python_outline(clean)
-            if suf == ".py"
-            else "\n".join(
-                f"L{i}: {ln.strip()}"
-                for i, ln in enumerate(clean.splitlines(), 1)
-                if ln.strip()
-            )
-        )
-    else:
-        text = clean
+    text = ast_outline(target) if mode == "ast_outline" else code_stripped(target)
     return {
         "mode": mode,
         "path": rel,
@@ -205,16 +81,12 @@ def _stdlib_search(repo_root: Path, query: dict[str, str]) -> dict[str, Any]:
     }
 
 
-def make_code_search(repo_root: Path) -> Callable[[dict[str, str]], dict[str, Any]]:
-    """Return trusted ICodeSearch callback, falling back to stdlib if lxml is absent."""
-    root = repo_root.resolve()
-    try:
-        from harness.core.adapters.code_search import ICodeSearch
+_stdlib_search = _base_code_search
 
-        adapter = ICodeSearch(root)
-        return adapter.query
-    except ImportError:
-        return lambda query: _stdlib_search(root, query)
+
+def make_code_search(repo_root: Path) -> Callable[[dict[str, str]], dict[str, Any]]:
+    """Return the shared ICodeSearch query callback."""
+    return ICodeSearch(repo_root.resolve()).query
 
 
 def read_run_status(repo_root: Path, run_id: str) -> dict[str, Any]:
@@ -257,13 +129,6 @@ def _build_parser() -> argparse.ArgumentParser:
     run_p.add_argument("--agy-account-sha256", default=None)
     run_p.add_argument("--enable-session-refresh", action="store_true")
     run_p.add_argument("--opencode-manifest", type=Path, default=None)
-    run_p.add_argument(
-        "--opencode-auth-file",
-        type=Path,
-        default=Path.home() / ".local" / "share" / "opencode" / "auth.json",
-    )
-    run_p.add_argument("--opencode-provider", default="openrouter")
-    run_p.add_argument("--opencode-endpoint", default=OPENROUTER_CHAT_ENDPOINT)
     rec_p = sub.add_parser("recover")
     rec_p.add_argument("run_id")
     rec_p.add_argument("--repo-root", type=Path, default=Path.cwd())
@@ -325,7 +190,7 @@ def _run_dispatch(root: Path, args: argparse.Namespace) -> dict[str, Any]:
     uses_codex = any(row["adapter"] == "codex" for row in assignments)
     uses_dsh = any(row["adapter"] == "dsh" for row in assignments)
     if uses_agy:
-        from agy_runtime import AgyHostConfig
+        AgyHostConfig = _siblings.load_siblings("agy_runtime")[0].AgyHostConfig
 
         forbidden_fields = {
             "args",

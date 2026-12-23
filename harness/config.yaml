@@ -3,52 +3,6 @@ version: "2.0-pipeline"
 git:
   default_branch: "main" # Configurable primary integration branch (e.g., "19.0" on OCA consumer repos)
 
-odoo:
-  # Legacy Stage 1 compat (retires in T-009 without config migration; version/edition/base_dir map to plugins.odoo_stack.{version,edition,core_base_dir} via T-004b, and allowed_licenses/enterprise_only_modules move into odoo-stack rules)
-  # Edition precedence (highest wins): ODOO_EDITION env -> plugins.odoo_stack.edition -> odoo.edition
-  version: "auto" # "auto" detects from 01_base, docker-compose, or manifests; or pin e.g. "19.0"
-  edition: "community" # Fallback default when plugins.odoo_stack.edition / ODOO_EDITION unset
-  base_dir: "01_base/community"
-  enterprise_dir: "01_base/enterprise"
-  third_party_addons:
-    - "base_account_budget"
-    - "base_accounting_kit"
-  allowed_licenses:
-    community:
-      - "LGPL-3"
-      - "AGPL-3"
-    enterprise:
-      - "LGPL-3"
-      - "AGPL-3"
-      - "OEEL-1"
-  enterprise_only_modules:
-    - "account_accountant"
-    - "account_reports"
-    - "account_consolidation"
-    - "approvals"
-    - "appointment"
-    - "documents"
-    - "helpdesk"
-    - "hr_appraisal"
-    - "hr_referral"
-    - "industry_fsm"
-    - "iot"
-    - "knowledge"
-    - "marketing_automation"
-    - "mrp_plm"
-    - "mrp_workorder"
-    - "planning"
-    - "quality_control"
-    - "sale_subscription"
-    - "sign"
-    - "social"
-    - "stock_barcode"
-    - "studio"
-    - "timesheet_grid"
-    - "voip"
-    - "web_enterprise"
-    - "web_studio"
-
 paths:
   raw_inputs_dir: "docs/00_raw_inputs"
   requirements_dir: "docs/01_requirements"
@@ -58,20 +12,6 @@ paths:
   workflows_dir: "docs/05_workflows"
   project_state_dir: "docs/06_project"
 
-architecture: # Legacy Stage 1 compat (retires in T-009 without config migration — internalized into odoo-stack DEP-006 rules)
-  enforce_tier_isolation: true
-  allow_custom_to_apps: true
-  allow_apps_to_custom: false
-
-anti_slop: # Legacy Stage 1 compat (retires in T-009 without config migration — internalized into odoo-stack checks)
-  block_unsolicited_markdown: true
-  ban_slop_comments: true
-
-inner_loop: # Legacy Stage 1 compat (retires in T-009 without config migration — superseded by fsm.* & proof_state.v1.json)
-  circuit_breaker_max_retries: 3
-  fail_fast: true
-  goal_format_max_chars: 900
-
 fsm:
   max_stage_retries: 3 # pre_exec_stage_attempts resets on forward stage advancement & fsm unlock; qa_post_code_epoch_failures & review_epoch_rejections reset ONLY on fsm unlock; consecutive_identical_fail/last_fail_key reset ONLY on fsm unlock, differing fail_key (sets to 1), or exact failed_stage pass on stage exit
   max_epoch_failed_attempts: 12
@@ -80,9 +20,6 @@ fsm:
   lock_wait_timeout_sec: 30
   default_target_env: "staging"
   worktree_root: "../.worktrees/apps_lab" # Enabled on Stage 2-capable hosts in Phase C (T-008); autonomous AADR-07 FSM checks stage2.enabled == true on fsm start & AADR-01 exit (multi-agent S3 deferred to T-019)
-
-pre_commit: # Legacy Stage 1 compat (retires in T-009 without config migration)
-  run_stage2_env: "PRECOMMIT_WITH_RUNTIME"
 
 loc_limits:
   file_soft_sloc: 500
@@ -99,28 +36,11 @@ loc_limits:
     - ".py"
     - ".js"
 
-code_organization: # Legacy Stage 1 compat (retires in T-009 without config migration — internalized into odoo-stack checks)
-  max_function_sloc: 60
-  max_class_sloc: 300
-  max_class_bases: 1
-  max_cyclomatic_complexity: 10
-  max_nesting_depth: 3
-  max_params: 3
-  enforce_pure_domain: true
-  enforce_owl_boundaries: true
-
 pipeline: # Active AADR-07 SSOT pointer — retained permanently (NOT retired in T-009)
   contracts_file: "harness/aadr_pipeline_contracts.yaml"
 
-hitl: # Core retains {hash_requirements_md, agent_forbidden_writes, allow_uv_run_prefix, agent_allowed_commands}; identity_source, nodes, and hash_spec_md retire in T-009 without config migration (spec.md is unconditionally hashed in approval_lock)
-  identity_source: "github"
-  hash_spec_md: true
+hitl:
   hash_requirements_md: true
-  nodes:
-    - "HITL-1:spec"
-    - "HITL-2:arch_design"
-    - "HITL-3:code_core"
-    - "HITL-4/5:acceptance+release"
   agent_forbidden_writes:
     - ".git/**"
     - "AGENTS.md"
@@ -182,69 +102,6 @@ hitl: # Core retains {hash_requirements_md, agent_forbidden_writes, allow_uv_run
     - { cmd: "git", allow_subcommand: ["rev-parse"], allow_flags: ["--abbrev-ref"], allow_literal_args: ["HEAD"] }
     - { cmd: "git", allow_subcommand: ["diff", "log"], allow_flags: ["--stat", "--name-only", "--name-status", "--oneline"], allow_value_flags: ["-n", "--max-count"], require_paths: true, forbid_rev_args: true, allow_paths: ["<target_unit_path>", "<target_unit_path>/**"], exclude_paths: ["**/tests/golden/**", "**/tests/ac/**"], require_exclude_pathspecs: [":!**/tests/golden/**", ":!**/tests/ac/**"] } # A single bare `--` POSIX pathspec separator is accepted ahead of paths/pathspecs on all require_paths commands (never counted as a flag)
 
-ba_gate: # Legacy Stage 1 compat (required_diagrams_by_kind moves to plugins.ba_pipeline in T-003; default_kind, optional_design_docs, and legacy ba_gate.{hash_spec_md,hash_requirements_md} retire in T-009 without config migration — superseded by Core hitl.*)
-  default_kind: "workflow"
-  required_diagrams_by_kind:
-    bugfix: []
-    tinker: []
-    small_feature: []
-    data_only:
-      - "erd.mmd"
-    workflow:
-      - "flow.mmd"
-      - "state.mmd"
-      - "erd.mmd"
-  optional_design_docs:
-    - "architecture.md"
-    - "design.md"
-  hash_spec_md: true
-  hash_requirements_md: true
-
-ac_quality: # Legacy Stage 1 compat (retires in T-009 without config migration — internalized into ba-pipeline ac_lint.py)
-  require_structured_format: true
-  require_actor: true
-  banned_terms:
-    - "TBD"
-    - "TODO"
-    - "etc"
-    - "etc."
-    - "v.v."
-    - "appropriate"
-    - "properly"
-    - "fast"
-    - "user-friendly"
-    - "nhanh"
-    - "dễ dùng"
-    - "phù hợp"
-    - "tối ưu"
-    - "hợp lý"
-  require_state_transition_coverage: true
-  require_negative_security_ac: true
-
-risk: # Legacy Stage 1 compat (retires in T-009 without config migration — internalized into odoo-stack checks; synced with test_stage1_governance.py)
-  core_codebase_index: true
-  high_paths:
-    - "security/"
-    - "migrations/"
-    - "controllers/"
-    - "hooks.py"
-    - "harness/"
-    - "docker/"
-    - ".github/workflows/"
-  high_patterns:
-    - ".sudo("
-    - "auth=\"public\""
-    - "auth='public'"
-    - "auth=\"none\""
-    - "auth='none'"
-    - "csrf=False"
-    - "cr.execute("
-    - "SQL("
-    - "pre_init_hook"
-    - "post_init_hook"
-    - "noupdate=\"1\""
-  reverse_dep_threshold: 2
-
 memory_integrity:
   approvals_ledger: "docs/06_project/approvals.jsonl"
   # Per-task HITL-1/HITL-2 sign-offs use detached SSH .sig files (docs/02_specs/<unit>/{approval_lock,design_contract}.json.sig)
@@ -252,55 +109,12 @@ memory_integrity:
   enforce_done_task_immutability: true
   enforce_accepted_adr_immutability: true
   enforce_content_dedup: true
-  locked_artifact_types: # Legacy Stage 1 compat (retires in T-009 without config migration; superseded by Core built-ins + plugin approve_targets[])
-    - "spec"
-    - "architecture"
-    - "design"
-    - "adr"
-    - "feature"
-    - "task"
-    - "harness"
-
-english_ste100: # Legacy Stage 1 compat for test_package2_ba_and_skills.py (retires in T-009 without config migration; guide-only ste80-humanizer P < 1.0; OUT-STATE-001..004 remain enforced at P = 1.0 in state_output.py)
-  enabled: false
-  mode: "ste80-guide"
-  enforce_state_output: false
-  guide_skill: "ste80-humanizer"
-
 stage2:
   enabled: false # Stage 1 dev workstations keep false; autonomous `odoo-harness fsm` execution requires stage2.enabled: true (local Docker+Playwright or self-hosted odoo-stage2) when an enabled plugin/UI probe needs Stage 2
-  trigger: "after_stage1" # Legacy Stage 1 compat for test_stage1_governance.py (retires in T-009 without config migration)
-  runner: "hybrid" # Legacy Stage 1 compat for test_stage1_governance.py (retires in T-009 without config migration)
-  ci_runner_labels: # Legacy Stage 1 compat (retires in T-009 without config migration)
-    - "self-hosted"
-    - "odoo-stage2"
-  test_matrix: # Legacy Stage 1 compat (retires in T-009 without config migration; enforced inside VerifyFull)
-    - "no_demo"
-    - "all_addons"
-    - "upgrade_from_last_tag"
-
 outer_loop:
   enabled: true # Local S3 two-peer OCI Codex scheduling opt-in (human-only merge; Stage 2 remains deferred)
   isolation_mode: "git-worktree"
   max_parallel_agents: 2
-
-evidence: # Legacy Stage 1 compat (retires in T-009 without config migration; superseded by ac_contract.ui_probe & VerifyEvidence)
-  # Quantitative UI thresholds paired with ac_contract.ui_probe.{mode, entry_target}
-  strategy: "hybrid"
-  acceptance_runner: "pytest-playwright"
-
-staging: {} # Empty Stage 1 compat key for test_stage1_governance.py (retires in T-009 without config migration)
-
-deploy: # Legacy Stage 1 compat (retires in T-009 without config migration — superseded by deploy-harden/plugin.json)
-  environments:
-    - "staging"
-    - "production"
-  promote_image_digest: true
-  module_detection: "click-odoo-update" # Retires in T-009 without config migration
-  auto_rollback:
-    db: true
-    filestore: true
-    image: true
 
 enabled_plugins:
   - "verifiers"
@@ -314,9 +128,18 @@ enabled_plugins:
   # "ba-pipeline" (T-003), "odoo-stack" (T-001a/b, T-002, T-004a/b, T-005, T-018, T-021, T-024a/b, T-025b), "dev-pipeline" (T-016 incremental QA; T-025a/T-009 full), "deploy-harden" (T-023), optional "odoo-i18n" (T-017)
 
 plugins:
+  ba_pipeline:
+    required_diagrams_by_kind:
+      bugfix: []
+      tinker: []
+      small_feature: []
+      data_only: ["erd.mmd"]
+      workflow: ["flow.mmd", "state.mmd", "erd.mmd"]
   odoo_stack:
-    # edition: "community" # Uncomment/override here in T-000+ when odoo.edition is retired (overridable via ODOO_EDITION)
+    version: "auto"
+    edition: "community"
     core_base_dir: "01_base"
+    third_party_addons: ["base_account_budget", "base_accounting_kit"]
     docs:
       org_name: "apps_lab"
       repo_name: "apps_lab"

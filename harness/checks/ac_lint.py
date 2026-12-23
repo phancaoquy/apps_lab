@@ -8,7 +8,18 @@ from pathlib import Path
 from typing import Any
 
 from harness.checks.check_types import Violation
-from harness.config import get_specs_dir, load_harness_config
+from harness.config import get_specs_dir
+
+DEFAULT_AC_QUALITY: dict[str, Any] = {
+    "require_structured_format": True,
+    "require_actor": True,
+    "banned_terms": [
+        "TBD", "TODO", "etc", "etc.", "v.v.", "appropriate", "properly",
+        "fast", "user-friendly", "nhanh", "dễ dùng", "phù hợp", "tối ưu", "hợp lý",
+    ],
+    "require_state_transition_coverage": True,
+    "require_negative_security_ac": True,
+}
 
 AC_ITEM_RE = re.compile(r"\b(AC-\d+)\b")
 EN_GIVEN_RE = re.compile(r"(?<!\w)given(?!\w)", re.IGNORECASE)
@@ -250,7 +261,9 @@ def _lint_coverage(
 def check_ac_quality(module_name: str, repo_root: Path) -> AcLintReport:
     """Lint <specs_dir>/<module_name>.md Acceptance Criteria for clarity and coverage."""
     root = repo_root.resolve()
-    spec_path = get_specs_dir(root) / f"{module_name}.md"
+    specs_root = get_specs_dir(root)
+    canonical = specs_root / module_name / f"{module_name}.md"
+    spec_path = canonical if canonical.is_file() else specs_root / f"{module_name}.md"
     try:
         spec_rel = spec_path.resolve().relative_to(root).as_posix()
     except ValueError:
@@ -273,8 +286,7 @@ def check_ac_quality(module_name: str, repo_root: Path) -> AcLintReport:
             ],
         )
 
-    cfg = load_harness_config(root)
-    ac_cfg = cfg.get("ac_quality", {})
+    ac_cfg = DEFAULT_AC_QUALITY
     content = spec_path.read_text(encoding="utf-8", errors="replace")
     ac_lines, sec_lines = _extract_sections(content)
     blocks = _parse_ac_blocks(ac_lines)

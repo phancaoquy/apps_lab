@@ -22,7 +22,7 @@ Curated external references and internal `apps_lab` ground-truth docs for studyi
 | [`agentic_arch/README.md`](docs/05_workflows/agentic_arch/README.md) | `5` canonical diagrams (`01..05`) and traceability matrix |
 | [`docs/WORKFLOW.md`](docs/WORKFLOW.md) | Authority, Scope, and Four Enforcement Levels |
 | [Odoo 19.0 View Architectures](https://www.odoo.com/documentation/19.0/developer/reference/user_interface/view_architectures.html) & [`form_compiler.js`](01_base/community/addons/web/static/src/views/form/form_compiler.js) | `<form>`, `<list>`, `<kanban t-name="card">`, `OuterGroup`/`InnerGroup` (`XML-LAYOUT-001..010`) |
-| [`odoo-19-view-guide.md`](.agents/skills/odoo-19.0/references/odoo-19-view-guide.md) & OCA XML Guidelines | Odoo 19 syntax, `<model>_view_<type>`, XPath rules (`odoo-ui-design` `xml_only`) |
+| [`odoo-ui-design/SKILL.md`](harness/plugins/odoo-stack/skills/odoo-ui-design/SKILL.md) & OCA XML Guidelines | Odoo 19 syntax, `<model>_view_<type>`, XPath rules (`odoo-ui-design` `xml_only`) |
 
 ## Wisdom (Communities)
 

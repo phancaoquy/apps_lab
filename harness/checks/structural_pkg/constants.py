@@ -5,6 +5,22 @@ from __future__ import annotations
 import re
 
 ALLOWED_LICENSES = {"LGPL-3", "AGPL-3"}
+DEFAULT_ALLOWED_LICENSES_BY_EDITION = {
+    "community": {"LGPL-3", "AGPL-3"},
+    "enterprise": {"LGPL-3", "AGPL-3", "OEEL-1"},
+}
+DEFAULT_ENTERPRISE_ONLY_MODULES = frozenset({
+    "account_accountant", "account_reports", "account_consolidation", "approvals",
+    "appointment", "documents", "helpdesk", "hr_appraisal", "hr_referral",
+    "industry_fsm", "iot", "knowledge", "marketing_automation", "mrp_plm",
+    "mrp_workorder", "planning", "quality_control", "sale_subscription", "sign",
+    "social", "stock_barcode", "studio", "timesheet_grid", "voip",
+    "web_enterprise", "web_studio",
+})
+DEFAULT_ENFORCE_TIER_ISOLATION = True
+DEFAULT_PRIMITIVE_MODULES: frozenset[str] = frozenset()
+DEFAULT_BLOCK_UNSOLICITED_MD = True
+DEFAULT_BAN_SLOP_COMMENTS = True
 DEPRECATED_MANIFEST_KEYS = {"description", "active"}
 DEFAULT_MANIFEST_VERSION_RE = re.compile(r"^19\.0\.\d+\.\d+\.\d+$")
 ADDON_SEARCH_ROOTS = ("02_modules/apps", "02_modules/custom")

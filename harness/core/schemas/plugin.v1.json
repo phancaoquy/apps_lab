@@ -92,6 +92,7 @@
     "approve_targets": {"type": "array", "items": {"$ref": "#/$defs/approve_target"}},
     "policies": {"$ref": "#/$defs/string_list"},
     "cedar_schemas": {"$ref": "#/$defs/string_list"},
+    "cedar_vectors": {"$ref": "#/$defs/string_list"},
     "arch_constraints": {"$ref": "#/$defs/string_list"},
     "repro_test_globs": {"$ref": "#/$defs/string_list"},
     "stack_test_import_prefixes": {"type": "array", "items": {"type": "string"}},

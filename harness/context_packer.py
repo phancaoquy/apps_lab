@@ -8,7 +8,6 @@ import re
 from pathlib import Path
 from typing import Any
 
-from harness.checks.loc_budget import check_feature_loc
 from harness.checks.odoo19_index import load_combined_index
 from harness.config import (
     get_adr_dir,
@@ -23,6 +22,7 @@ from harness.core.adapters.code_search import (
     ICodeSearch,
     is_excluded_path,
 )
+from harness.core.checks.loc_budget import check_feature_loc
 
 AC_LINE_RE = re.compile(r"^[-*]\s*(?:\[[ xX]\]\s*)?(AC-\d+):\s*(.+)$")
 OQ_LINE_RE = re.compile(
@@ -352,7 +352,7 @@ def render_context_markdown(ctx: dict[str, Any]) -> str:
         (
             f"- **Spec**: `{spec['path']}` (exists={spec['exists']}, "
             f"ACs={len(spec['ac_list'])}, unresolved_OQ={spec['unresolved_oq_count']}, "
-            f"APPROVED.lock={spec['approved_lock']})"
+            f"approval_lock={spec['approved_lock']})"
         ),
     ]
     if spec["ac_list"]:

@@ -8,8 +8,8 @@ import sys
 from pathlib import Path
 
 from harness.checks.circuit_breaker import get_open_circuits
-from harness.checks.debug_gate import list_debug_sessions
 from harness.checks.state_check import check_project_state
+from harness.core.debug_gate import list_debug_sessions
 from harness.state import build_status_summary
 
 

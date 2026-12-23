@@ -128,7 +128,7 @@ def _cmd_check_ba(args: argparse.Namespace) -> int:
 
 
 def _cmd_check_ac(args: argparse.Namespace) -> int:
-    """Lint docs/02_specs/<module_name>.md Acceptance Criteria quality & coverage."""
+    """Lint docs/02_specs/<unit>/<unit>.md Acceptance Criteria quality and coverage."""
     from harness.checks.ac_lint import check_ac_quality
 
     root = cli_mod().get_repo_root()

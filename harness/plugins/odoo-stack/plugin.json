@@ -21,8 +21,22 @@
   "cedar_schemas": [
     "policies/odoo_stack.cedarschema.json"
   ],
+  "cedar_vectors": [
+    "policies/odoo_stack_vectors.json"
+  ],
   "arch_constraints": [
     "policies/odoo_stack_z3.yaml"
+  ],
+  "stage_skills": {
+    "AADR04_DEBUG_GATE": ["odoo-testing"],
+    "AADR04_EXEC_LOOP": ["odoo-auto-develop", "odoo-testing", "odoo-ui-design", "odoo-report-design"]
+  },
+  "run_feedback_globs": ["dep_manifest.json", "verify_odoo.log", "facts_diff.json"],
+  "release_allowlist_globs": [
+    "<target_unit_path>/__manifest__.py",
+    "<target_unit_path>/readme/HISTORY.md",
+    "docs/06_project/module_releases.jsonl",
+    "docs/06_project/modules/<target_unit>.md"
   ],
   "forbidden_writes": [
     "01_base/**",

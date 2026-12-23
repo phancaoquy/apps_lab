@@ -59,7 +59,16 @@ def discover_addon_dirs(
     ignored = (
         set()
         if include_third_party
-        else {str(x) for x in (load_harness_config(root).get("odoo", {}).get("third_party_addons") or [])}
+        else {
+            str(x)
+            for x in (
+                load_harness_config(root)
+                .get("plugins", {})
+                .get("odoo_stack", {})
+                .get("third_party_addons")
+                or []
+            )
+        }
     )
     candidates = list(targets)
     if not candidates:

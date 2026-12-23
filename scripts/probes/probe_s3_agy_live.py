@@ -9,12 +9,12 @@ import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1] / "harness/plugins/paseo-slp/scripts"
+SCRIPTS = Path(__file__).resolve().parents[2] / "harness/plugins/paseo-slp/scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 import agy_runtime as agy
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 MODEL = "gemini-4-hydrogen-low"
 UNIT = "02_modules/custom/anniversary_remind"
 CASES = (

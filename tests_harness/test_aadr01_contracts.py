@@ -323,6 +323,8 @@ def test_ba_pipeline_plugin_isolation_and_config_schema_parity() -> None:
 
     schema = json.loads((REPO_ROOT / "harness" / "core" / "schemas" / "ac_contract.v1.json").read_text(encoding="utf-8"))
     cfg = yaml.safe_load((REPO_ROOT / "harness" / "config.yaml").read_text(encoding="utf-8"))
-    cfg_kinds = set((cfg.get("ba_gate") or {}).get("required_diagrams_by_kind", {}).keys())
+    cfg_kinds = set(
+        (cfg.get("plugins", {}).get("ba_pipeline", {}).get("required_diagrams_by_kind") or {}).keys()
+    )
     schema_kinds = set(schema["properties"]["work_kind"]["enum"])
     assert cfg_kinds == schema_kinds

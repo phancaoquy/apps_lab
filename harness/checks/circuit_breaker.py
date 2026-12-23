@@ -41,7 +41,7 @@ def _save_circuit_state(root: Path, state: dict[str, dict[str, Any]]) -> None:
 
 def _max_retries(root: Path) -> int:
     cfg = load_harness_config(root)
-    return int(cfg.get("inner_loop", {}).get("circuit_breaker_max_retries", 3))
+    return int(cfg.get("fsm", {}).get("max_stage_retries", 3))
 
 
 def record_goal_outcome(

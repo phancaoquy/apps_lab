@@ -223,7 +223,10 @@ def main() -> int:
     parser.add_argument(
         "--auth-file",
         type=Path,
-        default=Path("/mnt/c/Users/caoqu/.dsh/.credentials.yaml"),
+        default=Path(
+            os.environ.get("DSH_AUTH_FILE")
+            or (Path.home() / ".dsh" / ".credentials.yaml")
+        ),
     )
     parser.add_argument(
         "--manifest", type=Path, default=Path(".paseo-slp/s3-dsh-manifest.json")

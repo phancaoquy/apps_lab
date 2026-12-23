@@ -8,7 +8,11 @@ from typing import Any
 
 import yaml
 
-from harness.checks.ba_diagram_gate import check_open_questions, validate_mermaid_file
+from harness.checks.ba_diagram_gate import (
+    DEFAULT_REQUIRED_DIAGRAMS_BY_KIND,
+    check_open_questions,
+    validate_mermaid_file,
+)
 from harness.core.plugin_loader import load_module_from_path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
@@ -31,7 +35,12 @@ verify_approval_lock = _lock_mod.verify_approval_lock
 
 def _check_diagrams(unit: str, spec_dir: Path, root: Path, work_kind: str) -> list[dict[str, Any]]:
     cfg = yaml.safe_load((root / "harness" / "config.yaml").read_text(encoding="utf-8")) or {}
-    req_diags = (cfg.get("ba_gate") or {}).get("required_diagrams_by_kind", {}).get(work_kind, [])
+    req_diags = (
+        cfg.get("plugins", {})
+        .get("ba_pipeline", {})
+        .get("required_diagrams_by_kind", DEFAULT_REQUIRED_DIAGRAMS_BY_KIND)
+        .get(work_kind, [])
+    )
     errors: list[dict[str, Any]] = []
     for diag in req_diags:
         diag_path = spec_dir / str(diag)

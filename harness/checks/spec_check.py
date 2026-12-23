@@ -30,9 +30,11 @@ def check_spec_for_addon(
     *,
     repo_root: Path,
 ) -> list[Violation]:
-    """Validate <specs_dir>/<module_name>.md structure and test AC-xx coverage."""
+    """Validate the canonical unit spec, with flat-spec compatibility."""
     root = repo_root.resolve()
-    spec_path = get_specs_dir(root) / f"{module_name}.md"
+    specs_root = get_specs_dir(root)
+    canonical = specs_root / module_name / f"{module_name}.md"
+    spec_path = canonical if canonical.is_file() else specs_root / f"{module_name}.md"
     spec_rel = _rel_posix(spec_path, root)
 
     if not spec_path.is_file():

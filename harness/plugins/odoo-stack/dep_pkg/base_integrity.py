@@ -11,7 +11,6 @@ from typing import Any
 
 from . import (
     canonical_json,
-    load_sibling,
     resolve_primary_repo_root,
     sha256_bytes,
     sha256_file,
@@ -88,7 +87,6 @@ def _verify_tree_entries(root: Path, folder: Path, baseline_files: dict[str, dic
 
 def check_base_integrity(repo_root: Path, *, fast_stat: bool = False) -> dict[str, Any]:
     """Verify DEP-001 over primary repo 01_base/ and docs/00_raw_inputs/."""
-    _ = load_sibling("__init__")
     primary = resolve_primary_repo_root(repo_root)
     bpath = primary / ".harness" / "core_baseline.json"
     modified: list[str] = []

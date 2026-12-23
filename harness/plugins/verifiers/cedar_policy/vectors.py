@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 SYNTHETIC_OVERLAY_SCHEMA: dict[str, Any] = {
@@ -118,7 +120,7 @@ def make_context(**overrides: Any) -> dict[str, Any]:
         "locked_target_unit": "mod_a",
         "task_id": "T-100",
         "debug_gate_state": "NONE",
-        "active_stage": {"allowed_skills": ["agentic-state-output", "odoo-testing"]},
+        "active_stage": {"allowed_skills": ["agentic-state-output", "stack-testing"]},
         "ui_tier": "owl_scss",
     }
     base.update(overrides)
@@ -156,7 +158,7 @@ def build_access_matrix_vectors() -> list[AccessVector]:
         _v("raw_read_golden_deny", "RawRead", "DENY", {"attrs": {"path_zone": "golden_fixtures_ro"}}),
         _v("raw_read_external_01base_deny", "RawRead", "DENY", {"attrs": {"path_zone": "readonly_external_code", "unit": ""}}),
         # LoadSkill checks
-        _v("load_skill_allowed", "LoadSkill", "ALLOW", {"attrs": {"path_zone": "projected_stage_skills", "skill_id": "odoo-testing"}}),
+        _v("load_skill_allowed", "LoadSkill", "ALLOW", {"attrs": {"path_zone": "projected_stage_skills", "skill_id": "stack-testing"}}),
         _v("load_skill_wrong_task", "LoadSkill", "DENY", {"attrs": {"path_zone": "projected_stage_skills", "task_id": "T-999"}}),
         _v("load_skill_unlisted", "LoadSkill", "DENY", {"attrs": {"path_zone": "projected_stage_skills", "skill_id": "unlisted-skill"}}),
         _v("load_skill_staging_deny", "LoadSkill", "DENY", {"attrs": {"path_zone": "forbidden_internal"}}),
@@ -201,55 +203,27 @@ def build_dominance_vectors() -> list[AccessVector]:
     ]
 
 
-def _make_odoo_attrs(**overrides: Any) -> dict[str, Any]:
-    base = make_attrs()
-    base["is_odoo_core_read"] = False
-    base.update(overrides)
-    return base
-
-
-def _make_odoo_context(**overrides: Any) -> dict[str, Any]:
-    base = make_context()
-    base["has_design_contract"] = True
-    base.update(overrides)
-    return base
-
-
-def _ov(
-    name: str,
-    action: str,
-    expected: str,
-    spec: dict[str, Any] | None = None,
-) -> AccessVector:
-    opts = spec or {}
-    return AccessVector(
-        name=name,
-        principal=str(opts.get("principal", 'Agent::"worker"')),
-        action=f'Action::"{action}"',
-        attrs=_make_odoo_attrs(**opts.get("attrs", {})),
-        context=_make_odoo_context(**opts.get("ctx", {})),
-        expected=expected,
-    )
-
-
-def build_odoo_stack_overlay_vectors() -> tuple[list[AccessVector], list[AccessVector]]:
-    """Return (access_vectors, dominance_vectors) proving real odoo_stack.cedar overlay."""
-    acc = [
-        _ov("odoo_core_read_deny", "RawRead", "DENY", {"attrs": {"is_odoo_core_read": True}}),
-        _ov("odoo_manifest_ver_deny", "Edit", "DENY", {"attrs": {"modifies_manifest_version": True}}),
-        _ov("odoo_ui_none_deny", "Write", "DENY", {"attrs": {"is_ui_asset": True}, "ctx": {"ui_tier": "none"}}),
-        _ov("odoo_ui_xml_only_scss_deny", "Write", "DENY", {"attrs": {"is_ui_asset": True, "is_style_or_js_asset": True}, "ctx": {"ui_tier": "xml_only"}}),
-        _ov("odoo_ui_owl_no_dc_deny", "Write", "DENY", {"attrs": {"is_ui_asset": True}, "ctx": {"ui_tier": "owl_scss", "has_design_contract": False}}),
-        _ov("odoo_ui_owl_with_dc_allow", "Write", "ALLOW", {"attrs": {"is_ui_asset": True}, "ctx": {"ui_tier": "owl_scss", "has_design_contract": True}}),
-    ]
-    dom = [
-        _ov("dom_odoo_core_read", "RawRead", "DENY", {"attrs": {"is_odoo_core_read": True}}),
-        _ov("dom_odoo_manifest_ver", "Edit", "DENY", {"attrs": {"modifies_manifest_version": True}}),
-        _ov("dom_odoo_ui_none", "Write", "DENY", {"attrs": {"is_ui_asset": True}, "ctx": {"ui_tier": "none"}}),
-        _ov("dom_odoo_ui_xml_only_scss", "Write", "DENY", {"attrs": {"is_ui_asset": True, "is_style_or_js_asset": True}, "ctx": {"ui_tier": "xml_only"}}),
-        _ov("dom_odoo_ui_owl_no_dc", "Write", "DENY", {"attrs": {"is_ui_asset": True}, "ctx": {"ui_tier": "owl_scss", "has_design_contract": False}}),
-    ]
-    return acc, dom
+def load_plugin_overlay_vectors(vector_paths: list[Path]) -> tuple[list[AccessVector], list[AccessVector]]:
+    """Load access and dominance vectors declared by enabled plugins."""
+    access: list[AccessVector] = []
+    dominance: list[AccessVector] = []
+    for path in vector_paths:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        default_attrs = payload.get("default_attrs", {})
+        default_context = payload.get("default_context", {})
+        for key, output in (("access_vectors", access), ("dominance_vectors", dominance)):
+            for row in payload.get(key, []):
+                output.append(_v(
+                    str(row["name"]),
+                    str(row["action"]),
+                    str(row["expected"]),
+                    {
+                        "attrs": {**default_attrs, **row.get("attrs", {})},
+                        "ctx": {**default_context, **row.get("ctx", {})},
+                        "principal": row.get("principal", 'Agent::"worker"'),
+                    },
+                ))
+    return access, dominance
 
 
 def build_sabotage_case(kind: str) -> tuple[str, str, AccessVector]:

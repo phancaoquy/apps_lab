@@ -25,6 +25,7 @@ from harness.standards.loader import (
     load_standards_profile,
 )
 from harness.standards.primitives.http_fetch import fetch_url_text
+from harness.standards.sync_config import _replace_odoo_stack_version
 
 _SID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
@@ -432,7 +433,7 @@ def update_pyproject_odoo_version(repo_root: Path, version: str) -> bool:
 
 
 def update_config_odoo_version(repo_root: Path, version: str) -> bool:
-    """Update `odoo.version` in `harness/config.yaml` when not pinned to `'auto'`."""
+    """Update `plugins.odoo_stack.version` when it has a fixed version."""
     cfg_path = repo_root / "harness" / "config.yaml"
     if not cfg_path.is_file():
         return False
@@ -440,15 +441,17 @@ def update_config_odoo_version(repo_root: Path, version: str) -> bool:
     parsed = yaml.safe_load(original)
     if not isinstance(parsed, dict):
         return False
-    cur = str(parsed.get("odoo", {}).get("version", "")).strip()
+    cur = str(
+        parsed.get("plugins", {}).get("odoo_stack", {}).get("version", "")
+    ).strip()
     if cur in {"auto", version}:
         return False
-    updated = _replace_odoo_section_version(original, version)
+    updated = _replace_odoo_stack_version(original, version)
     if updated is None or updated == original:
         return False
     try:
         check = yaml.safe_load(updated)
-        new_ver = str(check["odoo"]["version"]).strip()
+        new_ver = str(check["plugins"]["odoo_stack"]["version"]).strip()
     except (yaml.YAMLError, KeyError, TypeError):
         return False
     if new_ver != version:
@@ -457,32 +460,17 @@ def update_config_odoo_version(repo_root: Path, version: str) -> bool:
     return True
 
 
-def _replace_odoo_section_version(text: str, version: str) -> str | None:
-    """Replace `version:` strictly inside the top-level `odoo:` mapping; None when not found."""
-    lines = text.splitlines(keepends=True)
-    in_odoo = False
-    ver_re = re.compile(r'^(\s+version\s*:\s*)["\']?[^"\'\s#]+["\']?')
-    for idx, line in enumerate(lines):
-        if re.match(r"^odoo\s*:\s*(#.*)?\r?\n?$", line):
-            in_odoo = True
-            continue
-        if in_odoo and line.strip() and not line[0].isspace() and not line.startswith("#"):
-            return None
-        if in_odoo and ver_re.match(line):
-            lines[idx] = ver_re.sub(rf'\g<1>"{version}"', line, count=1)
-            return "".join(lines)
-    return None
-
-
 def _check_config_drift(repo_root: Path, version: str) -> list[dict[str, Any]]:
     drift: list[dict[str, Any]] = []
     cfg = load_harness_config(repo_root)
-    cfg_ver = str(cfg.get("odoo", {}).get("version", "")).strip()
+    cfg_ver = str(
+        cfg.get("plugins", {}).get("odoo_stack", {}).get("version", "")
+    ).strip()
     if cfg_ver not in {"auto", version}:
         drift.append(
             {
                 "file": "harness/config.yaml",
-                "key": "odoo.version",
+                "key": "plugins.odoo_stack.version",
                 "current": cfg_ver,
                 "expected": version,
             }

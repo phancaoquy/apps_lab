@@ -12,7 +12,6 @@ from harness.checks.circuit_breaker import (
     get_open_circuits,
     record_goal_outcome,
 )
-from harness.checks.debug_gate import list_debug_sessions
 from harness.checks.freeze_lock import (
     check_harness_write_lock,
     verify_harness_lock_file,
@@ -20,6 +19,7 @@ from harness.checks.freeze_lock import (
 from harness.checks.impact_graph import ImpactOptions, analyze_impact
 from harness.checks.odoo19_structural import discover_addon_dirs
 from harness.checks.state_output import validate_state_output
+from harness.core.debug_gate import list_debug_sessions
 from harness.runner import run_static_gates
 
 

@@ -6,8 +6,10 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -18,8 +20,116 @@ from harness.core.plugin_loader import (
     load_module_from_path,
     ordered_handlers,
 )
+from harness.core.verify.fast_tier import resolve_unit_dir
 
 _FAILED_NODE_RE = re.compile(r"^FAILED\s+(\S+)", re.MULTILINE)
+
+
+def _utc_now() -> str:
+    return datetime.now(UTC).replace(microsecond=0).isoformat()
+
+
+def _debug_dir(root: Path) -> Path:
+    return root / ".harness" / "debug"
+
+
+def _session_path(root: Path, bug_id: str) -> Path:
+    clean = bug_id.strip()
+    if not clean or "/" in clean or "\\" in clean or ".." in clean:
+        raise ValueError(f"Invalid bug_id {bug_id!r}.")
+    return _debug_dir(root) / f"{clean}.json"
+
+
+def _load_session(root: Path, bug_id: str) -> dict[str, Any]:
+    path = _session_path(root, bug_id)
+    if not path.is_file():
+        raise ValueError(f"Debug session {bug_id!r} not found under .harness/debug/.")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _save_session(root: Path, data: dict[str, Any]) -> Path:
+    path = _session_path(root, str(data["bug_id"]))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+def _run_repro_command(root: Path, cmd: str) -> tuple[int, str]:
+    tokens = shlex.split(cmd, posix=True)
+    if not tokens:
+        raise ValueError("Reproduction command must be non-empty.")
+    proc = subprocess.run(tokens, cwd=str(root), check=False, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    return proc.returncode, (proc.stdout + "\n" + proc.stderr).strip()
+
+
+def debug_start(root: Path, bug_id: str, *, module: str, details: tuple[list[str], str]) -> dict[str, Any]:
+    """Initialize a legacy local debug session."""
+    ac_ids, symptom = details
+    clean_sym = symptom.strip()
+    clean_acs = [item.strip() for item in ac_ids if item.strip()]
+    if not clean_sym:
+        raise ValueError("Symptom description must be non-empty.")
+    if not clean_acs:
+        raise ValueError("At least one target AC-XX ID is required.")
+    now = _utc_now()
+    data: dict[str, Any] = {"bug_id": bug_id.strip(), "module": module.strip(), "ac_ids": clean_acs, "symptom": clean_sym, "status": "OPEN", "repro_cmd": None, "red_exit_code": None, "red_output_sha256": None, "red_excerpt": None, "root_cause": None, "fix_plan": None, "impact_summary": None, "green_exit_code": None, "created_utc": now, "updated_utc": now}
+    _save_session(root, data)
+    return data
+
+
+def debug_repro(root: Path, bug_id: str, *, cmd: str) -> dict[str, Any]:
+    """Run a local repro and require a non-zero RED failure."""
+    data = _load_session(root, bug_id)
+    rc, output = _run_repro_command(root, cmd)
+    if rc == 0:
+        raise ValueError(f"Reproduction command exited 0 (did not reproduce bug): {cmd!r}. Write a failing minimal test/command first.")
+    data.update({"repro_cmd": cmd, "red_exit_code": rc, "red_output_sha256": hashlib.sha256(output.encode("utf-8", errors="replace")).hexdigest()[:16], "red_excerpt": output[-400:], "status": "RED_CONFIRMED", "updated_utc": _utc_now()})
+    _save_session(root, data)
+    return data
+
+
+def debug_propose(root: Path, bug_id: str, *, root_cause: str, fix_plan: str, impact_summary: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Record root cause, plan, and optional precomputed impact details."""
+    data = _load_session(root, bug_id)
+    if data.get("status") not in {"RED_CONFIRMED", "READY_TO_FIX"}:
+        raise ValueError(f"Cannot propose fix for {bug_id!r} in status {data.get('status')!r}; run `odoo-harness debug repro` first to confirm RED failure.")
+    if not root_cause.strip() or not fix_plan.strip():
+        raise ValueError("Both --root-cause and --fix-plan must be non-empty.")
+    data.update({"root_cause": root_cause.strip(), "fix_plan": fix_plan.strip(), "impact_summary": impact_summary, "status": "READY_TO_FIX", "updated_utc": _utc_now()})
+    _save_session(root, data)
+    return data
+
+
+def debug_verify(root: Path, bug_id: str) -> dict[str, Any]:
+    """Verify the local repro now passes GREEN."""
+    data = _load_session(root, bug_id)
+    if data.get("status") != "READY_TO_FIX":
+        raise ValueError(f"Cannot verify {bug_id!r} in status {data.get('status')!r}; expected READY_TO_FIX.")
+    cmd = str(data.get("repro_cmd") or "").strip()
+    if not cmd:
+        raise ValueError(f"Debug session {bug_id!r} is missing repro_cmd.")
+    rc, output = _run_repro_command(root, cmd)
+    if rc:
+        raise ValueError(f"Debug fix check failed (exit={rc}) for {bug_id!r}:\n{output[-400:]}")
+    data.update({"green_exit_code": 0, "status": "RESOLVED", "updated_utc": _utc_now()})
+    _save_session(root, data)
+    return data
+
+
+def list_debug_sessions(root: Path, *, active_only: bool = False) -> list[dict[str, Any]]:
+    """Return local debug sessions from .harness/debug/."""
+    folder = _debug_dir(root)
+    if not folder.is_dir():
+        return []
+    items: list[dict[str, Any]] = []
+    for path in sorted(folder.glob("*.json")):
+        try:
+            obj = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if isinstance(obj, dict) and not (active_only and obj.get("status") == "RESOLVED"):
+            items.append(obj)
+    return items
 
 
 def _find_debug_task(store: StateStore, task_id: str | None) -> dict[str, Any]:
@@ -49,8 +159,8 @@ def _resolve_repro_files(worktree_root: Path, task: dict[str, Any]) -> tuple[Pat
     unit = str(task["target_unit"])
     contract = _load_ac_contract(worktree_root, unit)
     ws = contract.get("write_scope") if isinstance(contract.get("write_scope"), dict) else {}
-    unit_rel = str(ws.get("target_unit_path") or contract.get("target_unit_path") or f"02_modules/custom/{unit}").strip("/")
-    unit_dir = worktree_root / unit_rel
+    unit_rel = ws.get("target_unit_path") or contract.get("target_unit_path")
+    unit_dir = resolve_unit_dir(worktree_root, unit, str(unit_rel) if unit_rel else None)
     globs: list[str] = [str(g) for g in (contract.get("repro_test_globs") or [])]
     if not globs and (worktree_root / "harness" / "config.yaml").is_file() and (worktree_root / "harness" / "plugins").is_dir():
         for p in load_enabled_plugins(worktree_root):

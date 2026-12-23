@@ -312,15 +312,10 @@ def test_wave3_third_party_ignore_edition_i18n_ui_installer_and_context(
         assert "base_accounting_kit" in combined
 
     monkeypatch.delenv("ODOO_EDITION", raising=False)
-    assert (
-        get_effective_edition(
-            cfg={
-                "odoo": {"edition": "community"},
-                "plugins": {"odoo_stack": {"edition": "enterprise"}},
-            }
-        )
-        == "enterprise"
-    )
+    assert get_effective_edition(
+        cfg={"plugins": {"odoo_stack": {"edition": "enterprise"}}}
+    ) == "enterprise"
+    assert get_effective_edition(cfg={"odoo": {"edition": "enterprise"}}) == "community"
 
     # Installer copies default enabled plugins & projects .agents/skills/
     dst = tmp_path / "consumer"

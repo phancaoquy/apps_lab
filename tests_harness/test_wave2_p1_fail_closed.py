@@ -902,17 +902,25 @@ def test_update_config_odoo_version_preserves_top_level_version(tmp_path: Path) 
     cfg = tmp_path / "harness" / "config.yaml"
     cfg.parent.mkdir(parents=True)
     cfg.write_text(
-        'version: "2.0-pipeline"\n\nodoo:\n  version: "18.0"\n  edition: "community"\n',
+        'version: "2.0-pipeline"\n\nplugins:\n  odoo_stack:\n    version: "18.0"\n',
         encoding="utf-8",
         newline="\n",
     )
     assert standards_sync.update_config_odoo_version(tmp_path, "19.0") is True
     loaded = yaml.safe_load(cfg.read_text(encoding="utf-8"))
     assert loaded["version"] == "2.0-pipeline"
-    assert loaded["odoo"]["version"] == "19.0"
+    assert loaded["plugins"]["odoo_stack"]["version"] == "19.0"
     assert standards_sync.update_config_odoo_version(tmp_path, "19.0") is False
 
-    cfg.write_text('version: "2.0-pipeline"\n\nodoo:\n  version: "auto"\n', encoding="utf-8", newline="\n")
+    cfg.write_text('version: "2.0-pipeline"\n\nplugins:\n  odoo_stack:\n    version: "auto"\n', encoding="utf-8", newline="\n")
+    assert standards_sync.update_config_odoo_version(tmp_path, "19.0") is False
+    assert yaml.safe_load(cfg.read_text(encoding="utf-8"))["version"] == "2.0-pipeline"
+
+    cfg.write_text(
+        'version: "2.0-pipeline"\n\nplugins:\n  ba_pipeline:\n    version: "18.0"\n',
+        encoding="utf-8",
+        newline="\n",
+    )
     assert standards_sync.update_config_odoo_version(tmp_path, "19.0") is False
     assert yaml.safe_load(cfg.read_text(encoding="utf-8"))["version"] == "2.0-pipeline"
 

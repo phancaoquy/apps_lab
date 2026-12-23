@@ -311,7 +311,7 @@ def _m2_arch_inputs(root: Path, plugins: list[Any]) -> dict[str, str]:
         files.update((code_root / scope).rglob("*.py"))
     for plugin in plugins:
         files.update(plugin.plugin_dir.rglob("*.py"))
-        for field in ("schemas", "policies", "cedar_schemas", "arch_constraints"):
+        for field in ("schemas", "policies", "cedar_schemas", "cedar_vectors", "arch_constraints"):
             for raw in plugin.manifest.get(field, []):
                 path = (plugin.plugin_dir / str(raw)).resolve()
                 if path.is_file():

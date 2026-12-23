@@ -61,7 +61,7 @@ def build_fail_delta(
 
 
 def resolve_unit_dir(root: Path, target_unit: str, target_unit_path: str | None) -> Path:
-    """Resolve unit directory from explicit path or ac_contract/02_modules conventions."""
+    """Resolve unit directory from explicit path, contract, or plugin globs."""
     if target_unit_path:
         return (root / target_unit_path.strip("/")).resolve()
     spec = root / "docs" / "02_specs" / target_unit / "ac_contract.json"
@@ -71,10 +71,16 @@ def resolve_unit_dir(root: Path, target_unit: str, target_unit_path: str | None)
         raw_p = ws.get("target_unit_path") or data.get("target_unit_path")
         if raw_p:
             return (root / str(raw_p).strip("/")).resolve()
-    for cand in (root / "src" / target_unit, root / "02_modules" / "custom" / target_unit, root / "02_modules" / "apps" / target_unit):
-        if cand.is_dir():
-            return cand.resolve()
-    return (root / target_unit).resolve()
+    if (root / "harness" / "config.yaml").is_file() and (root / "harness" / "plugins").is_dir():
+        for plugin in load_enabled_plugins(root):
+            for pattern in plugin.manifest.get("unit_path_globs", []):
+                if isinstance(pattern, str) and pattern.endswith("*"):
+                    candidate = pattern[:-1] + target_unit
+                    path = (root / candidate).resolve()
+                    if path.is_dir():
+                        return path
+    source = root / "src" / target_unit
+    return source.resolve() if source.is_dir() else (root / target_unit).resolve()
 
 
 def _direct_imports(py_file: Path) -> set[str]:

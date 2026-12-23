@@ -28,11 +28,6 @@ CODEX_ENDPOINTS = frozenset({
     "https://api.openai.com/v1/responses",
 })
 DSH_ENDPOINTS = frozenset({"https://api.deepseek.com/anthropic/v1/messages"})
-OPENCODE_ENDPOINTS = frozenset({
-    "https://openrouter.ai/api/v1/chat/completions",
-    "https://api.openai.com/v1/chat/completions",
-    "https://api.openai.com/v1/responses",
-})
 SUPPORTED_ADAPTERS = frozenset({"codex", "dsh"})
 DISABLED_ADAPTERS = frozenset({"opencode"})
 

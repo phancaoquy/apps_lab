@@ -19,7 +19,7 @@ from jsonschema import Draft202012Validator
 SCHEMAS_DIR = Path(__file__).resolve().parent / "schemas"
 CORE_APPROVE_TARGETS = frozenset({"spec", "architecture", "adr", "feature", "task", "harness"})
 SINGLETON_EVENTS = ("AADR-07", "AADR-08")
-PATH_FIELDS = ("skills", "schemas", "policies", "cedar_schemas", "arch_constraints")
+PATH_FIELDS = ("skills", "schemas", "policies", "cedar_schemas", "cedar_vectors", "arch_constraints")
 
 
 @dataclass(frozen=True)

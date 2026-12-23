@@ -133,7 +133,9 @@ def _collect_version_candidates(
                 version = ver
                 source = src_label or str(detail)
 
-    cfg_ver = str(cfg.get("odoo", {}).get("version", "")).strip()
+    cfg_ver = str(
+        cfg.get("plugins", {}).get("odoo_stack", {}).get("version", "")
+    ).strip()
     if VERSION_STR_RE.match(cfg_ver):
         evidence["config_yaml"] = cfg_ver
         if version is None:

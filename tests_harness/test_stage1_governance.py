@@ -111,19 +111,14 @@ def test_config_v2_schema_and_defaults() -> None:
     for key in (
         "pipeline",
         "hitl",
-        "ba_gate",
-        "ac_quality",
-        "risk",
         "memory_integrity",
         "stage2",
-        "evidence",
-        "staging",
-        "deploy",
+        "plugins",
     ):
         assert key in cfg
-    assert cfg["stage2"]["trigger"] == "after_stage1"
-    assert cfg["ba_gate"]["required_diagrams_by_kind"]["bugfix"] == []
-    assert cfg["ba_gate"]["required_diagrams_by_kind"]["data_only"] == ["erd.mmd"]
+    assert cfg["stage2"] == {"enabled": False}
+    assert cfg["plugins"]["ba_pipeline"]["required_diagrams_by_kind"]["bugfix"] == []
+    assert cfg["plugins"]["ba_pipeline"]["required_diagrams_by_kind"]["data_only"] == ["erd.mmd"]
 
 
 def test_work_kind_ba_tiering_and_spec_tamper_detection(tmp_path: Path) -> None:

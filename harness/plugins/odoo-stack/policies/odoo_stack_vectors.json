@@ -1,0 +1,120 @@
+{
+  "default_attrs": {
+    "is_odoo_core_read": false
+  },
+  "default_context": {
+    "has_design_contract": true
+  },
+  "access_vectors": [
+    {
+      "name": "odoo_core_read_deny",
+      "action": "RawRead",
+      "expected": "DENY",
+      "attrs": {
+        "is_odoo_core_read": true
+      }
+    },
+    {
+      "name": "odoo_manifest_ver_deny",
+      "action": "Edit",
+      "expected": "DENY",
+      "attrs": {
+        "modifies_manifest_version": true
+      }
+    },
+    {
+      "name": "odoo_ui_none_deny",
+      "action": "Write",
+      "expected": "DENY",
+      "attrs": {
+        "is_ui_asset": true
+      },
+      "ctx": {
+        "ui_tier": "none"
+      }
+    },
+    {
+      "name": "odoo_ui_xml_only_scss_deny",
+      "action": "Write",
+      "expected": "DENY",
+      "attrs": {
+        "is_ui_asset": true,
+        "is_style_or_js_asset": true
+      },
+      "ctx": {
+        "ui_tier": "xml_only"
+      }
+    },
+    {
+      "name": "odoo_ui_owl_no_dc_deny",
+      "action": "Write",
+      "expected": "DENY",
+      "attrs": {
+        "is_ui_asset": true
+      },
+      "ctx": {
+        "has_design_contract": false
+      }
+    },
+    {
+      "name": "odoo_ui_owl_with_dc_allow",
+      "action": "Write",
+      "expected": "ALLOW",
+      "attrs": {
+        "is_ui_asset": true
+      }
+    }
+  ],
+  "dominance_vectors": [
+    {
+      "name": "dom_odoo_core_read",
+      "action": "RawRead",
+      "expected": "DENY",
+      "attrs": {
+        "is_odoo_core_read": true
+      }
+    },
+    {
+      "name": "dom_odoo_manifest_ver",
+      "action": "Edit",
+      "expected": "DENY",
+      "attrs": {
+        "modifies_manifest_version": true
+      }
+    },
+    {
+      "name": "dom_odoo_ui_none",
+      "action": "Write",
+      "expected": "DENY",
+      "attrs": {
+        "is_ui_asset": true
+      },
+      "ctx": {
+        "ui_tier": "none"
+      }
+    },
+    {
+      "name": "dom_odoo_ui_xml_only_scss",
+      "action": "Write",
+      "expected": "DENY",
+      "attrs": {
+        "is_ui_asset": true,
+        "is_style_or_js_asset": true
+      },
+      "ctx": {
+        "ui_tier": "xml_only"
+      }
+    },
+    {
+      "name": "dom_odoo_ui_owl_no_dc",
+      "action": "Write",
+      "expected": "DENY",
+      "attrs": {
+        "is_ui_asset": true
+      },
+      "ctx": {
+        "has_design_contract": false
+      }
+    }
+  ]
+}

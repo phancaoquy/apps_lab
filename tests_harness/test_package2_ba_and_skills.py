@@ -226,11 +226,7 @@ def test_standards_sync_and_search_scope_wired() -> None:
 def test_ste80_humanizer_guide_only_and_no_p1_overhead() -> None:
     """Verify ste80-humanizer is guide-only with check-ste retired."""
     cfg = load_harness_config(REPO_ROOT)
-    ste_cfg = cfg.get("english_ste100")
-    assert isinstance(ste_cfg, dict)
-    assert ste_cfg["enabled"] is False
-    assert ste_cfg["enforce_state_output"] is False
-    assert ste_cfg["guide_skill"] == "ste80-humanizer"
+    assert "english_ste100" not in cfg
 
     skill_md = REPO_ROOT / ".agents" / "skills" / "ste80-humanizer" / "SKILL.md"
     assert skill_md.is_file()

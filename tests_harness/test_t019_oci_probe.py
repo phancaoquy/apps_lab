@@ -36,7 +36,7 @@ def _inspect(source="/peer/alpha", *, extra_mount=False, cap_drop=None):
 
 
 def test_oci_boundary_accepts_single_peer_mount():
-    probe.validate_boundary(_inspect(), PurePosixPath("/peer/alpha"))
+    assert probe.validate_boundary(_inspect(), PurePosixPath("/peer/alpha")) is None
 
 
 @pytest.mark.parametrize(

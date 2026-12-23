@@ -10,24 +10,24 @@ import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1] / "harness/plugins/paseo-slp/scripts"
+SCRIPTS = Path(__file__).resolve().parents[2] / "harness/plugins/paseo-slp/scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 import agy_runtime as agy
 import run_peer
 from scheduler import MultiAdapterScheduleHost, run_multi_adapter_schedule
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 UNIT = "02_modules/custom/anniversary_remind"
 TARGET = f"{UNIT}/readme/USAGE.rst"
 MODEL = "gemini-4-hydrogen-low"
 
 
 def _git(repo: Path, *args: str, input_text: str | None = None) -> str:
-    result = subprocess.run(
-        ["git", "-c", "core.longpaths=true", "-C", str(repo), *args],
-        input=input_text, capture_output=True, text=True, check=False, timeout=90,
-    )
+    command = ["git", "-c", "core.longpaths=true", *args]
+    if input_text is not None:
+        command.extend(("-m", input_text.strip()))
+    result = agy._run(command, cwd=repo, timeout=90)
     if result.returncode:
         raise ValueError(f"disposable git {args[0]} failed: {result.stderr[-500:]}")
     return result.stdout.strip()

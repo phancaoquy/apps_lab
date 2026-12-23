@@ -4,11 +4,124 @@ from __future__ import annotations
 
 import ast
 import fnmatch
+import io
+import re
+import tokenize
 from pathlib import Path
 from typing import Any
 
 SENSITIVE_READ_RE_TOKENS = ("tests/golden", "tests/ac")
 INTROSPECT_CALLS = {"sys._getframe", "inspect.currentframe", "inspect.stack", "gc.get_objects"}
+_SUPPRESSION_RE = re.compile(r"#\s*(?:noqa\b|pylint:\s*disable\b|type:\s*ignore\b)", re.IGNORECASE)
+_SKIP_DECORATOR_RE = re.compile(r"(?:^|\.)(?:skip|skipIf|skipUnless|expectedFailure|xfail)$")
+_SKIP_CALL_ATTRS = {"skipTest", "skip"}
+
+
+def _lean_v(rule_id: str, rel: str, line: int, message: str) -> dict[str, Any]:
+    return {"rule_id": rule_id, "severity": "ERROR", "path": rel, "line": max(1, line), "message": message}
+
+
+def _is_ignored_lean_path(path: Path) -> bool:
+    return path.name in {"__init__.py", "__manifest__.py"} or any(p in path.parts for p in ("migrations", "static", "__pycache__"))
+
+
+def _is_abstract_class(node: ast.ClassDef) -> bool:
+    return any((base.attr if isinstance(base, ast.Attribute) else getattr(base, "id", "")) in {"ABC", "Protocol"} for base in node.bases)
+
+
+def _has_abstract_decorator(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    return any("abstractmethod" in (dec.attr if isinstance(dec, ast.Attribute) else getattr(dec, "id", "")) or "abstractproperty" in (dec.attr if isinstance(dec, ast.Attribute) else getattr(dec, "id", "")) for dec in node.decorator_list)
+
+
+def _lean_effective_body(body: list[ast.stmt]) -> list[ast.stmt]:
+    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str):
+        return body[1:]
+    return body
+
+
+def _stub_kind(stmt: ast.stmt) -> str | None:
+    if isinstance(stmt, ast.Pass):
+        return "pass"
+    if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant) and stmt.value.value is Ellipsis:
+        return "..."
+    exc = stmt.exc if isinstance(stmt, ast.Raise) else None
+    if isinstance(exc, ast.Call):
+        exc = exc.func
+    name = exc.attr if isinstance(exc, ast.Attribute) else getattr(exc, "id", "")
+    return "raise NotImplementedError" if name == "NotImplementedError" else None
+
+
+def _decorator_name(dec: ast.expr) -> str:
+    target = dec.func if isinstance(dec, ast.Call) else dec
+    parts: list[str] = []
+    while isinstance(target, ast.Attribute):
+        parts.append(target.attr)
+        target = target.value
+    if isinstance(target, ast.Name):
+        parts.append(target.id)
+    return ".".join(reversed(parts))
+
+
+def _check_lean_file(source: str, rel: str, *, is_test: bool) -> list[dict[str, Any]]:
+    try:
+        tree = ast.parse(source, filename=rel)
+    except SyntaxError:
+        return []
+    out: list[dict[str, Any]] = []
+    try:
+        for kind, value, start, _, _ in tokenize.generate_tokens(io.StringIO(source).readline):
+            if kind == tokenize.COMMENT and _SUPPRESSION_RE.search(value):
+                out.append(_lean_v("LEAN-SORRY-003", rel, start[0], f"Linter/type suppression comment '{value.strip()}' is forbidden in target unit source."))
+    except tokenize.TokenError:
+        pass
+    if is_test:
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                for dec in node.decorator_list:
+                    dotted = _decorator_name(dec)
+                    if _SKIP_DECORATOR_RE.search(dotted):
+                        out.append(_lean_v("LEAN-SORRY-002", rel, dec.lineno, f"Skipped/xfail test decorator '@{dotted}' is forbidden (LEAN-SORRY)."))
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in _SKIP_CALL_ATTRS:
+                out.append(_lean_v("LEAN-SORRY-002", rel, node.lineno, f"Imperative test skip '.{node.func.attr}()' is forbidden (LEAN-SORRY)."))
+    else:
+        abstract: set[int] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ClassDef) and _is_abstract_class(node):
+                abstract.update(id(item) for item in node.body if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)))
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and id(node) not in abstract and not _has_abstract_decorator(node):
+                body = _lean_effective_body(node.body)
+                kind = _stub_kind(body[0]) if len(body) == 1 else None
+                if kind:
+                    out.append(_lean_v("LEAN-SORRY-001", rel, body[0].lineno, f"Stub/sorry implementation ({kind}) in '{node.name}' is forbidden in production code."))
+    return out
+
+
+def check_lean_sorry(unit_dir: Path, *, repo_root: Path | None = None) -> list[dict[str, Any]]:
+    """Check LEAN-SORRY-001..003 without stack-specific imports."""
+    root = (repo_root or Path.cwd()).resolve()
+    target = unit_dir if unit_dir.is_absolute() else root / unit_dir
+    if target.is_file():
+        files = [target]
+        addon = next((parent for parent in target.parents if (parent / "__manifest__.py").is_file()), target.parent)
+    else:
+        addon = target
+        files = sorted(addon.rglob("*.py")) if addon.is_dir() else []
+    out: list[dict[str, Any]] = []
+    for path in files:
+        if _is_ignored_lean_path(path):
+            continue
+        try:
+            rel = path.resolve().relative_to(root).as_posix()
+        except ValueError:
+            rel = path.as_posix()
+        is_test = "tests" in path.relative_to(addon).parts
+        try:
+            source = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        out.extend(_check_lean_file(source, rel, is_test=is_test))
+    return out
 
 
 def _v(rule_id: str, rel: str, line: int, msg: str) -> dict[str, Any]:

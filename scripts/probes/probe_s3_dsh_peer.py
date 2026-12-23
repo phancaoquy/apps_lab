@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -11,11 +12,12 @@ import traceback
 from datetime import UTC, datetime
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "harness/plugins/paseo-slp/scripts"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(SCRIPTS))
 
+import agy_runtime as agy
 import host_proxy
 import oci_runtime
 import run_peer
@@ -29,14 +31,14 @@ TARGET = f"{UNIT}/DSH_LIVE_PROOF.rst"
 TASK_ID = "S3-DSH-AC07"
 MODEL = "deepseek-flash"
 APPENDED_LINE = "Disposable DSH peer proof."
-AUTH_FILE = Path("/mnt/c/Users/caoqu/.dsh/.credentials.yaml")
+AUTH_FILE = Path(
+    os.environ.get("DSH_AUTH_FILE")
+    or (Path.home() / ".dsh" / ".credentials.yaml")
+)
 
 
 def _git(repo: Path, *args: str) -> str:
-    result = subprocess.run(
-        ["git", "-C", str(repo), *args], capture_output=True,
-        text=True, check=False, timeout=90,
-    )
+    result = agy._run(["git", "-c", "core.longpaths=true", *args], cwd=repo, timeout=90)
     if result.returncode:
         raise RuntimeError(f"git {args[0]} failed")
     return result.stdout.strip()

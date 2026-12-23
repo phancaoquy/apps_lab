@@ -7,22 +7,22 @@ import subprocess
 import sys
 from pathlib import Path
 
-from harness.checks.anti_gaming import check_anti_gaming
 from harness.checks.circuit_breaker import (
     build_proof_state,
     record_goal_outcome,
-)
-from harness.checks.debug_gate import (
-    debug_propose,
-    debug_repro,
-    debug_start,
-    debug_verify,
 )
 from harness.checks.freeze_lock import is_frozen_harness_path
 from harness.checks.impact_graph import ImpactOptions, analyze_impact
 from harness.checks.naming_conventions import check_naming_conventions
 from harness.cli import build_parser
 from harness.cli import main as cli_main
+from harness.core.checks.anti_gaming import check_lean_sorry
+from harness.core.debug_gate import (
+    debug_propose,
+    debug_repro,
+    debug_start,
+    debug_verify,
+)
 from harness.hooks.pre_tool_guard import evaluate_pre_tool
 from harness.hooks.stop_gate import evaluate_stop_gate
 from harness.installer import expand_install_manifest
@@ -96,7 +96,7 @@ def test_naming_conventions_catches_all_sabotage_and_passes_clean(
 def test_anti_gaming_catches_sorry_skips_and_suppressions(tmp_path: Path) -> None:
     """Verify LEAN-SORRY-001..003 rejects stubs, test skips, and suppressions."""
     root, mod = _setup_workspace(tmp_path)
-    assert check_anti_gaming([mod], repo_root=root) == []
+    assert check_lean_sorry(mod, repo_root=root) == []
 
     stub_file = mod / "domain" / "stubs.py"
     stub_file.write_text(
@@ -122,7 +122,7 @@ def test_anti_gaming_catches_sorry_skips_and_suppressions(tmp_path: Path) -> Non
         "        assert True\n",
         encoding="utf-8",
     )
-    rules = {v.rule_id for v in check_anti_gaming([mod], repo_root=root)}
+    rules = {v["rule_id"] for v in check_lean_sorry(mod, repo_root=root)}
     assert {"LEAN-SORRY-001", "LEAN-SORRY-002", "LEAN-SORRY-003"} <= rules
 
 

@@ -81,7 +81,8 @@ class TaskRun:
             "run_dir": str(self.run_dir), "task_id": self.tid, "active_task_id": self.tid, **extra,
         })
         failures = [item for item in results if int(item.get("exit_code", 0)) or item.get("status") in {"FAIL", "BLOCKED"}]
-        if event == "AADR-01" and not any(item.get("plugin_id") == "ba-pipeline" for item in results):
+        ba_ids = {p.plugin_id for p in load_enabled_plugins(self.root) if p.manifest.get("kind") == "ba"}
+        if event == "AADR-01" and not any(item.get("plugin_id") in ba_ids for item in results):
             return 2, [{"message": "Spec approval requires an enabled BA validation provider"}]
         return max((int(item.get("exit_code") or 1) for item in failures), default=0), failures
 
