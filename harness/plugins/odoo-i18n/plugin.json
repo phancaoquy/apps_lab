@@ -47,11 +47,6 @@
       "allow_stages": ["AADR04_EXEC_LOOP"],
       "allow_unit_arg": true,
       "allow_flags": ["--json"],
-      "require_paths": true,
-      "allow_paths": [
-        "<target_unit_path>/i18n/*.pot",
-        "<target_unit_path>/i18n/*.po"
-      ],
       "mutating_paths": [
         "<target_unit_path>/i18n/*.pot",
         "<target_unit_path>/i18n/*.po"

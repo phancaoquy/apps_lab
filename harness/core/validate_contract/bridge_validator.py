@@ -60,8 +60,8 @@ def _check_git_bridge(repo_root: Path, ctx: BridgeInput, approved_w: str) -> lis
     if second_p != approved_w:
         errors.append(f"Dual-SHA Bridge: second_parent(M)={second_p!r} != W={approved_w!r}")
     drift = _git_out(repo_root, "diff", "--name-only", f"{approved_w}..{m_sha}", "--", ctx.target_unit_path)
-    if drift:
-        errors.append(f"Dual-SHA Bridge: non-empty W..M diff on {ctx.target_unit_path}")
+    if drift is None or drift:
+        errors.append(f"Dual-SHA Bridge: non-empty or unavailable W..M diff on {ctx.target_unit_path}")
     changed = _git_out(repo_root, "diff", "--name-only", f"{m_sha}^1..{m_sha}")
     if changed is None:
         errors.append("Dual-SHA Bridge: M^1..M diff unavailable")
@@ -81,8 +81,13 @@ def validate_dual_sha_bridge(
     release_validator: Callable[[dict[str, Any]], list[str]] | None = None,
 ) -> list[str]:
     """Pre-deploy AADR-07-bridge check over lineage, git ancestry, and ReleaseValidate hook."""
+    from harness.checks.freeze_lock import verify_harness_lock_file
+
     schemas = load_schema_registry(repo_root)
-    errors = validate_stage_chain(run_dir, schemas)
+    errors = validate_stage_chain(run_dir, schemas, repo_root=repo_root)
+    errors.extend(
+        f"Harness lock: {v.path}: {v.message}" for v in verify_harness_lock_file(repo_root)
+    )
     dec_path = latest_review_decision(run_dir)
     if dec_path is None:
         return errors

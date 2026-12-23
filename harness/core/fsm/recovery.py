@@ -9,8 +9,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from harness.checks.freeze_lock import verify_harness_lock_file
+import yaml
+
+from harness.checks.freeze_lock import (
+    check_harness_write_lock,
+    verify_harness_lock_file,
+)
 from harness.core.fsm.engine import fsm_transition
+from harness.core.fsm.merge_train import merge_train_lock
 from harness.core.fsm.rebase_helpers import rebase_worktree_for_retry
 from harness.core.fsm.store import StateStore, Transition
 
@@ -30,6 +36,17 @@ class UnlockOpts:
 
 def _git(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", *args], cwd=str(cwd), check=False, capture_output=True, text=True, encoding="utf-8", errors="replace")
+
+
+def _config_default_branch(root: Path) -> str:
+    """Read `git.default_branch` from harness/config.yaml (fallback `main`)."""
+    cfg = root / "harness" / "config.yaml"
+    try:
+        raw = yaml.safe_load(cfg.read_text(encoding="utf-8")) or {}
+        branch = (raw.get("git") or {}).get("default_branch")
+    except (OSError, ValueError, AttributeError, yaml.YAMLError):
+        return "main"
+    return str(branch) if isinstance(branch, str) and branch.strip() else "main"
 
 
 def _route_resume_target(repo_root: Path, wt: Path, task: dict[str, Any], default_branch: str) -> str:
@@ -58,7 +75,7 @@ def fsm_unlock(repo_root: Path, task_id: str, opts: UnlockOpts) -> dict[str, Any
     if os.environ.get("ODOO_HARNESS_AGENT") == "1":
         return {"status": "DENIED", "exit_code": 1, "message": "fsm unlock is forbidden for workers"}
     root = repo_root.resolve()
-    if (root / "HARNESS_LOCK.sha256").is_file() and verify_harness_lock_file(root):
+    if (root / "HARNESS_LOCK.sha256").is_file() and (verify_harness_lock_file(root) or check_harness_write_lock(root)):
         return {"status": "TAMPER_ABORT", "exit_code": 30, "message": "guard-freeze failed before unlock"}
 
     store = StateStore.from_repo(root)
@@ -109,17 +126,28 @@ def _reconcile_main_on_abort(root: Path, task: dict[str, Any], *, keep_main: boo
     pre_m = task.get("pre_merge_main_sha")
     if pre_m is None:
         return 0
+    with merge_train_lock(root):
+        return _reconcile_locked(root, task, str(pre_m), keep_main=keep_main, default_branch=default_branch)
+
+
+def _reconcile_locked(root: Path, task: dict[str, Any], pre_m: str, *, keep_main: bool, default_branch: str) -> int:
+    tid = str(task["task_id"])
     if keep_main:
-        StateStore.from_repo(root).update_task(str(task["task_id"]), pre_merge_main_sha=None, expected_git_tag=None, merged_main_sha=None)
+        StateStore.from_repo(root).update_task(tid, pre_merge_main_sha=None, expected_git_tag=None, merged_main_sha=None)
         return 0
     sym = _git(root, "symbolic-ref", "--short", "HEAD").stdout.strip()
     head_sha = _git(root, "rev-parse", "HEAD").stdout.strip()
-    p1 = _git(root, "rev-parse", "HEAD^1").stdout.strip()
-    if sym != default_branch or (head_sha != str(pre_m) and p1 != str(pre_m)):
+    p1_proc = _git(root, "rev-parse", "HEAD^1")
+    p1 = p1_proc.stdout.strip() if p1_proc.returncode == 0 else ""
+    if sym != default_branch or (head_sha != pre_m and p1 != pre_m):
         return 2
     _git(root, "merge", "--abort")
-    _git(root, "reset", "--hard", str(pre_m))
-    StateStore.from_repo(root).update_task(str(task["task_id"]), pre_merge_main_sha=None, expected_git_tag=None, merged_main_sha=None)
+    if _git(root, "reset", "--hard", pre_m).returncode != 0:
+        return 2
+    tag = task.get("expected_git_tag")
+    if tag and _git(root, "rev-parse", "-q", "--verify", f"refs/tags/{tag}").returncode == 0:
+        _git(root, "tag", "-d", str(tag))
+    StateStore.from_repo(root).update_task(tid, pre_merge_main_sha=None, expected_git_tag=None, merged_main_sha=None)
     return 0
 
 
@@ -141,7 +169,7 @@ def fsm_abort(
     if task["state"] in {"DONE", "ABORTED"}:
         return {"status": "CONTRACT_ERROR", "exit_code": 2, "message": f"Task already terminal: {task['state']}"}
 
-    rc = _reconcile_main_on_abort(root, task, keep_main=keep_main, default_branch="main")
+    rc = _reconcile_main_on_abort(root, task, keep_main=keep_main, default_branch=_config_default_branch(root))
     if rc != 0:
         return {"status": "GUARD_MISMATCH", "exit_code": 2, "message": "HEAD/ancestry mismatch; verify main and re-run with --keep-main --by <user>"}
 

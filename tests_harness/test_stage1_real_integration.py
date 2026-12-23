@@ -329,7 +329,7 @@ def test_wave3_third_party_ignore_edition_i18n_ui_installer_and_context(
     assert (dst / "harness" / "plugins" / "odoo-stack" / "plugin.json").is_file()
     assert (dst / ".agents" / "skills" / "agentic-state-output" / "SKILL.md").is_file()
 
-    # run_command_parser handles allow_unit_arg + require_paths (odoo-i18n)
+    # run_command_parser handles allow_unit_arg + mutating_paths (odoo-i18n)
     from harness.core.plugin_loader import Plugin
 
     i18n_dir = REPO_ROOT / "harness" / "plugins" / "odoo-i18n"
@@ -356,11 +356,15 @@ def test_wave3_third_party_ignore_edition_i18n_ui_installer_and_context(
     )
     po_rel = "02_modules/custom/my_m/i18n/vi.po"
     (tmp_path / po_rel).write_text('msgid "a"\nmsgstr "b"\n', encoding="utf-8")
-    attrs, cmd_err = build_command_resource_attrs(
+    attrs, cmd_err = build_command_resource_attrs("odoo-harness i18n sync my_m", env_i18n)
+    assert cmd_err is None and attrs["is_allowed_cli_cmd"] is True
+    assert attrs["is_scoped_mutating_cmd"] is True
+    assert attrs["in_effective_write_scope"] is True
+    assert attrs["paths_all_allowlisted"] is True and attrs["unit"] == "my_m"
+    bad_attrs, bad_err = build_command_resource_attrs(
         f"odoo-harness i18n sync my_m {po_rel}", env_i18n
     )
-    assert cmd_err is None and attrs["is_allowed_cli_cmd"] is True
-    assert attrs["paths_all_allowlisted"] is True and attrs["unit"] == "my_m"
+    assert bad_err is not None and bad_attrs["is_allowed_cli_cmd"] is False
 
     # UI XML rules 001..009 and SCSS rules (--o-mod-*, hex ban, .css)
     ui_xml = _load_mod(

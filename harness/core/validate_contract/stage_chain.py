@@ -39,8 +39,13 @@ def latest_review_decision(run_dir: Path) -> Path | None:
     return cands[-1] if cands else None
 
 
-def validate_stage_chain(run_dir: Path, schemas: dict[str, dict[str, Any]]) -> list[str]:
-    """Verify AADR-05 PROVED non-empty checks and AADR-06 review_decision hash linkage."""
+def validate_stage_chain(
+    run_dir: Path,
+    schemas: dict[str, dict[str, Any]],
+    repo_root: Path | None = None,
+    allowed_signers: Path | None = None,
+) -> list[str]:
+    """Verify AADR-05 PROVED non-empty checks, AADR-06 hash linkage, and optional SSH signature."""
     errors: list[str] = []
     proof_path = run_dir / "proof_state.json"
     dec_path = latest_review_decision(run_dir)
@@ -52,6 +57,8 @@ def validate_stage_chain(run_dir: Path, schemas: dict[str, dict[str, Any]]) -> l
     dec = json.loads(dec_path.read_text(encoding="utf-8"))
     errors.extend(validate_artifact(schemas["proof_state"], proof))
     errors.extend(validate_artifact(schemas["review_decision"], dec))
+    if proof.get("commit_sha") != dec.get("approved_worktree_sha"):
+        errors.append("proof_state.commit_sha != review_decision.approved_worktree_sha")
     if proof.get("status") != "PROVED":
         errors.append(f"proof_state.status is {proof.get('status')!r}, expected 'PROVED'")
     qp = proof.get("quantitative_proof") or {}
@@ -59,8 +66,13 @@ def validate_stage_chain(run_dir: Path, schemas: dict[str, dict[str, Any]]) -> l
     if qp and isinstance(unit_ac, dict):
         if int(unit_ac.get("failed", 0)) != 0 or int(unit_ac.get("skipped", 0)) != 0 or int(unit_ac.get("errors", 0)) != 0:
             errors.append("proof_state.quantitative_proof.unit_ac must have 0 failed/skipped/errors")
+        if int(unit_ac.get("passed", 0)) < 1:
+            errors.append("proof_state.quantitative_proof.unit_ac must have at least 1 passed")
     elif not unit_ac or any(v != "PASS" for v in unit_ac.values()):
         errors.append("proof_state.unit_ac must be non-empty and all PASS")
     if dec.get("proof_state_sha256") != sha256_file(proof_path):
         errors.append("review_decision.proof_state_sha256 mismatch")
+    if repo_root is not None or allowed_signers is not None:
+        signers = allowed_signers if allowed_signers is not None else Path(str(repo_root)) / ".github" / "allowed_signers"
+        errors.extend(verify_ssh_sig(dec_path, "odoo-harness-review", signers, str(dec.get("decided_by") or "")))
     return errors

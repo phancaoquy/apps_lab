@@ -26,6 +26,8 @@ from harness.standards.loader import (
 )
 from harness.standards.primitives.http_fetch import fetch_url_text
 
+_SID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
 SOURCE_TEMPLATES: list[tuple[str, str, str]] = [
     (
         "coding_guidelines",
@@ -331,13 +333,16 @@ def crawl_standards_references(
         url = str(item.get("url", "")).strip()
         if not sid or not url:
             continue
+        ref_dir = (vroot / "references").resolve()
+        target = (ref_dir / f"{sid}.txt").resolve()
+        if not _SID_RE.match(sid) or target.parent != ref_dir:
+            failed[sid] = f"invalid source id {sid!r}"
+            continue
         try:
             raw = fetch_fn(url, cfg.timeout)
             text = _html_to_text(raw)
             sha = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
-            (vroot / "references" / f"{sid}.txt").write_text(
-                text, encoding="utf-8", newline="\n"
-            )
+            target.write_text(text, encoding="utf-8", newline="\n")
             snapshots[sid] = sha
             corpus_parts.append(text)
             fetched += 1
@@ -438,16 +443,35 @@ def update_config_odoo_version(repo_root: Path, version: str) -> bool:
     cur = str(parsed.get("odoo", {}).get("version", "")).strip()
     if cur in {"auto", version}:
         return False
-    updated = re.sub(
-        r'(?m)^(\s*version\s*:\s*)["\']?[^"\'\s#]+["\']?',
-        rf'\g<1>"{version}"',
-        original,
-        count=1,
-    )
-    if updated == original:
+    updated = _replace_odoo_section_version(original, version)
+    if updated is None or updated == original:
+        return False
+    try:
+        check = yaml.safe_load(updated)
+        new_ver = str(check["odoo"]["version"]).strip()
+    except (yaml.YAMLError, KeyError, TypeError):
+        return False
+    if new_ver != version:
         return False
     cfg_path.write_text(updated, encoding="utf-8", newline="\n")
     return True
+
+
+def _replace_odoo_section_version(text: str, version: str) -> str | None:
+    """Replace `version:` strictly inside the top-level `odoo:` mapping; None when not found."""
+    lines = text.splitlines(keepends=True)
+    in_odoo = False
+    ver_re = re.compile(r'^(\s+version\s*:\s*)["\']?[^"\'\s#]+["\']?')
+    for idx, line in enumerate(lines):
+        if re.match(r"^odoo\s*:\s*(#.*)?\r?\n?$", line):
+            in_odoo = True
+            continue
+        if in_odoo and line.strip() and not line[0].isspace() and not line.startswith("#"):
+            return None
+        if in_odoo and ver_re.match(line):
+            lines[idx] = ver_re.sub(rf'\g<1>"{version}"', line, count=1)
+            return "".join(lines)
+    return None
 
 
 def _check_config_drift(repo_root: Path, version: str) -> list[dict[str, Any]]:

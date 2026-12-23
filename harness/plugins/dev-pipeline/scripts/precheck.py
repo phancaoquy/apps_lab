@@ -17,8 +17,9 @@ def _extract_selectors(contract: dict[str, Any]) -> list[str]:
         for key in ("selector", "ui_selector"):
             if ac.get(key):
                 found.append(str(ac[key]))
-        for s in ac.get("selectors") or []:
-            found.append(str(s))
+        for key in ("selectors", "ui_selectors"):
+            for s in ac.get(key) or []:
+                found.append(str(s))
     return found
 
 
@@ -32,16 +33,21 @@ def check_ui_selectors(selectors: list[str]) -> list[dict[str, str]]:
 
 
 def _http_reachable(url: str) -> bool:
-    parsed = urlsplit(url)
-    host = parsed.hostname or "127.0.0.1"
-    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    """Fail closed: only an HTTP 200 on an http(s) URL with a hostname counts as reachable."""
+    try:
+        parsed = urlsplit(url)
+        host = parsed.hostname
+        if parsed.scheme not in {"http", "https"} or not host:
+            return False
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    except ValueError:
+        return False
     conn_cls = http.client.HTTPSConnection if parsed.scheme == "https" else http.client.HTTPConnection
     conn = conn_cls(host, port, timeout=5)
     try:
-        conn.request("GET", parsed.path or "/")
-        resp = conn.getresponse()
-        return resp.status < 500
-    except OSError:
+        conn.request("GET", (parsed.path or "/") + (f"?{parsed.query}" if parsed.query else ""))
+        return conn.getresponse().status == 200
+    except (http.client.HTTPException, OSError, ValueError):
         return False
     finally:
         conn.close()

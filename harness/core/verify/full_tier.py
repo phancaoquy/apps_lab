@@ -129,6 +129,40 @@ def _merge_hook_metrics(state: dict[str, Any], hook_out: dict[str, Any]) -> None
             state["stack_ext"][k] = v
 
 
+def _run_verify_hooks(plugins: list[Any], ctx: dict[str, Any], artifacts: dict[str, Any], state: dict[str, Any], contract: dict[str, Any], unit: str, opts: FullOptions) -> dict[str, Any] | None:
+    for res in _invoke_event(plugins, "VerifyFull", ctx):
+        if res.get("status") == "FAIL" or int(res.get("exit_code", 0)) != 0:
+            return build_fail_delta(opts.task_id, "full", {"rule_id": str(res.get("rule_id") or "VERIFY-FULL-FAIL"), "location": str(res.get("location") or unit), "message": str(res.get("message") or "VerifyFull failed"), "hint": "Fix runtime/ORM failure"}, opts.commit_sha)
+        artifacts.update(res.get("artifacts") or {})
+        _merge_hook_metrics(state, res)
+
+    ui_mode = str((contract.get("ui_probe") or {}).get("mode") or "backend_only")
+    if ui_mode != "backend_only" and has_hook(plugins, "VerifyEvidence"):
+        ev_ctx = {**ctx, "ui_probe_target": artifacts.get("ui_probe_target")}
+        for ev in _invoke_event(plugins, "VerifyEvidence", ev_ctx):
+            if ev.get("status") == "FAIL" or int(ev.get("exit_code", 0)) != 0:
+                return build_fail_delta(opts.task_id, "full", {"rule_id": str(ev.get("rule_id") or "UI-PROBE-FAIL"), "location": str(ev.get("location") or unit), "message": str(ev.get("message") or "VerifyEvidence failed"), "hint": "Fix console/CLS/WCAG/CSS failure"}, opts.commit_sha)
+            state["precheck_passed"] = ev.get("precheck_passed")
+            state["evidence_dir"] = ev.get("evidence_dir")
+            state["media_sha256"] = ev.get("media_sha256")
+            state["ui_ux_metrics"] = ev.get("ui_ux_metrics")
+    return None
+
+
+def _run_teardown_hooks(plugins: list[Any], ctx: dict[str, Any], artifacts: dict[str, Any], state: dict[str, Any], unit: str, opts: FullOptions) -> dict[str, Any] | None:
+    td_ctx = {**ctx, "teardown_handle": artifacts.get("teardown_handle")}
+    try:
+        for td in _invoke_event(plugins, "VerifyTeardown", td_ctx):
+            state["teardown_observed"] = True
+            state["orphaned_dbs"] += int(td.get("orphaned_dbs", 0))
+            if td.get("status") == "FAIL" or int(td.get("exit_code", 0)) != 0:
+                raise RuntimeError(str(td.get("message") or "VerifyTeardown failed"))
+        if artifacts.get("teardown_handle") and not state["teardown_observed"]:
+            raise RuntimeError("VerifyTeardown provider is required to prove database cleanup")
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
+        return build_fail_delta(opts.task_id, "full", {"rule_id": "TEARDOWN-UNPROVED", "location": unit, "message": str(exc)[:380], "hint": "Provide measured cleanup evidence before PROVED"}, opts.commit_sha)
+    return None
+
 def _execute_plugin_pipeline(root: Path, unit: str, contract: dict[str, Any], opts: FullOptions) -> tuple[dict[str, Any], dict[str, Any] | None]:
     has_plugins = (root / "harness" / "config.yaml").is_file() and (root / "harness" / "plugins").is_dir()
     plugins = load_enabled_plugins(root) if has_plugins else []
@@ -143,36 +177,13 @@ def _execute_plugin_pipeline(root: Path, unit: str, contract: dict[str, Any], op
         "deployed_baseline": opts.deployed_baseline, "target_env": opts.target_env, "verify_full_artifacts": artifacts,
         "orm_test_runner": opts.orm_test_runner, "hoot_runner": opts.hoot_runner, "teardown_fn": opts.teardown_fn,
     }
+    primary_fail: dict[str, Any] | None = None
+    teardown_fail: dict[str, Any] | None = None
     try:
-        for res in _invoke_event(plugins, "VerifyFull", ctx):
-            if res.get("status") == "FAIL" or int(res.get("exit_code", 0)) != 0:
-                return state, build_fail_delta(opts.task_id, "full", {"rule_id": str(res.get("rule_id") or "VERIFY-FULL-FAIL"), "location": str(res.get("location") or unit), "message": str(res.get("message") or "VerifyFull failed"), "hint": "Fix runtime/ORM failure"}, opts.commit_sha)
-            artifacts.update(res.get("artifacts") or {})
-            _merge_hook_metrics(state, res)
-
-        ui_mode = str((contract.get("ui_probe") or {}).get("mode") or "backend_only")
-        if ui_mode != "backend_only" and has_hook(plugins, "VerifyEvidence"):
-            ev_ctx = {**ctx, "ui_probe_target": artifacts.get("ui_probe_target")}
-            for ev in _invoke_event(plugins, "VerifyEvidence", ev_ctx):
-                if ev.get("status") == "FAIL" or int(ev.get("exit_code", 0)) != 0:
-                    return state, build_fail_delta(opts.task_id, "full", {"rule_id": str(ev.get("rule_id") or "UI-PROBE-FAIL"), "location": str(ev.get("location") or unit), "message": str(ev.get("message") or "VerifyEvidence failed"), "hint": "Fix console/CLS/WCAG/CSS failure"}, opts.commit_sha)
-                state["precheck_passed"] = ev.get("precheck_passed")
-                state["evidence_dir"] = ev.get("evidence_dir")
-                state["media_sha256"] = ev.get("media_sha256")
-                state["ui_ux_metrics"] = ev.get("ui_ux_metrics")
+        primary_fail = _run_verify_hooks(plugins, ctx, artifacts, state, contract, unit, opts)
     finally:
-        td_ctx = {**ctx, "teardown_handle": artifacts.get("teardown_handle")}
-        try:
-            for td in _invoke_event(plugins, "VerifyTeardown", td_ctx):
-                state["teardown_observed"] = True
-                state["orphaned_dbs"] += int(td.get("orphaned_dbs", 0))
-                if td.get("status") == "FAIL" or int(td.get("exit_code", 0)) != 0:
-                    raise RuntimeError(str(td.get("message") or "VerifyTeardown failed"))
-            if artifacts.get("teardown_handle") and not state["teardown_observed"]:
-                raise RuntimeError("VerifyTeardown provider is required to prove database cleanup")
-        except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
-            return state, build_fail_delta(opts.task_id, "full", {"rule_id": "TEARDOWN-UNPROVED", "location": unit, "message": str(exc)[:380], "hint": "Provide measured cleanup evidence before PROVED"}, opts.commit_sha)
-    return state, None
+        teardown_fail = _run_teardown_hooks(plugins, ctx, artifacts, state, unit, opts)
+    return state, teardown_fail if teardown_fail is not None else primary_fail
 
 
 def _run_single_full_pass(root: Path, unit: str, opts: FullOptions) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:

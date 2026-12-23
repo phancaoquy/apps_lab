@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from harness.checks.freeze_lock import collect_frozen_hashes
 from harness.cli import main as cli_main
 from harness.context_packer import pack_module_context
 from harness.core import plugin_loader as pl
@@ -40,6 +41,13 @@ def _setup_bridge_repo(tmp_path: Path) -> tuple[Path, Path, str, str, str]:
     _git(main_repo, "config", "user.email", "test@example.com")
     _git(main_repo, "config", "user.name", "Test User")
     _commit_file(main_repo, "02_modules/apps/x_mod/models/x.py", "X = 1\n", "base")
+    key = tmp_path / "review_key"
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)], check=True, capture_output=True)
+    pub = key.with_suffix(".pub").read_text(encoding="utf-8").strip()
+    signers = main_repo / ".github" / "allowed_signers"
+    signers.parent.mkdir()
+    signers.write_text(f'alice namespaces="odoo-harness-review" {pub}\n', encoding="utf-8", newline="\n")
+    _write_lock(main_repo)
     wt = tmp_path / "wt"
     _git(main_repo, "worktree", "add", "-b", "feat/x", str(wt))
     w_sha = _commit_file(wt, "02_modules/apps/x_mod/models/x.py", "X = 2\n", "work")
@@ -47,6 +55,19 @@ def _setup_bridge_repo(tmp_path: Path) -> tuple[Path, Path, str, str, str]:
     m_sha = _git(main_repo, "rev-parse", "HEAD")
     r_sha = _commit_file(main_repo, "docs/06_project/modules/x_mod/REFERENCE.md", "# ref\n", "release")
     return main_repo, wt, w_sha, m_sha, r_sha
+
+
+def _write_lock(repo: Path) -> None:
+    (repo / "HARNESS_LOCK.sha256").write_text(
+        "# disposable test seal\n" + "".join(f"{d}  {r}\n" for r, d in collect_frozen_hashes(repo).items()),
+        encoding="utf-8",
+        newline="\n",
+    )
+
+
+def _sign_decision(dec_path: Path, key: Path) -> None:
+    Path(f"{dec_path}.sig").unlink(missing_ok=True)
+    subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(key), "-n", "odoo-harness-review", str(dec_path)], check=True, capture_output=True)
 
 
 def _write_bridge_contracts(run_dir: Path, w_sha: str, m_sha: str, deploy_sha: str, *, release_ok: bool = True) -> bv.BridgeInput:
@@ -77,6 +98,8 @@ def _write_bridge_contracts(run_dir: Path, w_sha: str, m_sha: str, deploy_sha: s
     }
     dec_path = run_dir / "review_decision.r1.json"
     dec_path.write_text(json.dumps(decision), encoding="utf-8")
+    if (run_dir.parent / "review_key").is_file():
+        _sign_decision(dec_path, run_dir.parent / "review_key")
     receipt = {
         "schema_version": 1, "receipt_seq": 1, "task_id": "T-1", "target_unit": "x_mod",
         "target_env": "staging", "deployed_version": "19.0.1.0.0" if release_ok else None,
@@ -118,6 +141,59 @@ def test_dual_sha_bridge_branch_a_b_and_tamper_failures(tmp_path: Path) -> None:
 
     bad_lineage = bv.BridgeInput(task_id="T-1", target_unit="x_mod", target_unit_path="02_modules/apps/x_mod", target_env="staging", merged_main_sha=w_sha, release_commit_sha=None)
     assert bv.validate_dual_sha_bridge(main_repo, run_dir, bad_lineage)
+
+
+def _bridge_ok_fixture(tmp_path: Path) -> tuple[Path, Path, bv.BridgeInput]:
+    main_repo, _wt, w_sha, m_sha, r_sha = _setup_bridge_repo(tmp_path)
+    run_dir = tmp_path / "runs"
+    inp = _write_bridge_contracts(run_dir, w_sha, m_sha, r_sha, release_ok=True)
+    assert bv.validate_dual_sha_bridge(main_repo, run_dir, inp, release_validator=lambda _c: []) == []
+    return main_repo, run_dir, inp
+
+
+def _bridge_errors(repo: Path, run_dir: Path, inp: bv.BridgeInput) -> list[str]:
+    return bv.validate_dual_sha_bridge(repo, run_dir, inp, release_validator=lambda _c: [])
+
+
+def test_bridge_rejects_missing_and_tampered_signature(tmp_path: Path) -> None:
+    """Bridge fails closed on missing/tampered review_decision .sig."""
+    repo, run_dir, inp = _bridge_ok_fixture(tmp_path)
+    sig = run_dir / "review_decision.r1.json.sig"
+    good = sig.read_bytes()
+    sig.write_bytes(b"tampered")
+    assert any("Invalid SSH signature" in e for e in _bridge_errors(repo, run_dir, inp))
+    sig.unlink()
+    assert any("Missing detached SSH signature" in e for e in _bridge_errors(repo, run_dir, inp))
+    sig.write_bytes(good)
+    assert _bridge_errors(repo, run_dir, inp) == []
+
+
+def test_bridge_rejects_missing_and_tampered_harness_lock(tmp_path: Path) -> None:
+    """Bridge fails closed when HARNESS_LOCK.sha256 is missing or no longer matches."""
+    repo, run_dir, inp = _bridge_ok_fixture(tmp_path)
+    lock = repo / "HARNESS_LOCK.sha256"
+    good = lock.read_text(encoding="utf-8")
+    lock.write_text(good.replace(good.splitlines()[1][:8], "deadbeef", 1), encoding="utf-8", newline="\n")
+    assert any("Harness lock" in e for e in _bridge_errors(repo, run_dir, inp))
+    lock.unlink()
+    assert any("HARNESS_LOCK.sha256 is missing" in e for e in _bridge_errors(repo, run_dir, inp))
+    lock.write_text(good, encoding="utf-8", newline="\n")
+    assert _bridge_errors(repo, run_dir, inp) == []
+
+
+def test_bridge_rejects_zero_passed_unit_ac(tmp_path: Path) -> None:
+    """stage chain rejects quantitative_proof.unit_ac.passed == 0 even with 0 failures."""
+    repo, run_dir, inp = _bridge_ok_fixture(tmp_path)
+    proof_path = run_dir / "proof_state.json"
+    proof = json.loads(proof_path.read_text(encoding="utf-8"))
+    proof["quantitative_proof"]["unit_ac"]["passed"] = 0
+    proof_path.write_text(json.dumps(proof), encoding="utf-8")
+    dec_path = run_dir / "review_decision.r1.json"
+    dec = json.loads(dec_path.read_text(encoding="utf-8"))
+    dec["proof_state_sha256"] = sc.sha256_file(proof_path)
+    dec_path.write_text(json.dumps(dec), encoding="utf-8")
+    _sign_decision(dec_path, tmp_path / "review_key")
+    assert any("at least 1 passed" in e for e in _bridge_errors(repo, run_dir, inp))
 
 
 def test_icode_search_stripping_exclusion_and_fail_closed(tmp_path: Path) -> None:

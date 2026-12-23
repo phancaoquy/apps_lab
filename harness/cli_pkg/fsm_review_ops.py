@@ -12,6 +12,45 @@ from harness.cli_pkg._compat import cli_mod
 from harness.cli_pkg.common import _deny_agent_human_action
 
 
+def _bridge_stage_validate(root: Path, stage: str, unit: str | None, task: dict | None) -> int:
+    """Validate AADR-07-bridge (pre-deploy) or AADR-07 (post-deploy) lineage; fail closed."""
+    from harness.core.fsm.merge_train import _release_errors
+    from harness.core.fsm.store import resolve_harness_dir
+    from harness.core.validate_contract import (
+        validate_dual_sha_bridge,
+        validate_post_deploy,
+    )
+    from harness.core.validate_contract.bridge_validator import BridgeInput
+
+    if not unit or task is None or not task.get("merged_main_sha"):
+        return 1
+    contract_path = root / "docs" / "02_specs" / unit / "ac_contract.json"
+    try:
+        contract = json.loads(contract_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 1
+    ws = contract.get("write_scope") if isinstance(contract, dict) else None
+    unit_path = (ws.get("target_unit_path") if isinstance(ws, dict) else None) or (
+        contract.get("target_unit_path") if isinstance(contract, dict) else None
+    )
+    if not unit_path:
+        return 1
+    bridge = BridgeInput(
+        task_id=str(task["task_id"]),
+        target_unit=unit,
+        target_unit_path=str(unit_path).strip("/"),
+        target_env=str(task.get("target_env") or "staging"),
+        merged_main_sha=str(task["merged_main_sha"]),
+        release_commit_sha=task.get("release_commit_sha"),
+    )
+    run_dir = resolve_harness_dir(root) / "runs" / bridge.task_id
+    check = validate_dual_sha_bridge if stage == "AADR-07-bridge" else validate_post_deploy
+    errors = check(root, run_dir, bridge, release_validator=lambda ctx: _release_errors(root, ctx))
+    for error in errors:
+        print(f"[FAIL] {stage}: {error}", file=sys.stderr)
+    return 0 if not errors else 1
+
+
 def _run_stage_validate(root: Path, stage: str, unit: str | None) -> int:
     from harness.core.fsm.store import StateStore
     from harness.core.plugin_loader import (
@@ -33,11 +72,17 @@ def _run_stage_validate(root: Path, stage: str, unit: str | None) -> int:
 
         return int(validate_aadr06(stage_root, task_id or "", unit or "").get("exit_code", 1)) if task_id else 1
 
+    if stage in {"AADR-07-bridge", "AADR-07"}:
+        return _bridge_stage_validate(root, stage, unit, task)
+
     event = {"AADR-02": "DesignValidate"}.get(stage, stage)
     plugins = load_enabled_plugins(stage_root)
     pmap = {p.plugin_id: p for p in plugins}
+    handlers = list(ordered_handlers(plugins, event))
+    if not handlers:
+        return 1
     worst = 0
-    for h in ordered_handlers(plugins, event):
+    for h in handlers:
         fn = load_entrypoint_callable(
             pmap[h.plugin_id],
             h.entrypoint,

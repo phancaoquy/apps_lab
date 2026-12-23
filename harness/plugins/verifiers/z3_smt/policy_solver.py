@@ -20,21 +20,25 @@ def _check_command_rules(rules: list[dict[str, Any]], z3_mod: Any, solver: Any) 
         overlap = a_flags.intersection(v_flags)
         bad_non_dash = [f for f in a_flags if not f.startswith("-")]
         unit_in_flags = "--unit" in a_flags or "--unit" in v_flags
-        bad_mutating = bool(rule.get("scoped_mutating")) and (
-            not rule.get("require_paths") or not rule.get("allow_paths")
+        bad_mutating = bool(rule.get("scoped_mutating")) and not (
+            (rule.get("require_paths") and rule.get("allow_paths")) or rule.get("mutating_paths")
         )
         brace_globs = [
             g
-            for g in [*rule.get("allow_paths", []), *rule.get("exclude_paths", [])]
+            for g in [
+                *rule.get("allow_paths", []),
+                *rule.get("mutating_paths", []),
+                *rule.get("exclude_paths", []),
+            ]
             if "{" in str(g) or "}" in str(g)
         ]
 
         unsafe_flag = z3_mod.Bool(f"unsafe_cmd_{idx}")
+        solver.push()
         solver.add(
             unsafe_flag
             == z3_mod.BoolVal(bool(overlap or bad_non_dash or unit_in_flags or bad_mutating or brace_globs))
         )
-        solver.push()
         solver.add(unsafe_flag)
         if solver.check() == z3_mod.sat:
             errors.append(
@@ -60,7 +64,12 @@ def _check_hooks_and_write_scope(
             errors.append(f"hooks_matcher_gap: {req_tool} missing from PreToolUse matcher {matcher!r}")
 
     forbidden_set = set(forbidden_writes)
-    mut_paths = [str(ap) for r in rules if r.get("scoped_mutating") for ap in r.get("allow_paths", [])]
+    mut_paths = [
+        str(ap)
+        for r in rules
+        if r.get("scoped_mutating")
+        for ap in [*r.get("allow_paths", []), *r.get("mutating_paths", [])]
+    ]
     for ap in mut_paths:
         overlap_var = z3_mod.Bool("write_scope_overlap")
         solver.push()

@@ -6,14 +6,23 @@ import json
 from pathlib import Path
 from typing import Any
 
+from harness.core.fsm.store import resolve_harness_dir
+
 
 def _load_receipts(root: Path, ctx: dict[str, Any]) -> list[dict[str, Any]]:
+    """Load `<harness_dir>/runs/*/deploy_receipt.*.json`; raise ValueError on malformed or unreadable JSON."""
     if isinstance(ctx.get("deploy_receipts"), list):
         return [r for r in ctx["deploy_receipts"] if isinstance(r, dict)]
-    ledger = root / ".harness" / "deploy_ledger.jsonl"
-    if not ledger.is_file():
-        return []
-    return [json.loads(ln) for ln in ledger.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    receipts: list[dict[str, Any]] = []
+    for path in sorted((resolve_harness_dir(root) / "runs").glob("*/deploy_receipt.*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"unreadable deploy receipt {path.name}: {exc}") from exc
+        if not isinstance(data, dict):
+            raise ValueError(f"deploy receipt {path.name} is not a JSON object")
+        receipts.append(data)
+    return receipts
 
 
 def resolve_baseline_version(ctx: dict[str, Any], root: Path) -> tuple[str | None, int]:
@@ -22,8 +31,12 @@ def resolve_baseline_version(ctx: dict[str, Any], root: Path) -> tuple[str | Non
     env = str(ctx.get("target_env") or "staging")
     flag_base = ctx.get("deployed_baseline")
     prior_releases = int(ctx.get("prior_releases") or 0)
-    matched = [r for r in _load_receipts(root, ctx) if r.get("target_unit") == unit and r.get("target_env") == env]
-    matched.sort(key=lambda r: int(r.get("receipt_seq") or 0))
+    try:
+        receipts = _load_receipts(root, ctx)
+        matched = [r for r in receipts if r.get("target_unit") == unit and r.get("target_env") == env]
+        matched.sort(key=lambda r: int(r.get("receipt_seq") or 0))
+    except (ValueError, TypeError):
+        return None, 2
     if not matched:
         if flag_base == "none":
             return None, 0

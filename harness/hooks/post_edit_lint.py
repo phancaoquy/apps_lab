@@ -23,6 +23,10 @@ ODL_SUFFIXES = {".py", ".xml", ".csv", ".po", ".pot"}
 
 
 def _repo_root() -> Path:
+    cwd = Path.cwd().resolve()
+    for candidate in (cwd, *cwd.parents):
+        if (candidate / "harness" / "config.yaml").is_file() or (candidate / ".agents" / "hooks.json").is_file():
+            return candidate
     return Path(__file__).resolve().parents[2]
 
 

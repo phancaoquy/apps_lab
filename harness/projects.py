@@ -229,6 +229,7 @@ def sync_projects(
             dry_run=base_opts.dry_run,
             is_update=True,
             odoo_version=entry.version,
+            plugins=base_opts.plugins,
         )
         rep = install_or_update(source_root, target, opts=proj_opts)
         results.append(

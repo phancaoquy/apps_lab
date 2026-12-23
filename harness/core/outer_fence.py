@@ -70,7 +70,7 @@ def _matches_any(rel_posix: str, patterns: list[str]) -> bool:
 
 def _git_changed_and_untracked(root: Path, base_sha: str) -> list[str]:
     diff = subprocess.run(
-        ["git", "diff", "--name-only", base_sha],
+        ["git", "diff", "--name-only", "--no-renames", "-z", base_sha],
         cwd=str(root),
         check=False,
         capture_output=True,
@@ -78,9 +78,11 @@ def _git_changed_and_untracked(root: Path, base_sha: str) -> list[str]:
         encoding="utf-8",
         errors="replace",
     )
-    paths = [_norm(ln) for ln in diff.stdout.splitlines() if ln.strip()]
+    if diff.returncode != 0:
+        raise RuntimeError(f"git diff failed (rc={diff.returncode}): {diff.stderr.strip()[:300]}")
+    paths = [_norm(p) for p in diff.stdout.split("\0") if p.strip()]
     st = subprocess.run(
-        ["git", "status", "--porcelain", "--untracked-files=all"],
+        ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"],
         cwd=str(root),
         check=False,
         capture_output=True,
@@ -88,12 +90,20 @@ def _git_changed_and_untracked(root: Path, base_sha: str) -> list[str]:
         encoding="utf-8",
         errors="replace",
     )
-    for ln in st.stdout.splitlines():
-        if len(ln) > 3 and ln[:2] in {"??", "A ", " M", "M ", "D ", " R"}:
-            cand = ln[3:].strip().strip('"').split(" -> ")[-1]
-            if cand:
-                paths.append(_norm(cand))
-    return sorted(set(paths))
+    if st.returncode != 0:
+        raise RuntimeError(f"git status failed (rc={st.returncode}): {st.stderr.strip()[:300]}")
+    fields = st.stdout.split("\0")
+    idx = 0
+    while idx < len(fields):
+        entry = fields[idx]
+        idx += 1
+        if len(entry) < 4 or entry[:2] == "!!":
+            continue
+        paths.append(_norm(entry[3:]))
+        if (entry[0] in "RC" or entry[1] in "RC") and idx < len(fields):
+            paths.append(_norm(fields[idx]))
+            idx += 1
+    return sorted({p for p in paths if p})
 
 
 def _invoke_fence_handler(plugin_dir: Path, entrypoint: str, ctx: dict[str, Any]) -> dict[str, Any] | int | None:
@@ -138,7 +148,16 @@ def run_outer_fence(
     """Enforce FENCE-SCOPE-001 + EndOfTask hooks; revert TAMPER_ABORT (exit 30) on out-of-scope edits."""
     root = repo_root.resolve()
     unit_rel = _norm(target_unit_path)
-    changed = _git_changed_and_untracked(root, base_sha)
+    try:
+        changed = _git_changed_and_untracked(root, base_sha)
+    except RuntimeError as exc:
+        return {
+            "status": "TAMPER_ABORT",
+            "exit_code": 30,
+            "rule_id": "FENCE-GIT-ERROR",
+            "changed_files": [],
+            "violations": [{"rule_id": "FENCE-GIT-ERROR", "message": str(exc)}],
+        }
     forbidden = _load_forbidden_globs(root)
     scope_violations = [
         {"rule_id": "FENCE-SCOPE-001", "path": rel}

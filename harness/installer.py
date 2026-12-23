@@ -338,6 +338,22 @@ def _apply_plugin_config_and_skills(dst: Path, resolved_plugins: list[str], mani
         sync_skills(dst)
 
 
+_MUTATED_PAYLOAD_RELS = (
+    "harness/config.yaml",
+    ".pylintrc-mandatory",
+    ".pylintrc",
+    "pyproject.toml",
+)
+
+
+def _refresh_mutated_manifest(dst: Path, manifest: dict[str, str], conflicts: list[str]) -> None:
+    """Record on-disk hashes of files rewritten after copy so later updates see no false drift."""
+    for rel in _MUTATED_PAYLOAD_RELS:
+        path = dst / rel
+        if rel in manifest and rel not in conflicts and path.is_file():
+            manifest[rel] = _sha256_bytes(path.read_bytes())
+
+
 def _finalize_version(dst: Path, cfg: InstallOptions, include_odoo: bool) -> str:
     if not include_odoo:
         return "generic"
@@ -400,6 +416,7 @@ def install_or_update(
     if not cfg.dry_run:
         if resolved_plugins is not None:
             _apply_plugin_config_and_skills(dst, resolved_plugins, new_manifest)
+        _refresh_mutated_manifest(dst, new_manifest, buckets["conflicts"])
         prov_payload: dict[str, Any] = {
             "version": "2.0",
             "odoo_version": resolved_ver,
