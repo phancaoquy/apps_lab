@@ -55,22 +55,52 @@ def _build_history_entry(ver: str, date_str: str, diff: dict[str, Any]) -> str:
     for cat in pkg.CATEGORY_ORDER:
         items = by_cat.get(cat)
         if items:
-            lines.append(f"**{CATEGORY_TITLES[cat]}**")
+            lines.extend([f"**{CATEGORY_TITLES[cat]}**", ""])
             lines.extend(f"- {item['text']}" for item in items)
             lines.append("")
     delta = diff.get("delta_lines") or []
-    lines.append("**Technical delta** (generated)")
+    lines.extend(["**Technical delta** (generated)", ""])
     if delta:
         lines.extend(f"- {ln}" for ln in delta)
     else:
         lines.append("- No semantic schema changes.")
-    lines.append("")
-    return "\n".join(lines) + "\n"
+    return "\n".join(lines).rstrip("\n") + "\n"
 
 
-def _prepend_history(history_path: Path, entry_md: str) -> None:
-    existing = history_path.read_text(encoding="utf-8").replace("\r\n", "\n") if history_path.is_file() else ""
-    history_path.write_text(entry_md + existing, encoding="utf-8", newline="\n")
+def _format_history_prettier(history_path: Path, repo_root: Path | None) -> None:
+    if repo_root is None:
+        return
+    bin_name = "prettier.cmd" if sys.platform.startswith("win") else "prettier"
+    prettier_exe = repo_root / "node_modules" / ".bin" / bin_name
+    cfg_path = repo_root / "prettier.config.cjs"
+    if not (prettier_exe.is_file() and cfg_path.is_file()):
+        return
+    subprocess.run(
+        [str(prettier_exe), "--config", str(cfg_path), "--write", str(history_path)],
+        cwd=str(repo_root),
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    normalized = history_path.read_text(encoding="utf-8").replace("\r\n", "\n")
+    history_path.write_text(normalized, encoding="utf-8", newline="\n")
+
+
+def _prepend_history(
+    history_path: Path,
+    entry_md: str,
+    repo_root: Path | None = None,
+) -> None:
+    existing = (
+        history_path.read_text(encoding="utf-8").replace("\r\n", "\n").strip("\n")
+        if history_path.is_file()
+        else ""
+    )
+    entry_clean = entry_md.replace("\r\n", "\n").strip("\n")
+    combined = f"{entry_clean}\n\n{existing}\n" if existing else f"{entry_clean}\n"
+    history_path.write_text(combined, encoding="utf-8", newline="\n")
+    _format_history_prettier(history_path, repo_root)
 
 
 def _entry_hash(entry: dict[str, Any]) -> str:
@@ -133,7 +163,11 @@ def _execute_release_tx(root: Path, addon_dir: Path, tier: str, ctx: dict[str, A
     diff = ctx["diff"]
     if diff["required_bump"] != "initial":
         _rewrite_manifest_version(addon_dir / "__manifest__.py", ver)
-    _prepend_history(addon_dir / "readme" / "HISTORY.md", _build_history_entry(ver, ctx["date_str"], diff))
+    _prepend_history(
+        addon_dir / "readme" / "HISTORY.md",
+        _build_history_entry(ver, ctx["date_str"], diff),
+        repo_root=root,
+    )
     nf_dir = addon_dir / "readme" / "newsfragments"
     for frag_p in list(nf_dir.glob("*.md")) if nf_dir.is_dir() else []:
         if frag_p.is_file():

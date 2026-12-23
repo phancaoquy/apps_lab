@@ -839,3 +839,87 @@ def test_aadr06_ac02_review_render_and_validate(tmp_path: Path) -> None:
 
     docs_viols = [v for v in check_project_state(REPO_ROOT) if v.rule_id == "DOCS-008"]
     assert docs_viols == []
+
+
+def test_history_md_prettier_compliance_initial_and_multi_release(tmp_path: Path) -> None:
+    """Negative + positive proof: generated HISTORY.md passes repo Prettier config."""
+    import subprocess
+
+    bin_name = "prettier.cmd" if sys.platform.startswith("win") else "prettier"
+    prettier_exe = REPO_ROOT / "node_modules" / ".bin" / bin_name
+    cfg_path = REPO_ROOT / "prettier.config.cjs"
+    assert prettier_exe.is_file() and cfg_path.is_file()
+
+    def _prettier_check(target: Path) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [str(prettier_exe), "--config", str(cfg_path), "--check", str(target)],
+            cwd=str(REPO_ROOT),
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+
+    # Negative proof: legacy format (missing blank line + double trailing LF) fails Prettier.
+    legacy = tmp_path / "legacy_HISTORY.md"
+    legacy.write_text(
+        "## 19.0.1.0.0 (2026-12-23)\n\n"
+        "**Technical delta** (generated)\n"
+        "- Initial release of `x_rel`\n\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    assert _prettier_check(legacy).returncode != 0
+
+    rel_mod = _load_docs_mod("release")
+    gate_mod = _load_docs_mod("gate")
+    root = tmp_path / "repo_prettier"
+    addon = _setup_real_release_repo(root)
+
+    # Positive proof 1: pure-Python initial release without local node_modules.
+    r1 = rel_mod.release_module(root, "x_rel", by="phancaoquy", date_str="2026-12-23")
+    assert r1["status"] == "PASS"
+    history_path = addon / "readme" / "HISTORY.md"
+    hist_v1 = history_path.read_text(encoding="utf-8")
+    assert not hist_v1.endswith("\n\n")
+    assert _prettier_check(history_path).returncode == 0
+    assert gate_mod.check_docs(root, "x_rel")["passed"] is True
+
+    # Positive proof 2: multi-entry release remains Prettier-clean and DOCS-002 compliant.
+    (addon / "models" / "x_demo.py").write_text(
+        "from odoo import fields, models\n"
+        "class XRel(models.Model):\n"
+        "    _name = 'x.rel'\n"
+        "    _description = 'Demo'\n"
+        "    name = fields.Char(required=True)\n"
+        "    note = fields.Char()\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    nf = addon / "readme" / "newsfragments"
+    nf.mkdir(parents=True, exist_ok=True)
+    (nf / "T99.feature.md").write_text("Add note field.\n", encoding="utf-8", newline="\n")
+    _load_docs_mod("render").render_readme(addon, root, series="19.0")
+    subprocess.run(["git", "add", "."], cwd=root, check=True)
+    subprocess.run(["git", "commit", "-m", "feat: add note"], cwd=root, check=True, capture_output=True)
+    r2 = rel_mod.release_module(root, "x_rel", by="phancaoquy", date_str="2026-12-24")
+    assert r2["status"] == "PASS" and r2["version"] == "19.0.1.1.0"
+    assert _prettier_check(history_path).returncode == 0
+    assert gate_mod.check_docs(root, "x_rel")["passed"] is True
+
+    # Positive proof 3: > 88-char bullet line wrapped by repo Prettier when node_modules exists.
+    long_text = (
+        "Add extended counterpart reconciliation reporting summary with automatic "
+        "multi-company ledger verification across posted journal entries."
+    )
+    long_history = tmp_path / "wrapped_HISTORY.md"
+    rel_mod._prepend_history(
+        long_history,
+        rel_mod._build_history_entry(
+            "19.0.1.2.0",
+            "2026-12-25",
+            {"fragments": [{"category": "feature", "text": long_text}], "delta_lines": []},
+        ),
+        repo_root=REPO_ROOT,
+    )
+    assert _prettier_check(long_history).returncode == 0

@@ -1,7 +1,7 @@
 # approved_by: phancaoquy
-# approved_at_utc: 2026-12-22T10:35:48+00:00
-# version: 55
-# bundle_sha256: 7f1c81708673a21c31b4d28dc13630b293ace3cd61bd0342d8f4e8ebbd351c15
+# approved_at_utc: 2026-12-23T01:45:57+00:00
+# version: 57
+# bundle_sha256: 6a67e332c49d94281caab44c262b06c449d897a830ae3b58fd92ca4ff32bb459
 fbf24b9311ea454dbec74537c77e694732d7e602722cf34ab12efa0cf36bbe6e  .agents/hooks.json
 ced5534ac65ccbc742591f94bf6d6e8c7a8ff5bb34fe8a43635194bbe4a91a76  .github/allowed_signers
 6379127456f0c40beffbc6e30311f5e6e8e6847a833734e6cc5fa749af0592ec  .github/workflows/cd-deploy.yml
@@ -214,7 +214,7 @@ cff9ac4538115467d82d9943583a2d10fa95080dfef2d5c69d15450d7920af52  harness/plugin
 f19da03f69a0766002f0ef6bd2eebf46e45d689f3d9f7a4af9c32006272626a0  harness/plugins/odoo-stack/docs_pkg/facts.py
 84b835cff20f37a82fbe2162fa71d8c2827bd039ba9a9a158278f66d64324b97  harness/plugins/odoo-stack/docs_pkg/facts_xml.py
 c4819d50d9364abe9b1161bd32594247c66b45cfab4497fdd1046210a2512313  harness/plugins/odoo-stack/docs_pkg/gate.py
-cb60aaa3f0fd9bab2e1762c37527c24fb055b48a0e3b73e51d0a6fdd5f5f27e2  harness/plugins/odoo-stack/docs_pkg/release.py
+382fb080c6d4fb36433a617c3a6202ef8cc608c7cc3e6deaedb534c192dee793  harness/plugins/odoo-stack/docs_pkg/release.py
 ed0f41f503fc4233d8cbf31354f2870f930c54f3cdc8201d2179ede61c04db78  harness/plugins/odoo-stack/docs_pkg/render.py
 0fc5caad1e2093d464f4a9a978fa2caa8b5b766a5449e9859a541b07691fb959  harness/plugins/odoo-stack/docs_pkg/review_hooks.py
 91ec583c7da44c9cfc85495e01da4df9b6a5ee326ea93016d79fd20dab4fdb03  harness/plugins/odoo-stack/plugin.json
