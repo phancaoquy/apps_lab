@@ -4,4 +4,6 @@ Reusable engineering patterns for the `apps_lab` harness.
 
 ## Index
 
-- [`encoding-invariants.md`](encoding-invariants.md) — Pattern for ratcheting verified defects into deterministic static checks, lints, or hooks
+| File | Purpose |
+| --- | --- |
+| [`encoding-invariants.md`](encoding-invariants.md) | Ratchet verified defects into deterministic checks, lints, or hooks |

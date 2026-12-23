@@ -1,19 +1,16 @@
-# Architecture Decision Records & Resources (`docs/03_adr/`)
+# Architecture Decision Records (`docs/03_adr/`)
 
 Record non-trivial architectural and domain-boundary decisions as numbered ADRs (`ADR-XXXX-<slug>.md`).
-
-Create a new ADR via:
 
 ```powershell
 uv run odoo-harness adr new "<decision title>"
 ```
 
-Required sections verified deterministically by `uv run odoo-harness check-state`:
-- `# ADR-XXXX: <Title>`
-- `## Status` (`Proposed`, `Accepted`, `Deprecated`, or `Superseded`)
-- `## Context`
-- `## Decision`
-- `## Consequences`
+## Required Sections (`check-state`)
+
+- **Heading:** `# ADR-XXXX: <Title>`
+- **Lifecycle:** `## Status` (`Proposed`, `Accepted`, `Deprecated`, or `Superseded`)
+- **Body:** `## Context`, `## Decision`, and `## Consequences`
 
 ## Index
 
@@ -31,13 +28,15 @@ Required sections verified deterministically by `uv run odoo-harness check-state
 | [`ADR-0010`](ADR-0010-aadr-09-micro-kernel-pluggable-architecture.md) | `AADR-09`: Micro-Kernel Pluggable Architecture |
 | [`ADR-0011`](ADR-0011-aadr-00-phase0-formal-verifier-plugins.md) | `AADR-00`: Phase 0 Formal Verifier Plugins |
 | [`ADR-0012`](ADR-0012-aadr-10-skill-governance-portability-and-odoo-i18n.md) | `AADR-10`: Skill Governance, Portability & `odoo-i18n` |
-| [`ADR-0013`](ADR-0013-t019-per-peer-oci-and-s3-plugins.md) | `T-019`: Per-Peer OCI Execution and S3 Plugins (v6 approved at ledger sequence 43; file retained) |
-| [`ADR-0014`](ADR-0014-s3-agy-worktree-cedar-adapter.md) | `S3-AGY-01`: Host-Worktree, Core Cedar, and Trusted Handback (v1 approved at ledger `27484ab8eb06`; file retained Proposed) |
-| [`ADR-0015`](ADR-0015-s3-dsh-oci-adapter.md) | `S3-DSH-01`: DeepSeek Harness OCI Adapter (v1 approved at ledger seq 52; file retained Proposed) |
-| [`ADR-0016`](ADR-0016-s3-dsh-pin-0-3-0-rc-4.md) | `S3-DSH-01`: Upgrade OCI Pin to `@deepseek-ai/dsh@0.3.0-rc.4` (v1 approved at ledger `d8339bcbf702`; file retained Proposed) |
+| [`ADR-0013`](ADR-0013-t019-per-peer-oci-and-s3-plugins.md) | `T-019`: Per-Peer OCI & S3 Plugins (v6, seq 43) |
+| [`ADR-0014`](ADR-0014-s3-agy-worktree-cedar-adapter.md) | `S3-AGY-01`: Host-Worktree, Cedar, Handback (v1 `27484ab8eb06`) |
+| [`ADR-0015`](ADR-0015-s3-dsh-oci-adapter.md) | `S3-DSH-01`: DeepSeek Harness OCI Adapter (v1, seq 52) |
+| [`ADR-0016`](ADR-0016-s3-dsh-pin-0-3-0-rc-4.md) | `S3-DSH-01`: OCI Pin `@deepseek-ai/dsh@0.3.0-rc.4` (v1 `d8339bcbf702`) |
+
+> Note: `ADR-0014`, `ADR-0015`, and `ADR-0016` retain `Proposed` in-file text after ledger approval.
 
 ## Architecture & Domain References
 
-- Domain Glossary: [`docs/GLOSSARY.md`](../GLOSSARY.md)
-- Edition & Foundation Policy: [`harness/config.yaml`](../../harness/config.yaml)
-- Coding Standards: [`CODING_STANDARDS.md`](../../CODING_STANDARDS.md)
+- **Domain glossary:** [`docs/GLOSSARY.md`](../GLOSSARY.md)
+- **Foundation policy:** [`harness/config.yaml`](../../harness/config.yaml)
+- **Coding standards:** [`CODING_STANDARDS.md`](../../CODING_STANDARDS.md)

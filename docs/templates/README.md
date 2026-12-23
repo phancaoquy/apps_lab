@@ -4,5 +4,7 @@ Standard templates for execution plans and bounded harness improvement experimen
 
 ## Index
 
-- [`exec-plan.md`](exec-plan.md) — Execution plan template (`docs/04_plans/active/<slug>.md`)
-- [`harness-improvement.md`](harness-improvement.md) — Harness improvement experiment template (`improve-harness`)
+| Template | Use Case |
+| --- | --- |
+| [`exec-plan.md`](exec-plan.md) | Execution plans under `docs/04_plans/active/<slug>.md` |
+| [`harness-improvement.md`](harness-improvement.md) | Bounded experiments for `improve-harness` |

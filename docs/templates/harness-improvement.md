@@ -1,13 +1,15 @@
 # Harness Improvement Experiment: <Title>
 
-- **Baseline Revision / Date**: `<git_sha>` / `<YYYY-MM-DD>`
-- **Maintainer / Owner**: `<github_user>`
+Test one bounded harness change against a measured baseline and a fresh rerun.
+
+- **Baseline Revision / Date:** `<git_sha>` / `<YYYY-MM-DD>`
+- **Maintainer / Owner:** `<github_user>`
 
 ## 1. Observed Baseline
 
-- Representative task & failure evidence: ...
-- Earliest upstream gap (`Context` | `Capability` | `Domain ownership` | `Authority` | `Proof` | `Environment`): ...
-- Trajectory metrics (turns, tool-error retries, ordering violations, token cost, pinned model): ...
+- **Failure evidence:** Representative task and observed error.
+- **Earliest upstream gap:** `Context` | `Capability` | `Domain ownership` | `Authority` | `Proof` | `Environment`.
+- **Trajectory metrics:** Turns, tool-error retries, ordering violations, token cost, and pinned model.
 
 ## 2. Single Bounded Intervention
 
@@ -20,7 +22,7 @@ Maintenance owner and removal condition:
 
 ## 3. Verification & Fresh Rerun
 
-- `uv run odoo-harness premerge` result: ...
-- Fresh-session rerun outcome vs baseline: ...
-- Trajectory delta vs baseline (turns / retries / token cost): ...
-- Expired soft-rule/workaround retirement check (pre-re-seal): ...
+- **`premerge` result:** ...
+- **Fresh-session rerun:** Outcome compared to baseline.
+- **Trajectory delta:** Turns, retries, and token cost delta.
+- **Retirement check:** Expired soft-rule/workaround cleanup before re-seal.

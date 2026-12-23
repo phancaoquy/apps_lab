@@ -1,20 +1,22 @@
 ## Summary
 
-- Spec / Issue: `docs/02_specs/<module>.md` / `#`
-- Module(s): `02_modules/<tier>/<module>`
+State the linked spec, target module, and observable behavior change in 1-2 sentences.
+
+- **Spec / Issue:** `docs/02_specs/<module>.md` / `#`
+- **Module(s):** `02_modules/<tier>/<module>`
 
 ## Deterministic Verification Evidence
 
-- [ ] `uv run odoo-harness check-spec <module>` passes (if `docs/02_specs/<module>.md` exists)
-- [ ] `uv run odoo-harness check-state` passes (`docs/06_project/features.json`, `tasks.json`, `timeline.jsonl`, `docs/03_adr/`)
-- [ ] Stage 1 static gates pass locally (`uv run odoo-harness verify <module>`) and `.harness/evidence/latest-<module>.md` is attached/summarized
-- [ ] Stage 2 Docker runtime (`ci-stage2-runtime.yml` / deploy server: clean `-i` + `--test-enable` + `-u` upgrade) passes when targeting runtime deploy
+- [ ] `uv run odoo-harness check-spec <module>` passed (when spec exists).
+- [ ] `uv run odoo-harness check-state` passed (`features.json`, `tasks.json`, `timeline.jsonl`, `docs/03_adr/`).
+- [ ] Stage 1 `uv run odoo-harness verify <module>` passed; `.harness/evidence/latest-<module>.md` summarized.
+- [ ] Stage 2 Docker runtime (`ci-stage2-runtime.yml` / deploy server: `-i`, `--test-enable`, `-u`) passed for runtime deploys.
 
 ## Cold Two-Axis Review (`code-review` + `odoo-code-review`)
 
-- **Standards Axis**: (architecture, least-privilege ACLs/rules, multi-company, batch ORM, N+1, test depth)
-- **Spec Axis**: (all `AC-XX` criteria implemented & verified; no scope creep)
+- **Standards Axis:** Check architecture, least-privilege ACLs/rules, multi-company isolation, batch ORM, N+1, and test depth.
+- **Spec Axis:** Confirm every `AC-XX` criterion is implemented and verified with zero scope creep.
 
 ## Ratchet Check
 
-- [ ] Any repeatable defect found during Stage 2 or Cold Review was ratcheted into `harness/checks/odoo19_structural.py` + `tests_harness/` (or N/A — none discovered)
+- [ ] Repeatable Stage 2 or review defect ratcheted into `harness/checks/odoo19_structural.py` + `tests_harness/` (or N/A: none found).
