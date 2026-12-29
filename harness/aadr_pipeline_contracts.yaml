@@ -15,9 +15,10 @@ states:
   - DONE
   - ABORTED
 active_stage_skills:
-  AADR01_WAIT_APPROVAL: ["agentic-state-output", "ste80-humanizer"]
+  AADR01_WAIT_APPROVAL: ["design-principles", "project-goals", "empirical-research", "agentic-state-output", "ste80-humanizer"]
+  AADR02_DESIGN_GATE: ["design-principles", "empirical-research", "agentic-state-output", "ste80-humanizer"]
   AADR04_DEBUG_GATE: ["diagnosing-bugs", "agentic-state-output", "ste80-humanizer"]
-  AADR04_EXEC_LOOP: ["diagnosing-bugs", "agentic-state-output", "ste80-humanizer"]
+  AADR04_EXEC_LOOP: ["diagnosing-bugs", "blast-radius", "empirical-research", "agentic-state-output", "ste80-humanizer"]
 transitions:
   - { from: AADR03_DEP_GATE, to: AADR04_DEBUG_GATE, guard: "work_kind == bugfix" }
   - { from: AADR06_WAIT_REVIEW, to: AADR08_MERGE_RELEASE, guard: "APPROVED && release_approved" }

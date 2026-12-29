@@ -112,6 +112,7 @@ uv run odoo-harness project sync [--all]
 
 ## Autonomous Workflow & Ratchet
 
+- **Pre-implementation decisions:** Route trade-offs to `design-principles`, outcome bars to `project-goals`, and spikes to `empirical-research` (`blast-radius` for change impact).
 - **Greenfield loop:** Use `odoo-auto-develop` (`Ground -> Scaffold -> Implement + Tests -> Verify Loop -> Cold Review -> Ratchet`).
 - **Standards and ratchet:** Apply [CODING_STANDARDS.md](CODING_STANDARDS.md) for judgment and [docs/patterns/encoding-invariants.md](docs/patterns/encoding-invariants.md) for invariant encoding.
 - **Adversarial anti-loop gate:** Fix verified findings at the class-of-bug level with tests across coupled surfaces, and emit `[GAP | AMBIGUITY]` on ambiguity. Cap review at `2` rounds (`round1_full` -> Patch -> `round2_delta` via `REVIEW_BASELINE.json`): pass at `0` blockers / `0` majors (`blocking_count == 0`; `minor` never loops), and trigger HARD STOP via `[GAP | AMBIGUITY]` on any Round-2 blocker/major.

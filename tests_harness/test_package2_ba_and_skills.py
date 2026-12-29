@@ -10,19 +10,29 @@ import yaml
 from harness.checks.ba_diagram_gate import check_ba_gate, check_open_questions
 from harness.cli import build_parser
 from harness.config import load_harness_config
+from harness.core.skill_governance import (
+    FENCE_BLOCK_RE,
+    GHOST_REF_RE as GHOST_SKILL_REFS_RE,
+    MD_REL_LINK_RE,
+    VENDOR_LOCK_RE,
+    VN_DIACRITICS_RE,
+)
 from harness.standards.sync import SOURCE_TEMPLATES
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 CURATED_OFFICIAL_SKILLS = {
-    # agentic-core (9)
+    # agentic-core (12)
     "agentic-state-output": "agentic-core",
     "blast-radius": "agentic-core",
+    "design-principles": "agentic-core",
     "diagnosing-bugs": "agentic-core",
+    "empirical-research": "agentic-core",
     "encode-invariant": "agentic-core",
     "find-skills": "agentic-core",
     "improve-harness": "agentic-core",
     "no-prose": "agentic-core",
+    "project-goals": "agentic-core",
     "ste80-humanizer": "agentic-core",
     "writing-for-agents": "agentic-core",
     # ba-pipeline (5)
@@ -55,17 +65,6 @@ SSOT_LAYER_ROOTS = {
     "odoo-stack": REPO_ROOT / "harness" / "plugins" / "odoo-stack" / "skills",
     "verifiers": REPO_ROOT / "harness" / "plugins" / "verifiers" / "skills",
 }
-
-VN_DIACRITICS_RE = re.compile(
-    r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡ"
-    r"ùúụủũưừứựửữỳýỵỷỹđÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨ"
-    r"ÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ]"
-)
-VENDOR_LOCK_RE = re.compile(
-    r"(\.claude/|CLAUDE\.md|CLAUDE_|poteto-mode|\.\./\.\./rules/|brain/principles|"
-    r"TaskOutput|AskUserQuestion|\b(?:claude|codex|cursor|anthropic|setup-matt-pocock-skills)\b)",
-    re.IGNORECASE,
-)
 
 
 def test_ba_oq_001_catches_unresolved_questions_and_tbd_and_passes_when_resolved(
@@ -123,7 +122,7 @@ def test_ba_oq_001_catches_unresolved_questions_and_tbd_and_passes_when_resolved
 
 
 def test_all_curated_skills_are_english_portable_and_strictly_partitioned() -> None:
-    """Every skill across 2-Zone SSOT matches the curated 26-skill portable catalog."""
+    """Every skill across 2-Zone SSOT matches the curated 29-skill portable catalog."""
     actual_by_layer: dict[str, str] = {}
     for layer, layer_root in SSOT_LAYER_ROOTS.items():
         if layer_root.is_dir():
@@ -166,18 +165,10 @@ def test_all_curated_skills_are_english_portable_and_strictly_partitioned() -> N
                     assert not VN_DIACRITICS_RE.search(text), f"Non-English text in BA file {subfile}"
 
 
-GHOST_SKILL_REFS_RE = re.compile(
-    r"(odoo-17\.0|odoo-18\.0|odoo-19\.0|odoo-20\.0|odoo-migration|odoo-grill-me|"
-    r"odoo-website|odoo-report-migration|thermo-nuclear-review|dyl-review|\bgrilling\b|"
-    r"maintain-verification-skill|maintain-formal-verification-skill|"
-    r"\$ODOO_SOURCE|\$ODOO_TOOL_README|\$ODOO_BASE_COMMAND|\bstatechart\b)"
-)
 ODOO_BANNED_FENCE_RE = re.compile(
     r"(states=|type\s*=\s*['\"]json['\"]|lazyTranslation|default_code\s*=|"
     r"load_lang\(|useService\(['\"](?:user|router)['\"]\)|#\s*sudo:)"
 )
-MD_REL_LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
-FENCE_BLOCK_RE = re.compile(r"```.*?```", re.DOTALL)
 
 
 def test_skill_gov_005_no_ghost_refs_broken_links_vendor_files_or_odoo_hallucinations() -> None:
@@ -243,3 +234,71 @@ def test_ste80_humanizer_guide_only_and_no_p1_overhead() -> None:
     assert all(
         "check-ste" not in (item.get("allow_subcommand") or []) for item in allowed
     )
+
+
+def test_new_core_skills_stack_agnostic_and_evidence_ladder_ssot() -> None:
+    """Ensure new core skills stay stack-agnostic and reuse evidence ladder."""
+    core_root = SSOT_LAYER_ROOTS["agentic-core"]
+    odoo_word_re = re.compile(r"(?i)\bodoo\b(?!-harness)")
+
+    for skill_name in ("design-principles", "empirical-research", "project-goals"):
+        skill_md = core_root / skill_name / "SKILL.md"
+        assert skill_md.is_file(), f"Missing {skill_md}"
+        text = skill_md.read_text(encoding="utf-8")
+        assert len(text.splitlines()) <= 100, f"{skill_name} exceeds 100 lines"
+        assert "02_modules/" not in text, f"{skill_name} leaks 02_modules/"
+        assert not odoo_word_re.search(text), (
+            f"{skill_name} leaks stack-specific Odoo term"
+        )
+
+    blast_md = (core_root / "blast-radius" / "SKILL.md").read_text(encoding="utf-8")
+    assert len(blast_md.splitlines()) <= 100, "blast-radius exceeds 100 lines"
+    assert "empirical-research" in blast_md
+    assert "### How sure are you" not in blast_md
+
+
+def test_stage_skills_and_requirements_stay_synced() -> None:
+    """Verify stage skills, §3.5 requirements, and AGENTS.md match core catalog."""
+    contracts_path = REPO_ROOT / "harness" / "aadr_pipeline_contracts.yaml"
+    contracts = yaml.safe_load(contracts_path.read_text(encoding="utf-8"))
+    valid_states = set(contracts["states"])
+    stage_skills = contracts["active_stage_skills"]
+    assert isinstance(stage_skills, dict) and stage_skills
+
+    used_skills: set[str] = set()
+    for stage_name, skills in stage_skills.items():
+        assert stage_name in valid_states, f"Unknown stage key {stage_name!r}"
+        assert isinstance(skills, list), f"{stage_name} skills must be a list"
+        assert "agentic-state-output" in skills, (
+            f"{stage_name} missing agentic-state-output"
+        )
+        for skill in skills:
+            assert CURATED_OFFICIAL_SKILLS.get(skill) == "agentic-core", (
+                f"{stage_name} references non-core/unknown skill {skill!r}"
+            )
+            used_skills.add(skill)
+    assert {
+        "design-principles",
+        "project-goals",
+        "empirical-research",
+        "blast-radius",
+    } <= used_skills
+
+    req_text = (
+        REPO_ROOT / "docs" / "01_requirements" / "agentic-harness-requirements.md"
+    ).read_text(encoding="utf-8")
+    section_match = re.search(r"### 3\.5\b.*?(?=\n---\n|\n## )", req_text, re.DOTALL)
+    assert section_match is not None, "Missing §3.5 in agentic-harness-requirements.md"
+    section_35 = section_match.group(0)
+    core_skills = sorted(
+        name
+        for name, layer in CURATED_OFFICIAL_SKILLS.items()
+        if layer == "agentic-core"
+    )
+    assert len(core_skills) == 12
+    for skill in core_skills:
+        assert skill in section_35, f"§3.5 missing core skill {skill!r}"
+
+    agents_text = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    for skill in ("design-principles", "project-goals", "empirical-research"):
+        assert skill in agents_text, f"AGENTS.md missing {skill!r}"

@@ -24,6 +24,8 @@ GHOST_REF_RE = re.compile(
     r"(odoo-17\.0|odoo-18\.0|odoo-19\.0|odoo-20\.0|odoo-migration|odoo-grill-me|"
     r"odoo-website|odoo-report-migration|thermo-nuclear-review|dyl-review|\bgrilling\b|"
     r"create-verification-skill|create-formal-verification-skill|"
+    r"maintain-verification-skill|maintain-formal-verification-skill|"
+    r"`(?:how|why|arena|unslop)`|"
     r"\$ODOO_SOURCE|\$ODOO_TOOL_README|\$ODOO_BASE_COMMAND|\bstatechart\b)"
 )
 MD_REL_LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")

@@ -64,6 +64,8 @@ def test_ac03_fsm_start_blocks_stage2_disabled_and_emits_tla_valid_trace(tmp_pat
     projected = {d.name for d in (root / ".agents" / "skills").iterdir() if d.is_dir()}
     assert projected == {
         "diagnosing-bugs",
+        "blast-radius",
+        "empirical-research",
         "agentic-state-output",
         "ste80-humanizer",
         "tdd",

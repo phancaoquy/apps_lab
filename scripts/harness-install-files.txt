@@ -20,11 +20,14 @@ eslint.config.cjs
 harness/core/skills/agentic-state-output/**/*
 harness/core/skills/ste80-humanizer/**/*
 harness/core/skills/blast-radius/**/*
+harness/core/skills/design-principles/**/*
 harness/core/skills/diagnosing-bugs/**/*
+harness/core/skills/empirical-research/**/*
 harness/core/skills/encode-invariant/**/*
 harness/core/skills/find-skills/**/*
 harness/core/skills/improve-harness/**/*
 harness/core/skills/no-prose/**/*
+harness/core/skills/project-goals/**/*
 harness/core/skills/writing-for-agents/**/*
 .paseo-slp/**/*
 harness/*.py

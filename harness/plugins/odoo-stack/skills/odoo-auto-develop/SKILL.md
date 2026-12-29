@@ -20,6 +20,8 @@ Follow this closed-loop workflow for every addon under `02_modules/apps/` (`deps
    - `uv run odoo-harness search "<topic>" --scope standards --json`
 4. Load `CODING_STANDARDS.md` and `harness/standards/versions/<series>/profile.yaml` for the active series. Compose specialized domains: `odoo-ui-design` (views/OWL/SCSS), `odoo-testing` (Python/Hoot/Playwright), `odoo-report-design` (QWeb/PDF), `odoo-security-review` (controllers/ORM security). Run `uv run odoo-harness impact <module>` when modifying inherited models or `02_modules/apps/`.
 
+- **Pre-implementation framing:** For Odoo scope or priority trade-offs before Phase 2, pair Core `project-goals` (targeting `02_modules/apps/` or `02_modules/custom/` and `harness/config.yaml` budgets), `empirical-research` (spiking `01_base/` APIs at rung 3+ via `uv run odoo-harness search` or minimal probes), and `design-principles` (alongside `CODING_STANDARDS.md`).
+
 ## Phase 2: Trace & Scaffold
 
 1. Before overriding an existing flow (`action_*`, `write`, `create`, controllers, crons), trace the call chain via `uv run odoo-harness search` (entrypoints, `super()` returns, `@api.depends`, constraints, ACLs, company domains) so overrides preserve side effects.
