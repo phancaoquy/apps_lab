@@ -327,13 +327,12 @@ def test_fail_fast_proof_state_circuit_breaker_and_stop_gate(tmp_path: Path) -> 
 
 
 def test_slp_freeze_manifest_and_cli_parsing() -> None:
-    """Verify .paseo-slp/ is frozen, installable, and new CLI commands parse."""
+    """Verify frozen harness files remain installable and CLI commands parse."""
     real_root = get_repo_root()
-    assert is_frozen_harness_path(".paseo-slp/workspace-protocol.md")
-    assert is_frozen_harness_path(".paseo-slp/slp-routing.json")
+    assert is_frozen_harness_path("harness/config.yaml")
+    assert not is_frozen_harness_path(".paseo-slp/slp-routing.json")
     manifest = expand_install_manifest(real_root)
-    assert ".paseo-slp/workspace-protocol.md" in manifest
-    assert ".paseo-slp/slp-routing.json" in manifest
+    assert "harness/config.yaml" in manifest
 
     parser = build_parser()
     assert parser.parse_args(["impact", "--mermaid"]).mermaid is True
@@ -368,7 +367,6 @@ def test_pre_tool_and_stop_gate_hardened_blocks(tmp_path: Path) -> None:
         "git push origin main",
         "git push --force",
         "sed -i 's/a/b/' harness/cli.py",
-        "rm .paseo-slp/slp-routing.json",
         "Set-Content .agents/hooks.json foo",
     ):
         res = evaluate_pre_tool(

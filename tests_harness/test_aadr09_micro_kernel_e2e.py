@@ -61,7 +61,7 @@ def test_active_plugins_and_schema_ssot() -> None:
     """AADR-09:AC-01/02/12 & AADR-10:AC-01: active plugins, PLUG-001/002 clean, zero skill drift."""
     assert scan_core_imports(REPO_ROOT) == []
     plugins = load_enabled_plugins(REPO_ROOT)
-    assert {p.plugin_id for p in plugins} == {"verifiers", "dev-pipeline", "ba-pipeline", "odoo-stack", "deploy-harden", "paseo-slp", "doc-pipeline"}
+    assert {p.plugin_id for p in plugins} == {"verifiers", "dev-pipeline", "ba-pipeline", "odoo-stack", "deploy-harden", "doc-pipeline"}
     registry = load_schema_registry(REPO_ROOT, plugins)
     assert len(registry) == 18
     assert audit_ssot_and_projection(REPO_ROOT) == []

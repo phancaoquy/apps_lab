@@ -302,7 +302,6 @@ def test_interactive_sealed_command_boundaries(tmp_path: Path, monkeypatch) -> N
     for denied_cmd in (
         "uv run odoo-harness approve task T-027",
         "uv run odoo-harness harness unlock",
-        "uv run odoo-harness slp-fleet sync --apply",
         "git push",
         "git commit --no-verify",
         "rm -rf .",

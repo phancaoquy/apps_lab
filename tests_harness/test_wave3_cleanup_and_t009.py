@@ -90,10 +90,6 @@ def test_deleted_files_and_stale_references_are_absent() -> None:
     assert "load_sibling" not in (
         REPO_ROOT / "harness/plugins/odoo-stack/dep_pkg/base_integrity.py"
     ).read_text(encoding="utf-8")
-    for rel in ("harness/plugins/paseo-slp/scripts/probe_dsh_live.py", "scripts/probes/probe_s3_dsh_peer.py"):
-        assert "/mnt/c/Users/caoqu" not in (REPO_ROOT / rel).read_text(encoding="utf-8")
-    protocol = (REPO_ROOT / ".paseo-slp/workspace-protocol.md").read_text(encoding="utf-8")
-    assert "debug propose" not in protocol
     resources = (REPO_ROOT / "RESOURCES.md").read_text(encoding="utf-8")
     for raw in re.findall(r"\]\(([^)]+)\)", resources):
         target = raw.split("#", 1)[0]

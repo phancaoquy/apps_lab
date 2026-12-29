@@ -54,7 +54,6 @@ DANGEROUS_COMMAND_PATTERNS = (
     (re.compile(r"\bgit" + _GIT_GLOBAL_FLAGS + r"clean\b[^\n]*-[a-zA-Z]*f"), "destructive git clean -f is blocked."),
     (re.compile(r"\bgit" + _GIT_GLOBAL_FLAGS + r"branch\b[^\n]*\s-D\b"), "destructive git branch -D is blocked."),
     (re.compile(r"(?:\bodoo-harness\b|\bharness\.cli\b)[^\n]*\bapprove\b"), "human-only approval gate: agents cannot execute `odoo-harness approve`."),
-    (re.compile(r"(?:\bodoo-harness\b|\bharness\.cli\b)[^\n]*\bslp-fleet\s+sync\b[^\n]*--apply\b"), "human-only remote fleet sync gate: agents cannot execute `slp-fleet sync --apply`."),
     (re.compile(r"(?:\bodoo-harness\b|\bharness\.cli\b)[^\n]*\bharness\s+unlock\b"), "human-only gate: agents cannot execute `odoo-harness harness unlock`."),
     (re.compile(r"(?:\bmemory_lock\b[^\n]*\b(?:unseal_harness|approve_artifact)\b|\b(?:unseal_harness|approve_artifact)\s*\()"), "human-only gate: agents cannot invoke approval or unseal functions."),
     (re.compile(r"(?:\bodoo-harness\b|\bharness\.cli\b)[^\n]*\breview\s+decide\b"), "human-only HITL-4/5 gate: agents cannot execute `odoo-harness review decide`."),
@@ -72,9 +71,9 @@ DANGEROUS_COMMAND_PATTERNS = (
     ),
     (
         re.compile(
-            r"(?:\b" + _SHELL_MUTATORS + r"\b[^\n]*(?:(?:^|[\s\"'\\./])harness[/\\]|\.paseo-slp[/\\]?|\.agents[/\\]hooks\.json|docs[/\\]02_specs[/\\]templates[/\\])"
-            r"|\bsed\s+-i[^\n]*(?:harness[/\\]|\.paseo-slp|\.agents[/\\]hooks\.json|docs[/\\]02_specs[/\\]templates)"
-            r"|>>?\s*[\"']?[^\"'\s]*(?:harness[/\\]|\.paseo-slp|\.agents[/\\]hooks\.json|docs[/\\]02_specs[/\\]templates))",
+            r"(?:\b" + _SHELL_MUTATORS + r"\b[^\n]*(?:(?:^|[\s\"'\\./])harness[/\\]|\.agents[/\\]hooks\.json|docs[/\\]02_specs[/\\]templates[/\\])"
+            r"|\bsed\s+-i[^\n]*(?:harness[/\\]|\.agents[/\\]hooks\.json|docs[/\\]02_specs[/\\]templates)"
+            r"|>>?\s*[\"']?[^\"'\s]*(?:harness[/\\]|\.agents[/\\]hooks\.json|docs[/\\]02_specs[/\\]templates))",
             re.IGNORECASE,
         ),
         "frozen harness assets cannot be mutated via shell.",

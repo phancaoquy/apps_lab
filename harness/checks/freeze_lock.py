@@ -19,7 +19,6 @@ FROZEN_PREFIXES = (
     "docker/",
     "docs/02_specs/templates/",
     "specs/templates/",
-    ".paseo-slp/",
 )
 FROZEN_FILES = (
     ".pylintrc",

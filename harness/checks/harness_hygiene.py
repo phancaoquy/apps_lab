@@ -14,7 +14,6 @@ from harness.runner import find_venv_bin
 RUFF_HIGH_SIGNAL_SELECT = "F,B,BLE001,S101,S110,S112,S603,PLW1510,I001"
 MAX_HARNESS_FILE_SLOC = 1000
 _ALLOWED_LOADER_REL = "harness/core/plugin_loader.py"
-_ALLOWED_LOADER_PREFIX = "harness/plugins/paseo-slp/worker/"
 
 
 def _iter_tooling_py(repo_root: Path) -> list[Path]:
@@ -58,12 +57,12 @@ def check_harness_sloc_cap(
 
 
 def check_single_dynamic_loader(repo_root: Path) -> list[Violation]:
-    """Forbid spec_from_file_location outside plugin_loader.py and isolated worker bridges."""
+    """Forbid spec_from_file_location outside plugin_loader.py."""
     root = repo_root.resolve()
     violations: list[Violation] = []
     for py_file in _iter_tooling_py(root):
         rel = py_file.relative_to(root).as_posix()
-        if rel == _ALLOWED_LOADER_REL or rel.startswith(_ALLOWED_LOADER_PREFIX):
+        if rel == _ALLOWED_LOADER_REL:
             continue
         source = py_file.read_text(encoding="utf-8", errors="replace")
         try:

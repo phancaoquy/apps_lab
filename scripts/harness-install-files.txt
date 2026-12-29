@@ -29,7 +29,6 @@ harness/core/skills/improve-harness/**/*
 harness/core/skills/no-prose/**/*
 harness/core/skills/project-goals/**/*
 harness/core/skills/writing-for-agents/**/*
-.paseo-slp/**/*
 harness/*.py
 harness/search_index_pkg/**/*.py
 harness/cli_pkg/*.py

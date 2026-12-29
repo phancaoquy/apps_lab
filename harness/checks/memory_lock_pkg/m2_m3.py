@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from pathlib import Path
@@ -22,13 +21,8 @@ M3_PLUGIN_IDS = frozenset({
     "ba-pipeline",
     "odoo-stack",
     "deploy-harden",
-    "paseo-slp",
     "doc-pipeline",
 })
-M3_MANIFEST = ".paseo-slp/s3-image-manifest.json"
-M3_SOCKET_RECEIPT = ".harness/evidence/t019_ro_socket_probe.json"
-M3_PEER_RECEIPT = ".harness/evidence/t019_live_edited_peer_ro_socket.json"
-M3_BASE_DIGEST = "node@sha256:7d44e1134e45410e9d513b5b0ca605e0d5b2140eee40fcf77e85f3dded87e4ce"
 
 
 def validate_m2_acceptance_evidence(repo_root: Path, evidence_path: Path) -> dict[str, Any]:
@@ -90,62 +84,8 @@ def validate_m2_acceptance_evidence(repo_root: Path, evidence_path: Path) -> dic
     }
 
 
-def _m3_runtime_receipts(root: Path) -> dict[str, str]:
-    """Recheck the pinned worker and the two exact local S3 proof files."""
-    paths = {rel: (root / rel).resolve() for rel in (M3_MANIFEST, M3_SOCKET_RECEIPT, M3_PEER_RECEIPT)}
-    for rel, path in paths.items():
-        if not path.is_relative_to(root) or not path.is_file():
-            raise ValueError(f"M3 runtime receipt is missing or escapes the repo: {rel}")
-    manifest = json.loads(paths[M3_MANIFEST].read_text(encoding="utf-8"))
-    socket = json.loads(paths[M3_SOCKET_RECEIPT].read_text(encoding="utf-8"))
-    peer = json.loads(paths[M3_PEER_RECEIPT].read_text(encoding="utf-8"))
-    image_id = manifest.get("worker_image_id")
-    if (
-        not isinstance(image_id, str)
-        or not re.fullmatch(r"sha256:[0-9a-f]{64}", image_id)
-        or manifest.get("base_repo_digest") != M3_BASE_DIGEST
-        or manifest.get("worker_cli_spec") != "@openai/codex@0.155.1"
-        or socket.get("image_id") != image_id
-        or peer.get("worker_image_id") != image_id
-    ):
-        raise ValueError("M3 runtime receipts do not match the pinned worker image")
-    if (
-        socket.get("socket_bind_rw") is not False
-        or any(socket.get(f"{name}_reply") != "ok" for name in ("llm.sock", "kernel.sock"))
-        or any(socket.get(f"{name}_unlink_errno") != 30 for name in ("llm.sock", "kernel.sock"))
-    ):
-        raise ValueError("M3 socket receipt does not prove read-only listeners")
-    unit = peer.get("target_unit")
-    changed = peer.get("changed_files")
-    if (
-        peer.get("status") != "ACCEPTED"
-        or peer.get("trusted_scoped_verify") != "PASS"
-        or peer.get("credentials_mounted") is not False
-        or not isinstance(unit, str)
-        or not re.fullmatch(r"[a-z][a-z0-9_]*", unit)
-        or not isinstance(changed, list)
-        or len(changed) != 1
-        or any(not isinstance(item, str) or not item.startswith(f"02_modules/custom/{unit}/") for item in changed)
-    ):
-        raise ValueError("M3 peer receipt does not prove scoped acceptance")
-    source_raw = peer.get("source_path")
-    if not isinstance(source_raw, str):
-        raise ValueError("M3 accepted source path is missing")
-    source = (root / source_raw).resolve()
-    evidence_root = (root / ".harness/evidence").resolve()
-    if (
-        not source.is_relative_to(evidence_root)
-        or not source.is_file()
-        or not source.relative_to(root).as_posix().endswith("/" + changed[0])
-    ):
-        raise ValueError("M3 accepted source is outside evidence")
-    if hashlib.sha256(source.read_bytes()).hexdigest() != peer.get("source_sha256"):
-        raise ValueError("M3 accepted source hash changed")
-    return {rel: _sha256_file(path) for rel, path in paths.items()}
-
-
 def validate_m3_acceptance_evidence(repo_root: Path, evidence_path: Path) -> dict[str, Any]:
-    """Validate seven-plugin formal proof and local OCI acceptance for an M3 human seal."""
+    """Validate six-plugin formal proof for an M3 human seal."""
     from harness.core import plugin_loader
     from harness.core.validate_contract import load_schema_registry
 
@@ -161,7 +101,7 @@ def validate_m3_acceptance_evidence(repo_root: Path, evidence_path: Path) -> dic
     plugins = plugin_loader.load_enabled_plugins(root)
     active = {plugin.plugin_id for plugin in plugins}
     if active != M3_PLUGIN_IDS or payload.get("active_plugins") != sorted(active):
-        raise ValueError("M3 evidence requires the exact seven-plugin S3 profile.")
+        raise ValueError("M3 evidence requires the exact six-plugin profile.")
     schemas = load_schema_registry(root, plugins)
     if len(schemas) != 18 or payload.get("schema_inventory") != {"ids": sorted(schemas), "files": facade._m2_schema_hashes(root, plugins)}:
         raise ValueError("M3 evidence requires the exact 18-schema inventory.")
@@ -186,26 +126,18 @@ def validate_m3_acceptance_evidence(repo_root: Path, evidence_path: Path) -> dic
             or _sha256_file(result_path) != row.get("sha256")
         ):
             raise ValueError(f"M3 formal result mismatch for {row['plugin_id']}")
-    if payload.get("runtime_receipts") != facade._m3_runtime_receipts(root):
-        raise ValueError("M3 runtime receipts do not match current proof files")
     return {
         "schema_version": 1,
         "bundle_sha256": _sha256_file(path),
         "arch_inputs_sha256": fingerprint,
         "schema_inventory_sha256": canonical_sha256(payload["schema_inventory"]),
-        "runtime_receipts_sha256": canonical_sha256(payload["runtime_receipts"]),
         "path": path.relative_to(root).as_posix(),
     }
 
 
 def _m3_arch_inputs(root: Path, plugins: list[Any]) -> dict[str, str]:
-    """Bind the OCI image recipe in addition to the M2 architecture sources."""
-    inputs = ml()._m2_arch_inputs(root, plugins)
-    dockerfile = root / "harness/plugins/paseo-slp/worker/Dockerfile"
-    if not dockerfile.is_file():
-        raise ValueError("M3 worker Dockerfile is missing")
-    inputs[_rel_posix(dockerfile, root)] = _sha256_file(dockerfile)
-    return dict(sorted(inputs.items()))
+    """Bind the M3 architecture sources for the six-plugin profile."""
+    return dict(sorted(ml()._m2_arch_inputs(root, plugins).items()))
 
 
 def _require_current_m3_adr(root: Path) -> None:

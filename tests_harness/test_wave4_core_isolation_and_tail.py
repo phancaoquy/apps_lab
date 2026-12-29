@@ -3,16 +3,13 @@
 from __future__ import annotations
 
 import json
-import subprocess
-import sys
 from pathlib import Path
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 
 from jsonschema import Draft202012Validator
 
 from harness.core.fsm.engine import stage_allowed_skills
 from harness.core.fsm.resume import TaskRun
-from harness.core.plugin_loader import load_module_from_path
 from harness.core.verify.fast_tier import resolve_unit_dir
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -21,34 +18,6 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 def test_harness_has_no_sys_path_mutation() -> None:
     matches = [path for path in (REPO_ROOT / "harness").rglob("*.py") if "sys.path" in path.read_text(encoding="utf-8")]
     assert matches == []
-
-
-def test_fresh_process_dispatch_and_fleet_help() -> None:
-    for command in ("slp-dispatch", "slp-fleet"):
-        result = subprocess.run(
-            ["uv", "run", "odoo-harness", command, "--help"],
-            cwd=REPO_ROOT, capture_output=True, text=True, check=False, timeout=60,
-        )
-        assert result.returncode == 0, result.stderr
-        assert f"odoo-harness {command}" in result.stdout
-
-
-def test_sibling_loader_reuses_monkeypatched_module(monkeypatch) -> None:
-    scripts = REPO_ROOT / "harness/plugins/paseo-slp/scripts"
-    sibling_loader = load_module_from_path(
-        scripts / "_siblings.py", mod_name="_siblings", contain_within=scripts, cache=True,
-    )
-    fake = ModuleType("fleet")
-    monkeypatch.setitem(sys.modules, "fleet", fake)
-    assert sibling_loader.load_siblings("fleet")[0] is fake
-
-
-def test_dispatch_uses_shared_search_adapter() -> None:
-    source = (REPO_ROOT / "harness/plugins/paseo-slp/scripts/dispatch_cli.py").read_text(encoding="utf-8")
-    assert "from harness.core.adapters.code_search import" in source
-    for name in ("_strip_python", "_strip_xml", "_strip_js_scss", "_python_outline"):
-        assert f"def {name}(" not in source
-    assert "_stdlib_search = _base_code_search" in source
 
 
 def test_core_and_cedar_have_no_stack_literals() -> None:
@@ -101,7 +70,3 @@ def test_stack_manifest_contract_and_skills() -> None:
 
 def test_live_probes_are_outside_test_tree() -> None:
     assert list((REPO_ROOT / "tests_harness").glob("probe_s3_*.py")) == []
-    for name in ("probe_s3_agy_live.py", "probe_s3_agy_peer.py", "probe_s3_dsh_peer.py"):
-        path = REPO_ROOT / "scripts/probes" / name
-        assert path.is_file()
-        assert "Path(__file__).resolve().parents[2]" in path.read_text(encoding="utf-8")

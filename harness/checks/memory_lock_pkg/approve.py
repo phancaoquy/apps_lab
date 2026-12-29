@@ -60,7 +60,7 @@ def approve_artifact(
         from harness.core import plugin_loader
 
         ids = {plugin.plugin_id for plugin in plugin_loader.load_enabled_plugins(root)}
-        if {"paseo-slp", "doc-pipeline"} <= ids:
+        if "doc-pipeline" in ids:
             raise ValueError("M3 Harness approval requires validated --m3-evidence.")
         previously_bound = any(
             record.get("m2_acceptance") for record in facade.load_approvals(root)

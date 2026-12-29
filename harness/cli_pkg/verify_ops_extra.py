@@ -17,7 +17,6 @@ def _cmd_verify_arch(args: argparse.Namespace) -> int:
         _m2_arch_inputs,
         _m2_schema_hashes,
         _m3_arch_inputs,
-        _m3_runtime_receipts,
         _sha256_file,
         canonical_sha256,
         m2_public_trace_record,
@@ -52,7 +51,7 @@ def _cmd_verify_arch(args: argparse.Namespace) -> int:
             print("M2 evidence requires --trace-task-id.", file=sys.stderr)
             return 2
         if milestone == "M3" and task_id:
-            print("M3 evidence uses live S3 receipts; omit --trace-task-id.", file=sys.stderr)
+            print("M3 evidence does not use --trace-task-id.", file=sys.stderr)
             return 2
     plugins = load_enabled_plugins(root)
     before_inputs = (
@@ -110,12 +109,6 @@ def _cmd_verify_arch(args: argparse.Namespace) -> int:
         }
         if milestone == "M2":
             bundle.update({"trace_mode": "complete", "trace_task_id": task_id, "traces": [trace]})
-        else:
-            try:
-                bundle["runtime_receipts"] = _m3_runtime_receipts(root)
-            except (OSError, ValueError) as exc:
-                print(f"M3 evidence blocked: {exc}", file=sys.stderr)
-                return 1
         evidence_dir.mkdir(parents=True, exist_ok=True)
         temporary = evidence_dir / f"{milestone.lower()}_evidence.pending.json"
         temporary.write_text(json.dumps(bundle, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
