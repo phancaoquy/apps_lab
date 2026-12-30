@@ -14,13 +14,13 @@
 
 ## Recent Timeline (Last 10)
 
-- `2026-12-22T08:45:09` **[milestone]** (50990af): GitHub Actions CI Stage 1 run 51012008740 on sealed Harness v51 (50990af) PASSED in 5m49s: cedar 4.15.0 and tla2tools v1.8.0 cached/verified, sync-skills projected=26, premerge 8/8 PASS (incl. full 3-verifier verify-arch), and reconcile_skills --require-sources PASS (9 files, 0 issues).
-- `2026-12-22T08:55:26` **[milestone]** (9f1a3f2): GitHub Actions CI Stage 2 (Docker Odoo Runtime) run 51015359755 on main (50990af, sealed v51) PASSED in 2m4s for anniversary_remind: 10/10 static gates PASS, docker-test-build (66.79s), docker-db-test-up (9.83s), odoo19-install-and-test (21.07s, 17 tests, 0 failures), odoo19-upgrade (3.39s, 0 failures), odoo19-database-cleanup PASS, and artifact odoo-stage2-evidence (ID 17528683213, 22725 bytes) uploaded.
-- `2026-12-22T09:12:27` **[decision]** (4333662): Human dropped dirty gm_community from onboarding/fleet scope (cleanly restored to main 18ce31763) and pivoted consumer proof to clean Odoo 19 Community repo C:/Users/caoqu/home/workspace/odoo19_clean_consumer installed with sealed Harness v51.
-- `2026-12-22T09:12:28` **[milestone]** (4333662): Clean Odoo 19 consumer C:/Users/caoqu/home/workspace/odoo19_clean_consumer (521b172, sealed v51): install added=316 conflicts=0; local detect-version/doctor/check-state/check-memory/guard-freeze/search/premerge (5/5) PASS; AADR-01 scaffold --dry-run blocked (BA-DIAG-001 RC=1); slp-fleet plan READY, preview noop; live fleet run S3-FLEET-CLEAN-ODOO19-20261222 exited FAIL only on detached-worktree missing sync-skills (4/5 premerge gates PASS, 0 orphan worktrees).
-- `2026-12-22T09:16:12` **[decision]** (89bda83): Unsealed harness v52 by @phancaoquy: Fix detached-worktree sync-skills in slp-fleet, include docker/Dockerfile and docker/odoo.test.conf in consumer install manifest, and fix empty 01_base/enterprise doctor check (v52)
-- `2026-12-22T09:28:17` **[approval]** (89bda83): Approved harness:harness v53 by @phancaoquy (2f0525a4c7b3)
-- `2026-12-22T09:29:14` **[milestone]** (89bda83): Sealed Harness v53 (2f0525a4c7b3): fixed detached-worktree sync-skills in slp-fleet, added docker/Dockerfile and docker/odoo.test.conf to consumer install manifest, fixed empty 01_base/enterprise doctor check; live clean consumer S3-FLEET-CLEAN-ODOO19-V52 PASS (5/5 premerge gates, 0 orphans), Windows tests_harness 547 passed / 14 skipped / 0 failed, M3 3/3 PROVED (c4b149ae2574).
-- `2026-12-22T10:26:04` **[decision]** (7431ad3): Unsealed harness v54 by @phancaoquy: Add scannable format-routing readability rules (numbers, tables, bold-led bullets, max 2 prose sentences) to AGENTS.md and harness/core/skills/ste80-humanizer/SKILL.md for global consumer propagation (v54)
-- `2026-12-22T10:35:48` **[approval]** (7431ad3): Approved harness:harness v55 by @phancaoquy (7f1c81708673)
-- `2026-12-22T10:36:24` **[milestone]** (7431ad3): Sealed Harness v55 (7f1c81708673): added scannable format-routing readability rules to AGENTS.md and harness/core/skills/ste80-humanizer/SKILL.md (547 passed, 14 skipped, M3 3/3 PROVED dad2d40a6c88).
+- `2026-12-23T05:41:42` **[decision]** (e4d0fb1): Unsealed harness v62 by @phancaoquy: Wave 3: clean dead code, remove legacy T-009 fallback, migrate consumer, and drop OpenCode audit files (v62)
+- `2026-12-23T06:38:06` **[approval]** (e4d0fb1): Approved harness:harness v63 by @phancaoquy (642eb2b0aac5)
+- `2026-12-23T06:38:43` **[decision]** (e4d0fb1): Unsealed harness v64 by @phancaoquy: Wave 4 tail cleanup
+- `2026-12-23T07:35:00` **[approval]** (e4d0fb1): Approved harness:harness v65 by @phancaoquy (7305c22872a8)
+- `2026-12-25T01:58:24` **[decision]** (2b8f0bc): Unsealed harness v66 by @phancaoquy: Install REA skill and clean-room behavioral probe
+- `2026-12-29T02:54:11` **[approval]** (2b8f0bc): Approved harness:harness v67 by @phancaoquy (726fafdc0714)
+- `2026-12-29T10:33:00` **[approval]** (0df00a9): Approved harness:harness v68 by @phancaoquy (922a1c3ea4b0)
+- `2026-12-29T10:33:06` **[decision]** (0df00a9): Unsealed harness v69 by @phancaoquy: Retire paseo-slp (replaced by slp-graph)
+- `2026-12-29T10:33:52` **[decision]** (0df00a9): Unsealed harness v70 by @phancaoquy: Retire paseo-slp (replaced by slp-graph)
+- `2026-12-29T10:39:11` **[approval]** (0df00a9): Approved harness:harness v71 by @phancaoquy (922a1c3ea4b0)
