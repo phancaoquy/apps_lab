@@ -11,6 +11,7 @@ from typing import Any
 import cedarpy
 import yaml
 
+from harness.checks.text_policy import check_unsolicited_text_file_write
 from harness.core.plugin_loader import (
     Plugin,
     PluginLoadError,
@@ -147,6 +148,13 @@ def _build_action_and_attrs(
         attrs, err = build_path_resource_attrs(raw_path, env)
         if err or attrs is None:
             return None, None, err or "Write path rejected."
+        text_deny = check_unsolicited_text_file_write(
+            str(attrs.get("rel_posix") or ""),
+            env.repo_root,
+            tool_name,
+        )
+        if text_deny is not None:
+            return None, None, text_deny["reason"]
         action = 'Action::"Write"' if tool_name == "write_file" else 'Action::"Edit"'
         return action, attrs, None
     if tool_name == "run_command":

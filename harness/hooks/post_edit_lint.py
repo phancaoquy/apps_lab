@@ -18,7 +18,26 @@ from harness.core.checks.anti_gaming import check_lean_sorry, check_unit_anti_ga
 from harness.runner import find_node_bin, find_venv_bin
 from harness.standards import get_effective_odoo_version
 
-WATCHED_SUFFIXES = {".py", ".xml", ".csv", ".js", ".po", ".pot", ".scss", ".css"}
+WATCHED_SUFFIXES = {
+    ".py",
+    ".xml",
+    ".csv",
+    ".js",
+    ".po",
+    ".pot",
+    ".scss",
+    ".css",
+    ".md",
+    ".markdown",
+    ".txt",
+    ".text",
+    ".rst",
+    ".adoc",
+    ".asciidoc",
+    ".org",
+    ".rtf",
+    ".log",
+}
 ODL_SUFFIXES = {".py", ".xml", ".csv", ".po", ".pot"}
 
 

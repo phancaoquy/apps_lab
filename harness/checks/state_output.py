@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from harness.checks.check_types import Violation
+from harness.checks.text_policy import has_non_english_prose
 
 HEADER_RE = re.compile(
     r"^\[(DONE \| (?:REVIEW_REQUIRED|CLOSED)"
@@ -58,6 +59,7 @@ def validate_state_output(
     path: str = "<response>",
     check_ste: bool = False,
     repo_root: Path | None = None,
+    require_english: bool = True,
 ) -> list[Violation]:
     """Validate that `text` strictly follows the `agentic-state-output` contract."""
     stripped = text.lstrip("\ufeff")
@@ -125,6 +127,19 @@ def validate_state_output(
                 1,
                 "HITL boundary violated: agent must never claim to run "
                 "`odoo-harness approve`.",
+            )
+        )
+
+    if require_english and has_non_english_prose(stripped):
+        violations.append(
+            Violation(
+                "OUT-LANG-001",
+                "ERROR",
+                path,
+                1,
+                "Non-English prose detected in default agent response. "
+                "[AGENT-FIX] Write responses in native English by default unless "
+                "the user explicitly requested another language.",
             )
         )
 

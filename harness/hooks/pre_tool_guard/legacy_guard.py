@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import cast
 
 from harness.checks.freeze_lock import is_frozen_harness_path
+from harness.checks.text_policy import check_unsolicited_text_file_write
 from harness.config import get_specs_dir
 
 AGENT_FORBIDDEN_WRITE_FILENAMES = {
@@ -118,7 +119,12 @@ def _active_debug_lock_reason(root: Path, mod_name: str, sub_rel: str) -> str | 
     return None
 
 
-def _check_legacy_write(root: Path, raw_path: str) -> dict[str, str] | None:
+def _check_legacy_write(
+    root: Path,
+    raw_path: str,
+    *,
+    tool_name: str = "write_file",
+) -> dict[str, str] | None:
     target_path = Path(raw_path)
     if not target_path.is_absolute():
         target_path = root / target_path
@@ -134,6 +140,10 @@ def _check_legacy_write(root: Path, raw_path: str) -> dict[str, str] | None:
         return {"decision": "deny", "reason": f"{rel_posix or target_path.name!r} is a human-only approval lock/ledger."}
     if (root / "HARNESS_LOCK.sha256").is_file() and rel_posix and is_frozen_harness_path(rel_posix):
         return {"decision": "deny", "reason": f"HARNESS_LOCK.sha256 is active: {rel_posix!r} is frozen."}
+    if rel_posix:
+        text_deny = check_unsolicited_text_file_write(rel_posix, root, tool_name)
+        if text_deny is not None:
+            return text_deny
     parts = rel_posix.split("/")
     if len(parts) >= 4 and parts[0] == "02_modules" and parts[1] in {"apps", "custom"}:
         mod_name, sub_rel = parts[2], "/".join(parts[3:])
@@ -179,7 +189,7 @@ def evaluate_legacy_pre_tool(payload: dict[str, object], root: Path) -> dict[str
     if tool_name in {"write_file", "edit_file"}:
         raw_path = args.get("Path") or args.get("TargetFile") or args.get("file_path") or ""
         if isinstance(raw_path, str) and raw_path.strip():
-            denied = _check_legacy_write(root, raw_path)
+            denied = _check_legacy_write(root, raw_path, tool_name=tool_name)
             if denied is not None:
                 return denied
     if tool_name == "run_command":

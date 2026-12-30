@@ -9,6 +9,10 @@ import sys
 from pathlib import Path
 
 from harness.checks.check_types import Violation
+from harness.checks.text_policy import (
+    check_english_first_docs,
+    check_unsolicited_text_files,
+)
 from harness.runner import find_venv_bin
 
 RUFF_HIGH_SIGNAL_SELECT = "F,B,BLE001,S101,S110,S112,S603,PLW1510,I001"
@@ -120,6 +124,7 @@ def check_harness_hygiene(
     repo_root: Path,
     *,
     include_ruff: bool = True,
+    include_text_policy: bool = True,
 ) -> list[Violation]:
     """Run all high-ROI hygiene checks for harness/ and scripts/."""
     violations = [
@@ -128,6 +133,9 @@ def check_harness_hygiene(
     ]
     if include_ruff:
         violations.extend(check_ruff_high_signal(repo_root))
+    if include_text_policy:
+        violations.extend(check_english_first_docs(repo_root))
+        violations.extend(check_unsolicited_text_files(repo_root))
     return violations
 
 
@@ -144,7 +152,7 @@ def main(argv: list[str] | None = None) -> int:
         print(item.format_line())
     if violations:
         return 1
-    print("[PASS] harness-hygiene (SLOC cap, single loader, Ruff high-signal)")
+    print("[PASS] harness-hygiene (SLOC cap, single loader, Ruff high-signal, text-policy)")
     return 0
 
 

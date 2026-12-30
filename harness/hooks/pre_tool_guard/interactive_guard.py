@@ -11,6 +11,7 @@ from harness.checks.freeze_lock import (
     FROZEN_PREFIXES,
     is_frozen_harness_path,
 )
+from harness.checks.text_policy import check_unsolicited_text_file_write
 from harness.hooks.pre_tool_guard.legacy_guard import (
     AGENT_FORBIDDEN_WRITE_FILENAMES,
     AGENT_FORBIDDEN_WRITE_RELS,
@@ -255,7 +256,12 @@ def _is_locked_spec_write(root: Path, rel_posix: str) -> bool:
     return False
 
 
-def _check_interactive_write(root: Path, raw_path: str) -> dict[str, str]:
+def _check_interactive_write(
+    root: Path,
+    raw_path: str,
+    *,
+    tool_name: str = "write_file",
+) -> dict[str, str]:
     err = _validate_raw_path_syntax(raw_path)
     if err is not None:
         return _deny(err)
@@ -276,7 +282,10 @@ def _check_interactive_write(root: Path, raw_path: str) -> dict[str, str]:
         )
     if _is_locked_spec_write(root, rel_posix):
         return _deny(f"Spec {rel_posix!r} is locked by approval_lock.json.")
-    legacy_deny = _check_legacy_write(root, raw_path)
+    text_deny = check_unsolicited_text_file_write(rel_posix, root, tool_name)
+    if text_deny is not None:
+        return text_deny
+    legacy_deny = _check_legacy_write(root, raw_path, tool_name=tool_name)
     return legacy_deny if legacy_deny is not None else {"decision": "allow"}
 
 
@@ -312,7 +321,7 @@ def evaluate_interactive_sealed_pre_tool(
     if tool_name == "read_file":
         return _check_interactive_read(root, _extract_path_arg(args))
     if tool_name in {"write_file", "edit_file"}:
-        return _check_interactive_write(root, _extract_path_arg(args))
+        return _check_interactive_write(root, _extract_path_arg(args), tool_name=tool_name)
     if tool_name == "run_command":
         raw_cmd = args.get("CommandLine") or args.get("command") or ""
         return _check_interactive_command(raw_cmd if isinstance(raw_cmd, str) else "")

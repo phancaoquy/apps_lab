@@ -27,6 +27,9 @@ _CODING_COOKIE_RE = re.compile(r"^#\s*-\*-\s*coding[:=]\s*[\w-]+\s*-\*-", re.IGN
 _TYPE_IGNORE_RE = re.compile(r"^#\s*type:\s*ignore\[[A-Za-z0-9_,\s-]+\]")
 _WAIVER_RE = re.compile(r"^#\s*WAIVER\(([a-z-]+)\):\s*(DEC-\d{4}-\d{3})\b")
 _ALLOWED_TXT = frozenset({"requirements.txt", "constraints.txt"})
+_EXTRA_FORBIDDEN_PROSE_SUFFIXES = frozenset(
+    {".markdown", ".text", ".adoc", ".asciidoc", ".org", ".rtf", ".log"}
+)
 _FORBIDDEN_DOMAIN_MODS = frozenset(
     {"odoo", "os", "pathlib", "requests", "urllib", "httpx", "socket", "subprocess", "psycopg2", "sqlite3", "shutil", "tempfile", "random", "uuid"}
 )
@@ -235,6 +238,10 @@ def scan_hygiene_file(root: Path, unit_name: str, fpath: Path) -> list[dict[str,
         return [_v("CODE-HYG-001", rel, 1, f"Unauthorized .txt file '{fpath.name}'")]
     if suf == ".md" and "/readme/" not in f"/{rel}":
         return [_v("CODE-HYG-001", rel, 1, "Markdown files under 02_modules/ must live in readme/")]
+    if suf == ".rst" and fpath.name.lower() != "readme.rst" and "/readme/" not in f"/{rel}":
+        return [_v("CODE-HYG-001", rel, 1, f"Unauthorized .rst file '{fpath.name}' under 02_modules/")]
+    if suf in _EXTRA_FORBIDDEN_PROSE_SUFFIXES:
+        return [_v("CODE-HYG-001", rel, 1, f"Unauthorized text/prose file '{fpath.name}' under 02_modules/")]
     if suf == ".js":
         txt = fpath.read_text(encoding="utf-8", errors="replace")
         out: list[dict[str, Any]] = []
