@@ -31,7 +31,7 @@ MEDIA_TYPES: dict[str, tuple[str, str]] = {
     ".webm": ("video", "video/webm"),
     ".mp4": ("video", "video/mp4"),
 }
-AC_PATTERN = re.compile(r"(AC-\d+)\b", re.IGNORECASE)
+AC_PATTERN = re.compile(r"(?<![A-Za-z0-9])(AC-\d+)(?![A-Za-z0-9])", re.IGNORECASE)
 SAFE_ID_RE = re.compile(r"[^a-zA-Z0-9_-]+")
 SAFE_SEGMENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
@@ -140,20 +140,41 @@ def _is_safe_segment(raw: str) -> bool:
     return bool(raw) and ".." not in raw and bool(SAFE_SEGMENT_RE.fullmatch(raw))
 
 
-def _allowed_media_roots(root: Path) -> tuple[Path, Path]:
-    return (
-        (root / ".harness" / "runs").resolve(),
-        (root / ".harness" / "evidence").resolve(),
-    )
+def _allowed_media_roots(root: Path) -> tuple[Path, ...]:
+    allowed: list[Path] = []
+    for raw_base in (root / ".harness" / "runs", root / ".harness" / "evidence"):
+        if _has_symlink_within(root, raw_base):
+            continue
+        try:
+            resolved_base = raw_base.resolve(strict=False)
+        except OSError:
+            continue
+        if resolved_base != root and resolved_base.is_relative_to(root):
+            allowed.append(resolved_base)
+    return tuple(allowed)
 
 
-def _contained_child(base: Path, *parts: str) -> Path | None:
-    resolved_base = base.resolve()
+def _contained_child(root: Path, base: Path, *parts: str) -> Path | None:
+    if _has_symlink_within(root, base):
+        return None
+    try:
+        resolved_base = base.resolve(strict=False)
+    except OSError:
+        return None
+    if resolved_base == root or not resolved_base.is_relative_to(root):
+        return None
+    raw_candidate = base.joinpath(*parts)
+    if _has_symlink_within(root, raw_candidate):
+        return None
     try:
         candidate = resolved_base.joinpath(*parts).resolve(strict=False)
     except OSError:
         return None
-    if candidate == resolved_base or not candidate.is_relative_to(resolved_base):
+    if (
+        candidate == resolved_base
+        or not candidate.is_relative_to(resolved_base)
+        or not candidate.is_relative_to(root)
+    ):
         return None
     return candidate
 
@@ -189,13 +210,20 @@ def _load_json(path: Path) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
+def _is_link_or_junction(path: Path) -> bool:
+    if path.is_symlink():
+        return True
+    is_junction = getattr(path, "is_junction", None)
+    return bool(is_junction and is_junction())
+
+
 def _has_symlink_within(root: Path, candidate: Path) -> bool:
-    """Return True if candidate or any parent strictly under root is a symlink."""
+    """Return True if candidate or any parent strictly under root is a link/junction."""
     cur = candidate
     while cur != cur.parent:
         if cur == root:
             return False
-        if cur.is_symlink():
+        if _is_link_or_junction(cur):
             return True
         cur = cur.parent
     return False
@@ -206,7 +234,7 @@ def _validate_media_candidate(root: Path, raw: str | Path) -> Path | None:
     if not text or "\x00" in text:
         return None
     p = Path(text)
-    if p.is_symlink():
+    if _is_link_or_junction(p):
         return None
     candidate = p if p.is_absolute() else (root / p)
     if candidate.suffix.lower() not in MEDIA_TYPES:
@@ -218,6 +246,8 @@ def _validate_media_candidate(root: Path, raw: str | Path) -> Path | None:
     except OSError:
         return None
     allowed_roots = _allowed_media_roots(root)
+    if resolved.suffix.lower() not in MEDIA_TYPES or not resolved.is_relative_to(root):
+        return None
     if not any(
         resolved != base and resolved.is_relative_to(base) for base in allowed_roots
     ):
@@ -236,7 +266,7 @@ def _read_acs(root: Path, unit: str) -> tuple[list[tuple[str, str]], dict[str, A
     if not _is_safe_segment(unit):
         raise ValueError(f"Invalid unit identifier: {unit!r}")
     contract_path = _contained_child(
-        root / "docs" / "02_specs", unit, "ac_contract.json"
+        root, root / "docs" / "02_specs", unit, "ac_contract.json"
     )
     contract = _load_json(contract_path) if contract_path else None
     contract = contract or {}
@@ -253,11 +283,12 @@ def _read_acs(root: Path, unit: str) -> tuple[list[tuple[str, str]], dict[str, A
 
 
 def _load_proof_candidate(
-    runs_dir: Path, entry: Path, unit: str, contract_tid: str | None
+    root: Path, entry: Path, unit: str, contract_tid: str | None
 ) -> tuple[float, str, dict[str, Any], Path] | None:
-    if not entry.is_dir() or entry.is_symlink():
+    if not entry.is_dir() or _is_link_or_junction(entry):
         return None
-    proof_path = _contained_child(runs_dir, entry.name, "proof_state.json")
+    runs_dir = root / ".harness" / "runs"
+    proof_path = _contained_child(root, runs_dir, entry.name, "proof_state.json")
     data = _load_json(proof_path) if proof_path is not None else None
     if data is None or proof_path is None:
         return None
@@ -273,11 +304,20 @@ def _load_proof_candidate(
 def _find_proof_state(
     root: Path, unit: str, tid: str | None, contract_tid: str | None
 ) -> tuple[str | None, dict[str, Any] | None, Path | None]:
+    if tid and not _is_safe_segment(tid):
+        raise ValueError(f"Invalid task_id identifier: {tid!r}")
+    fallback_tid = tid if tid else contract_tid
     runs_dir = root / ".harness" / "runs"
+    if _has_symlink_within(root, runs_dir):
+        return fallback_tid, None, None
+    try:
+        resolved_runs = runs_dir.resolve(strict=False)
+    except OSError:
+        return fallback_tid, None, None
+    if resolved_runs == root or not resolved_runs.is_relative_to(root):
+        return fallback_tid, None, None
     if tid:
-        if not _is_safe_segment(tid):
-            raise ValueError(f"Invalid task_id identifier: {tid!r}")
-        proof_path = _contained_child(runs_dir, tid, "proof_state.json")
+        proof_path = _contained_child(root, runs_dir, tid, "proof_state.json")
         if proof_path is None:
             return tid, None, None
         return tid, _load_json(proof_path), proof_path if proof_path.is_file() else None
@@ -287,7 +327,7 @@ def _find_proof_state(
     candidates = [
         item
         for entry in runs_dir.iterdir()
-        if (item := _load_proof_candidate(runs_dir, entry, unit, contract_tid))
+        if (item := _load_proof_candidate(root, entry, unit, contract_tid))
     ]
     if not candidates:
         return contract_tid, None, None
@@ -298,20 +338,23 @@ def _find_proof_state(
 
 def _collect_run_dir_candidates(run_dir: Path) -> list[Path]:
     found: list[Path] = []
-    if not run_dir.is_dir() or run_dir.is_symlink():
+    if not run_dir.is_dir() or _is_link_or_junction(run_dir):
         return found
     for dirpath, dirnames, filenames in os.walk(run_dir, followlinks=False):
         base = Path(dirpath)
         kept_dirs: list[str] = []
         for name in sorted(dirnames):
             sub = base / name
-            if sub.is_symlink():
+            if _is_link_or_junction(sub):
                 continue
             kept_dirs.append(name)
         dirnames[:] = kept_dirs
         for name in sorted(filenames):
             file_path = base / name
-            if file_path.suffix.lower() in MEDIA_TYPES:
+            if (
+                not _is_link_or_junction(file_path)
+                and file_path.suffix.lower() in MEDIA_TYPES
+            ):
                 found.append(file_path)
     return found
 
@@ -326,7 +369,7 @@ def _discover_media(
         for shot in ui.get("screenshots") or []:
             raw_entries.append(str(shot))
     if tid and _is_safe_segment(tid):
-        run_dir = _contained_child(root / ".harness" / "runs", tid)
+        run_dir = _contained_child(root, root / ".harness" / "runs", tid)
         if run_dir is not None:
             for path in _collect_run_dir_candidates(run_dir):
                 raw_entries.append(str(path))
@@ -377,9 +420,12 @@ def _upsert_assignment(
     acs: list[tuple[str, str]] = meta["acs"]
     now = _now_iso()
     workspace_posix = root.as_posix()
-    ws_hash = _sha256_bytes(workspace_posix.lower().encode("utf-8"))[:10]
+    key_material = json.dumps(
+        [workspace_posix.lower(), unit, task_id or ""], separators=(",", ":")
+    ).encode("utf-8")
+    key_hash = _sha256_bytes(key_material)[:12]
     title = f"Final Review: {unit}" + (f" ({task_id})" if task_id else "")
-    det_id = f"asgn_hr_{ws_hash}_{_safe_slug(unit)}_{_safe_slug(task_id or 'latest')}"
+    det_id = f"asgn_hr_{key_hash}_{_safe_slug(unit)}_{_safe_slug(task_id or 'latest')}"
     ac_strings = [f"{ac_id}: {desc}" for ac_id, desc in acs]
     objective = f"Human AADR-06 final review for {unit}"
     row = conn.execute(
@@ -387,12 +433,6 @@ def _upsert_assignment(
         r"WHERE LOWER(REPLACE(workspace_path, '\', '/')) = LOWER(?) AND title = ?",
         (workspace_posix, title),
     ).fetchone()
-    if row is None:
-        row = conn.execute(
-            "SELECT id FROM assignments "
-            r"WHERE id = ? AND LOWER(REPLACE(workspace_path, '\', '/')) = LOWER(?)",
-            (det_id, workspace_posix),
-        ).fetchone()
     if row is not None:
         assignment_id = str(row["id"])
         conn.execute(
@@ -440,6 +480,66 @@ def _sync_manual_checks(
     return int(row[0]) if row else 0
 
 
+def _update_media_row(
+    conn: sqlite3.Connection,
+    existing_id: str,
+    task_id: str | None,
+    item: dict[str, Any],
+) -> None:
+    conn.execute(
+        """
+        UPDATE media_artifacts
+        SET task_id = ?, ac_key = ?, kind = ?, mime_type = ?,
+            caption = ?, sha256 = ?, byte_size = ?, metadata_json = ?
+        WHERE id = ?
+        """,
+        (
+            task_id,
+            item["ac_key"],
+            item["kind"],
+            item["mime_type"],
+            item["caption"],
+            item["sha256"],
+            item["byte_size"],
+            json.dumps({"rel_path": item["rel_path"]}),
+            existing_id,
+        ),
+    )
+
+
+def _insert_media_row(
+    conn: sqlite3.Connection,
+    assignment_id: str,
+    task_id: str | None,
+    item: dict[str, Any],
+) -> str:
+    fp, sha = item["file_path"], item["sha256"]
+    med_id = f"med_{_sha256_bytes(f'{assignment_id}:{fp}:{sha}'.encode())[:12]}"
+    conn.execute(
+        """
+        INSERT INTO media_artifacts (
+          id, assignment_id, task_id, ac_key, kind, mime_type,
+          file_path, caption, sha256, byte_size, metadata_json, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            med_id,
+            assignment_id,
+            task_id,
+            item["ac_key"],
+            item["kind"],
+            item["mime_type"],
+            fp,
+            item["caption"],
+            sha,
+            item["byte_size"],
+            json.dumps({"rel_path": item["rel_path"]}),
+            _now_iso(),
+        ),
+    )
+    return med_id
+
+
 def _sync_media(
     conn: sqlite3.Connection,
     assignment_id: str,
@@ -454,63 +554,22 @@ def _sync_media(
         str(r["file_path"]).replace("\\", "/"): (str(r["id"]), str(r["sha256"] or ""))
         for r in existing
     }
-    seen_hashes = {str(r["sha256"]) for r in existing if r["sha256"]}
-    now = _now_iso()
     for item in media_items:
-        fp = item["file_path"]
-        sha = item["sha256"]
+        fp, sha = item["file_path"], item["sha256"]
         if fp in by_path:
             existing_id, existing_sha = by_path[fp]
             if sha and sha != existing_sha:
-                conn.execute(
-                    """
-                    UPDATE media_artifacts
-                    SET task_id = ?, ac_key = ?, kind = ?, mime_type = ?,
-                        caption = ?, sha256 = ?, byte_size = ?, metadata_json = ?
-                    WHERE id = ?
-                    """,
-                    (
-                        task_id,
-                        item["ac_key"],
-                        item["kind"],
-                        item["mime_type"],
-                        item["caption"],
-                        sha,
-                        item["byte_size"],
-                        json.dumps({"rel_path": item["rel_path"]}),
-                        existing_id,
-                    ),
-                )
+                _update_media_row(conn, existing_id, task_id, item)
                 by_path[fp] = (existing_id, sha)
-                seen_hashes.add(sha)
+    seen_hashes = {sha for _, sha in by_path.values() if sha}
+    for item in media_items:
+        fp, sha = item["file_path"], item["sha256"]
+        if fp in by_path or (sha and sha in seen_hashes):
             continue
-        if sha and sha in seen_hashes:
-            continue
-        med_id = f"med_{_sha256_bytes(f'{assignment_id}:{fp}:{sha}'.encode())[:12]}"
-        conn.execute(
-            """
-            INSERT INTO media_artifacts (
-              id, assignment_id, task_id, ac_key, kind, mime_type,
-              file_path, caption, sha256, byte_size, metadata_json, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                med_id,
-                assignment_id,
-                task_id,
-                item["ac_key"],
-                item["kind"],
-                item["mime_type"],
-                fp,
-                item["caption"],
-                sha,
-                item["byte_size"],
-                json.dumps({"rel_path": item["rel_path"]}),
-                now,
-            ),
-        )
+        med_id = _insert_media_row(conn, assignment_id, task_id, item)
         by_path[fp] = (med_id, sha)
-        seen_hashes.add(sha)
+        if sha:
+            seen_hashes.add(sha)
     row = conn.execute(
         "SELECT COUNT(*) FROM media_artifacts WHERE assignment_id = ?",
         (assignment_id,),
@@ -609,7 +668,7 @@ def _observation_from_inputs(
     root: Path,
     tid: str | None,
     proof_info: tuple[dict[str, Any] | None, Path | None],
-    evidence_path: Path,
+    evidence_path: Path | None,
 ) -> dict[str, Any] | None:
     proof, proof_path = proof_info
     if proof is not None and proof_path is not None:
@@ -621,7 +680,7 @@ def _observation_from_inputs(
             "source_ref": proof_path.relative_to(root).as_posix(),
             "excerpt": json.dumps(proof, indent=2),
         }
-    if evidence_path.is_file():
+    if evidence_path is not None and evidence_path.is_file():
         text = evidence_path.read_text(encoding="utf-8", errors="replace")
         passed = "Overall Status**: PASS" in text
         return {
@@ -634,12 +693,12 @@ def _observation_from_inputs(
     return None
 
 
-def _report_path(root: Path, tid: str | None, evidence_path: Path) -> str | None:
+def _report_path(root: Path, tid: str | None, evidence_path: Path | None) -> str | None:
     if tid and _is_safe_segment(tid):
-        rr = _contained_child(root / ".harness" / "runs", tid, "REVIEW_REPORT.md")
+        rr = _contained_child(root, root / ".harness" / "runs", tid, "REVIEW_REPORT.md")
         if rr is not None and rr.is_file():
             return rr.relative_to(root).as_posix()
-    if evidence_path.is_file():
+    if evidence_path is not None and evidence_path.is_file():
         return evidence_path.relative_to(root).as_posix()
     return None
 
@@ -710,10 +769,8 @@ def sync_review_data(args: argparse.Namespace) -> dict[str, Any]:
     tid, proof, proof_path = _find_proof_state(root, unit, req_tid, contract_tid)
     effective_tid = tid or "T-UNKNOWN"
     evidence_path = _contained_child(
-        root / ".harness" / "evidence", f"latest-{unit}.md"
+        root, root / ".harness" / "evidence", f"latest-{unit}.md"
     )
-    if evidence_path is None:
-        raise ValueError(f"Invalid unit identifier for evidence path: {unit!r}")
     media_items, rejected_media = _discover_media(root, tid, proof)
     approve_cmd, reject_cmd = _build_commands(unit, effective_tid)
     payload = {

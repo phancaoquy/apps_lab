@@ -1033,3 +1033,343 @@ def test_review_ui_security_containment_and_cross_repo_isolation(
     out_corrupt = capsys.readouterr()
     assert "Traceback" not in out_corrupt.err
     assert json.loads(out_corrupt.out)["error"] == "SQLITE_OPEN_FAILED"
+
+
+def test_review_ui_residuals_ac_pattern_slug_media_and_symlink_roots(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from harness.core.plugin_loader import load_module_from_path
+
+    pset = load_plugins(PLUGINS_ROOT, ["desk-ui", "final-review"])
+    fr_plugin = next(p for p in pset.plugins if p.plugin_id == "final-review")
+    review_mod = load_module_from_path(
+        fr_plugin.plugin_dir / "scripts" / "review_ui.py",
+        mod_name="_test_review_ui_residuals",
+    )
+    review_main = review_mod.main
+    hook_fn = load_entrypoint_callable(
+        fr_plugin, "scripts/review_hook.py:render_final_review_section"
+    )
+
+    # 1. AC_PATTERN handles underscore boundaries without false prefix/suffix hits
+    assert review_mod._extract_ac_key("AC-01_shot.png") == "AC-01"
+    assert review_mod._extract_ac_key("shot_AC-02_after.png") == "AC-02"
+    assert review_mod._extract_ac_key("AC-1.png") == "AC-1"
+    assert review_mod._extract_ac_key("AC-1000.webm") == "AC-1000"
+    assert review_mod._extract_ac_key("MYAC-01.png") is None
+    assert review_mod._extract_ac_key("AC-01a.png") is None
+
+    # 2. Same-repo unit/tid differing only by '.' vs '_' get distinct assignment IDs
+    repo = tmp_path / "repo"
+    data_dir = tmp_path / "slp-data"
+    for unit_name, tid_name, payload in (
+        ("foo.bar", "T.1", b"\x89PNG\r\n\x1a\nalpha-dot"),
+        ("foo_bar", "T_1", b"\x89PNG\r\n\x1a\nbeta-under"),
+    ):
+        spec_dir = repo / "docs" / "02_specs" / unit_name
+        spec_dir.mkdir(parents=True, exist_ok=True)
+        (spec_dir / "ac_contract.json").write_text(
+            json.dumps({"task_id": tid_name, "target_unit": unit_name}),
+            encoding="utf-8",
+        )
+        run_dir = repo / ".harness" / "runs" / tid_name
+        run_dir.mkdir(parents=True, exist_ok=True)
+        (run_dir / "AC-01_shot.png").write_bytes(payload)
+        (run_dir / "proof_state.json").write_text(
+            json.dumps({"status": "PROVED", "task_id": tid_name}),
+            encoding="utf-8",
+        )
+
+    assert (
+        review_main(
+            [
+                "foo.bar",
+                "--tid",
+                "T.1",
+                "--root",
+                str(repo),
+                "--data-dir",
+                str(data_dir),
+                "--sync-only",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    rec_dot = json.loads(capsys.readouterr().out)
+    assert (
+        review_main(
+            [
+                "foo_bar",
+                "--tid",
+                "T_1",
+                "--root",
+                str(repo),
+                "--data-dir",
+                str(data_dir),
+                "--sync-only",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    rec_under = json.loads(capsys.readouterr().out)
+    assert rec_dot["assignment_id"] != rec_under["assignment_id"]
+
+    # 3. Two-pass _sync_media preserves B(H1) when A is overwritten H1 -> H2
+    run_dot = repo / ".harness" / "runs" / "T.1"
+    h1_bytes = b"\x89PNG\r\n\x1a\nalpha-dot"
+    h2_bytes = b"\x89PNG\r\n\x1a\nalpha-v2-updated"
+    (run_dot / "AC-01_shot.png").write_bytes(h2_bytes)
+    (run_dot / "AC-02_reused.png").write_bytes(h1_bytes)
+    assert (
+        review_main(
+            [
+                "foo.bar",
+                "--tid",
+                "T.1",
+                "--root",
+                str(repo),
+                "--data-dir",
+                str(data_dir),
+                "--sync-only",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    rec_reused = json.loads(capsys.readouterr().out)
+    assert rec_reused["media_count"] == 2
+    conn = sqlite3.connect(rec_dot["db_path"])
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = {
+            r["ac_key"]: r["sha256"]
+            for r in conn.execute(
+                "SELECT ac_key, sha256 FROM media_artifacts WHERE assignment_id = ?",
+                (rec_dot["assignment_id"],),
+            ).fetchall()
+        }
+        assert rows == {
+            "AC-01": hashlib.sha256(h2_bytes).hexdigest(),
+            "AC-02": hashlib.sha256(h1_bytes).hexdigest(),
+        }
+    finally:
+        conn.close()
+
+    # 4. Deterministic OS-independent symlink guards (no WinError 1314 dependency)
+    real_is_symlink = Path.is_symlink
+    blocked_file = (run_dot / "AC-01_shot.png").resolve()
+    monkeypatch.setattr(
+        Path,
+        "is_symlink",
+        lambda self: (
+            True
+            if self.resolve(strict=False) == blocked_file
+            else real_is_symlink(self)
+        ),
+    )
+    hook_file_out = hook_fn(
+        {
+            "repo_root": str(repo),
+            "target_unit": "foo.bar",
+            "task_id": "T.1",
+            "proof_state": {"status": "PROVED"},
+        }
+    )
+    assert hook_file_out["media_count"] == 1
+    assert "AC-01_shot.png" not in hook_file_out["markdown"]
+    assert "AC-02_reused.png" in hook_file_out["markdown"]
+
+    runs_root = (repo / ".harness" / "runs").resolve()
+    monkeypatch.setattr(
+        Path,
+        "is_symlink",
+        lambda self: (
+            True if self.resolve(strict=False) == runs_root else real_is_symlink(self)
+        ),
+    )
+    hook_dir_out = hook_fn(
+        {
+            "repo_root": str(repo),
+            "target_unit": "foo.bar",
+            "task_id": "T.1",
+            "proof_state": {
+                "status": "PROVED",
+                "quantitative_proof": {
+                    "ui_ux_metrics": {
+                        "screenshots": [".harness/runs/T.1/AC-02_reused.png"]
+                    }
+                },
+            },
+        }
+    )
+    assert hook_dir_out["media_count"] == 0
+    assert (
+        review_main(
+            [
+                "foo.bar",
+                "--tid",
+                "T.1",
+                "--root",
+                str(repo),
+                "--data-dir",
+                str(tmp_path / "sym-slp-data"),
+                "--sync-only",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    sym_receipt = json.loads(capsys.readouterr().out)
+    assert sym_receipt["media_count"] == 0
+
+    # 5. Symlinked .harness/runs preserves explicit --tid over contract_tid,
+    #    and symlinked .harness/evidence degrades cleanly without INVALID_IDENTIFIER
+    ev_repo = tmp_path / "ev-sym-repo"
+    ev_spec = ev_repo / "docs" / "02_specs" / "mod_ev"
+    ev_spec.mkdir(parents=True, exist_ok=True)
+    (ev_spec / "ac_contract.json").write_text(
+        json.dumps({"task_id": "T-CONTRACT", "target_unit": "mod_ev"}),
+        encoding="utf-8",
+    )
+    ev_runs = (ev_repo / ".harness" / "runs").resolve()
+    ev_dir = (ev_repo / ".harness" / "evidence").resolve()
+    (ev_runs / "T-REQ").mkdir(parents=True, exist_ok=True)
+    (ev_dir / "latest-mod_ev.md").parent.mkdir(parents=True, exist_ok=True)
+    (ev_dir / "latest-mod_ev.md").write_text(
+        "**Overall Status**: PASS\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(
+        Path,
+        "is_symlink",
+        lambda self: (
+            True
+            if self.resolve(strict=False) in {ev_runs, ev_dir}
+            else real_is_symlink(self)
+        ),
+    )
+    assert (
+        review_main(
+            [
+                "mod_ev",
+                "--tid",
+                "T-REQ",
+                "--root",
+                str(ev_repo),
+                "--data-dir",
+                str(tmp_path / "ev-sym-data"),
+                "--sync-only",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    ev_receipt = json.loads(capsys.readouterr().out)
+    assert ev_receipt["task_id"] == "T-REQ"
+    assert ev_receipt["media_count"] == 0
+    assert "--tid T-REQ" in ev_receipt["approve_cmd"]
+    monkeypatch.setattr(Path, "is_symlink", real_is_symlink)
+
+    # 6. Real Windows NTFS junctions are rejected at root and nested levels
+    if os.name == "nt":
+        import _winapi
+
+        j_repo = tmp_path / "junc-repo"
+        priv_runs = j_repo / "private_runs"
+        (priv_runs / "T-1").mkdir(parents=True, exist_ok=True)
+        (priv_runs / "T-1" / "AC-03_secret.png").write_bytes(b"\x89PNG\r\n\x1a\nsec")
+        (priv_runs / "T-1" / "proof_state.json").write_text(
+            json.dumps({"status": "PROVED", "task_id": "T-1"}), encoding="utf-8"
+        )
+        alt_specs = j_repo / "alt_specs"
+        (alt_specs / "mod_j").mkdir(parents=True, exist_ok=True)
+        (alt_specs / "mod_j" / "ac_contract.json").write_text(
+            json.dumps(
+                {
+                    "task_id": "T-1",
+                    "target_unit": "mod_j",
+                    "acceptance_criteria": [
+                        {"ac_id": "AC-01", "description": "Should not load via junc."}
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        (j_repo / ".harness").mkdir(parents=True, exist_ok=True)
+        (j_repo / "docs").mkdir(parents=True, exist_ok=True)
+        _winapi.CreateJunction(str(priv_runs), str(j_repo / ".harness" / "runs"))
+        _winapi.CreateJunction(str(alt_specs), str(j_repo / "docs" / "02_specs"))
+
+        assert (
+            review_main(
+                [
+                    "mod_j",
+                    "--tid",
+                    "T-REQ",
+                    "--root",
+                    str(j_repo),
+                    "--data-dir",
+                    str(tmp_path / "junc-data"),
+                    "--sync-only",
+                    "--json",
+                ]
+            )
+            == 0
+        )
+        j_receipt = json.loads(capsys.readouterr().out)
+        assert j_receipt["task_id"] == "T-REQ"
+        assert j_receipt["ac_count"] == 0
+        assert j_receipt["media_count"] == 0
+        assert (
+            hook_fn(
+                {
+                    "repo_root": str(j_repo),
+                    "target_unit": "mod_j",
+                    "task_id": "T-1",
+                    "proof_state": {"status": "PROVED"},
+                }
+            )["media_count"]
+            == 0
+        )
+
+        # Nested junction inside real .harness/runs/<tid>/ pointing to another task
+        nest_repo = tmp_path / "junc-nested-repo"
+        t1_dir = nest_repo / ".harness" / "runs" / "T-1"
+        t2_dir = nest_repo / ".harness" / "runs" / "T-2"
+        t1_dir.mkdir(parents=True, exist_ok=True)
+        t2_dir.mkdir(parents=True, exist_ok=True)
+        (t1_dir / "AC-01_ok.png").write_bytes(b"\x89PNG\r\n\x1a\nok")
+        (t2_dir / "AC-09_other.png").write_bytes(b"\x89PNG\r\n\x1a\nother")
+        _winapi.CreateJunction(str(t2_dir), str(t1_dir / "sub_junc"))
+
+        assert (
+            review_main(
+                [
+                    "mod_n",
+                    "--tid",
+                    "T-1",
+                    "--root",
+                    str(nest_repo),
+                    "--data-dir",
+                    str(tmp_path / "junc-nested-data"),
+                    "--sync-only",
+                    "--json",
+                ]
+            )
+            == 0
+        )
+        jn_receipt = json.loads(capsys.readouterr().out)
+        assert jn_receipt["media_count"] == 1
+        hn_out = hook_fn(
+            {
+                "repo_root": str(nest_repo),
+                "target_unit": "mod_n",
+                "task_id": "T-1",
+                "proof_state": {"status": "PROVED"},
+            }
+        )
+        assert hn_out["media_count"] == 1
+        assert "AC-09_other.png" not in hn_out["markdown"]

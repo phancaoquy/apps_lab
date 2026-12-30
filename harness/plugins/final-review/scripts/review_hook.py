@@ -15,11 +15,25 @@ def _is_safe_segment(raw: str) -> bool:
     return bool(raw) and ".." not in raw and bool(SAFE_SEGMENT_RE.fullmatch(raw))
 
 
-def _allowed_media_roots(root: Path) -> tuple[Path, Path]:
-    return (
-        (root / ".harness" / "runs").resolve(),
-        (root / ".harness" / "evidence").resolve(),
-    )
+def _allowed_media_roots(root: Path) -> tuple[Path, ...]:
+    allowed: list[Path] = []
+    for raw_base in (root / ".harness" / "runs", root / ".harness" / "evidence"):
+        if _has_symlink_within(root, raw_base):
+            continue
+        try:
+            resolved_base = raw_base.resolve(strict=False)
+        except OSError:
+            continue
+        if resolved_base != root and resolved_base.is_relative_to(root):
+            allowed.append(resolved_base)
+    return tuple(allowed)
+
+
+def _is_link_or_junction(path: Path) -> bool:
+    if path.is_symlink():
+        return True
+    is_junction = getattr(path, "is_junction", None)
+    return bool(is_junction and is_junction())
 
 
 def _has_symlink_within(root: Path, candidate: Path) -> bool:
@@ -27,7 +41,7 @@ def _has_symlink_within(root: Path, candidate: Path) -> bool:
     while cur != cur.parent:
         if cur == root:
             return False
-        if cur.is_symlink():
+        if _is_link_or_junction(cur):
             return True
         cur = cur.parent
     return False
@@ -38,7 +52,7 @@ def _validate_media(root: Path, raw: str | Path) -> Path | None:
     if not text or "\x00" in text:
         return None
     p = Path(text)
-    if p.is_symlink():
+    if _is_link_or_junction(p):
         return None
     candidate = p if p.is_absolute() else (root / p)
     if candidate.suffix.lower() not in MEDIA_EXTS:
@@ -50,6 +64,8 @@ def _validate_media(root: Path, raw: str | Path) -> Path | None:
     except OSError:
         return None
     allowed_roots = _allowed_media_roots(root)
+    if resolved.suffix.lower() not in MEDIA_EXTS or not resolved.is_relative_to(root):
+        return None
     if not any(
         resolved != base and resolved.is_relative_to(base) for base in allowed_roots
     ):
@@ -59,6 +75,39 @@ def _validate_media(root: Path, raw: str | Path) -> Path | None:
     return resolved
 
 
+def _walk_run_media(root: Path, tid: str) -> list[str]:
+    if not tid or not _is_safe_segment(tid):
+        return []
+    runs_dir = root / ".harness" / "runs"
+    if _has_symlink_within(root, runs_dir) or _has_symlink_within(root, runs_dir / tid):
+        return []
+    try:
+        runs_root = runs_dir.resolve(strict=False)
+        run_dir = (runs_root / tid).resolve(strict=False)
+    except OSError:
+        return []
+    if (
+        runs_root == root
+        or not runs_root.is_relative_to(root)
+        or not run_dir.is_relative_to(runs_root)
+        or run_dir == runs_root
+        or not run_dir.is_dir()
+        or _is_link_or_junction(run_dir)
+    ):
+        return []
+    found: list[str] = []
+    for dirpath, dirnames, filenames in os.walk(run_dir, followlinks=False):
+        base = Path(dirpath)
+        dirnames[:] = [
+            d for d in sorted(dirnames) if not _is_link_or_junction(base / d)
+        ]
+        for name in sorted(filenames):
+            fp = base / name
+            if not _is_link_or_junction(fp) and fp.suffix.lower() in MEDIA_EXTS:
+                found.append(str(fp))
+    return found
+
+
 def _discover_contained_media(root: Path, tid: str, proof: dict[str, Any]) -> list[str]:
     raw_entries: list[str] = []
     qp = proof.get("quantitative_proof") or {}
@@ -66,24 +115,7 @@ def _discover_contained_media(root: Path, tid: str, proof: dict[str, Any]) -> li
     if isinstance(ui, dict):
         for shot in ui.get("screenshots") or []:
             raw_entries.append(str(shot))
-    if tid and _is_safe_segment(tid):
-        runs_root = (root / ".harness" / "runs").resolve()
-        run_dir = (runs_root / tid).resolve()
-        if (
-            run_dir.is_relative_to(runs_root)
-            and run_dir != runs_root
-            and run_dir.is_dir()
-            and not run_dir.is_symlink()
-        ):
-            for dirpath, dirnames, filenames in os.walk(run_dir, followlinks=False):
-                base = Path(dirpath)
-                dirnames[:] = [
-                    d for d in sorted(dirnames) if not (base / d).is_symlink()
-                ]
-                for name in sorted(filenames):
-                    fp = base / name
-                    if fp.suffix.lower() in MEDIA_EXTS:
-                        raw_entries.append(str(fp))
+    raw_entries.extend(_walk_run_media(root, tid))
 
     seen: set[Path] = set()
     rel_paths: list[str] = []
