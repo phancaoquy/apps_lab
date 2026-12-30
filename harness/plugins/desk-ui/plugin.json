@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "desk-ui",
+  "version": "0.1.0",
+  "kind": "execution",
+  "requires_stage2": false,
+  "depends_on": [],
+  "cli_commands": [
+    {
+      "subcommand": "desk",
+      "entrypoint": "scripts/desk_cli.py:main",
+      "description": "Launch local Agentic Dashboard with selectable sub-modules"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-"""M3 seal requires the six-plugin profile, 18 schemas, and formal proofs."""
+"""M3 seal requires the eight-plugin profile, 18 schemas, and formal proofs."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from harness.checks import memory_lock
 
 M3_PLUGINS = (
     "verifiers", "dev-pipeline", "ba-pipeline", "odoo-stack",
-    "deploy-harden", "doc-pipeline",
+    "deploy-harden", "doc-pipeline", "desk-ui", "final-review",
 )
 
 
@@ -47,7 +47,7 @@ def test_m3_evidence_binds_six_plugins_eighteen_schemas_and_verifiers(tmp_path: 
     monkeypatch.setattr(memory_lock, "_m2_arch_inputs", lambda _root, _plugins: {"input": "sha256:current"})
     bundle["active_plugins"] = sorted(M3_PLUGINS[:-1])
     _write(path, bundle)
-    with pytest.raises(ValueError, match="six-plugin"):
+    with pytest.raises(ValueError, match="eight-plugin"):
         memory_lock.validate_m3_acceptance_evidence(tmp_path, path)
     bundle["active_plugins"] = sorted(M3_PLUGINS)
     bundle["schema_inventory"]["ids"] = sorted(str(i) for i in range(17))

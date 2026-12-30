@@ -22,6 +22,8 @@ M3_PLUGIN_IDS = frozenset({
     "odoo-stack",
     "deploy-harden",
     "doc-pipeline",
+    "desk-ui",
+    "final-review",
 })
 
 
@@ -85,7 +87,7 @@ def validate_m2_acceptance_evidence(repo_root: Path, evidence_path: Path) -> dic
 
 
 def validate_m3_acceptance_evidence(repo_root: Path, evidence_path: Path) -> dict[str, Any]:
-    """Validate six-plugin formal proof for an M3 human seal."""
+    """Validate eight-plugin formal proof for an M3 human seal."""
     from harness.core import plugin_loader
     from harness.core.validate_contract import load_schema_registry
 
@@ -101,7 +103,7 @@ def validate_m3_acceptance_evidence(repo_root: Path, evidence_path: Path) -> dic
     plugins = plugin_loader.load_enabled_plugins(root)
     active = {plugin.plugin_id for plugin in plugins}
     if active != M3_PLUGIN_IDS or payload.get("active_plugins") != sorted(active):
-        raise ValueError("M3 evidence requires the exact six-plugin profile.")
+        raise ValueError("M3 evidence requires the exact eight-plugin profile.")
     schemas = load_schema_registry(root, plugins)
     if len(schemas) != 18 or payload.get("schema_inventory") != {"ids": sorted(schemas), "files": facade._m2_schema_hashes(root, plugins)}:
         raise ValueError("M3 evidence requires the exact 18-schema inventory.")
@@ -136,7 +138,7 @@ def validate_m3_acceptance_evidence(repo_root: Path, evidence_path: Path) -> dic
 
 
 def _m3_arch_inputs(root: Path, plugins: list[Any]) -> dict[str, str]:
-    """Bind the M3 architecture sources for the six-plugin profile."""
+    """Bind the M3 architecture sources for the eight-plugin profile."""
     return dict(sorted(ml()._m2_arch_inputs(root, plugins).items()))
 
 

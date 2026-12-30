@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "final-review",
+  "version": "0.1.0",
+  "kind": "execution",
+  "requires_stage2": false,
+  "depends_on": ["desk-ui"],
+  "cli_commands": [
+    {
+      "subcommand": "review-ui",
+      "entrypoint": "scripts/review_ui.py:main",
+      "description": "Sync AADR-06 proof and media into Agentic Dashboard Final Review and serve local URL"
+    }
+  ],
+  "hook_handlers": [
+    {
+      "event": "ReviewRender",
+      "entrypoint": "scripts/review_hook.py:render_final_review_section",
+      "priority": 50,
+      "timeout_ms": 30000
+    }
+  ]
+}
