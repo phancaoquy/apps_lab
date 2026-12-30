@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
-import tempfile
+import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -132,15 +132,14 @@ def preflight_writable_dir(data_dir: Path) -> None:
             hint=_remediation_hint(),
         ) from exc
 
-    probe_path: Path | None = None
+    probe_path = data_dir / f".slp_write_probe_{uuid.uuid4().hex}.tmp"
+    fd: int | None = None
     try:
-        with tempfile.NamedTemporaryFile(
-            dir=data_dir,
-            prefix=".slp_write_probe_",
-            suffix=".tmp",
-            delete=False,
-        ) as handle:
-            probe_path = Path(handle.name)
+        fd = os.open(
+            probe_path,
+            os.O_CREAT | os.O_EXCL | os.O_WRONLY,
+            0o600,
+        )
     except (PermissionError, OSError) as exc:
         raise SlpDbOpenError(
             "DATA_DIR_NOT_WRITABLE",
@@ -152,7 +151,11 @@ def preflight_writable_dir(data_dir: Path) -> None:
             hint=_remediation_hint(),
         ) from exc
     finally:
-        if probe_path is not None:
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
             try:
                 probe_path.unlink(missing_ok=True)
             except OSError:

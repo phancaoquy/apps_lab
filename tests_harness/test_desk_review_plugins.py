@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import sqlite3
+import time
 from pathlib import Path
 
 import pytest
@@ -21,7 +22,9 @@ from harness.core.slp_data_dir import (
     DEFAULT_DATA_REL,
     PLUGIN_DATA_REL,
     SLP_DATA_DIR_ENV,
+    SlpDbOpenError,
     open_slp_database,
+    preflight_writable_dir,
     resolve_slp_data_dir,
 )
 
@@ -426,15 +429,24 @@ def test_review_ui_structured_db_errors(
     assert "Traceback" not in stderr_text
     assert "--data-dir" in stderr_text
 
-    # 2. PermissionError during write probe triggers DATA_DIR_NOT_WRITABLE
+    # 2. PermissionError from os.open on writable dir fails fast (< 1s, no TMP_MAX)
     blocked_dir = tmp_path / "blocked-dir"
     blocked_dir.mkdir()
     import harness.core.slp_data_dir as slp_data_dir_mod
 
-    def _deny_tmp(*_args: object, **_kwargs: object) -> object:
+    def _deny_open(*_args: object, **_kwargs: object) -> int:
         raise PermissionError(13, "Permission denied")
 
-    monkeypatch.setattr(slp_data_dir_mod.tempfile, "NamedTemporaryFile", _deny_tmp)
+    monkeypatch.setattr(slp_data_dir_mod.os, "open", _deny_open)
+
+    t0 = time.monotonic()
+    with pytest.raises(SlpDbOpenError) as exc_info:
+        preflight_writable_dir(blocked_dir)
+    assert time.monotonic() - t0 < 1.0
+    assert exc_info.value.code == "DATA_DIR_NOT_WRITABLE"
+    assert "-wal/-shm" in exc_info.value.reason
+
+    t1 = time.monotonic()
     rc_perm = review_main(
         [
             unit,
@@ -448,6 +460,7 @@ def test_review_ui_structured_db_errors(
             "--json",
         ]
     )
+    assert time.monotonic() - t1 < 1.0
     assert rc_perm == 1
     perm_json = json.loads(capsys.readouterr().out)
     assert perm_json["status"] == "ERROR"
