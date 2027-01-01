@@ -16,6 +16,13 @@
     "tileSurface": "#100F15",
     "tileBorder": "#494D58"
   },
+  "favicons": {
+    "adaptive": "favicon.svg",
+    "dark": "favicon-dark.svg",
+    "light": "favicon-light.svg",
+    "ico": "favicon.ico"
+  },
+  "pluginLogo": "plugin-logo.svg",
   "sprite": "sprite.svg",
   "tokensCss": "tokens.css",
   "previewHtml": "preview.html",
@@ -28,11 +35,11 @@
       "category": "Master & Brand",
       "viewBox": "0 0 96 96",
       "vectorEffect": "non-scaling-stroke",
-      "strokeWidth": 2.6,
+      "strokeWidth": 2.4,
       "strokeWidths": [
         1.4,
         1.8,
-        2.6
+        2.4
       ],
       "safePadding": 4.3,
       "cornerRadius": 2,
@@ -46,7 +53,7 @@
         "color": "linear-ai-master-orchestrator-mesh",
         "mono": "linear-ai-master-orchestrator-mesh-mono"
       },
-      "description": "Central 6-blade tangent aperture core surrounded by 8 orbital agent nodes, broken mesh arcs, and inward radial arrows (intended 48-96px+ master asset)."
+      "description": "Central 4-fold closed-octagon interlocking swirl core surrounded by 8 orbital agent nodes, broken mesh arcs, and inward radial arrows (intended 48-96px+ master asset)."
     },
     {
       "id": "brand-mark",
@@ -54,9 +61,9 @@
       "category": "Master & Brand",
       "viewBox": "0 0 24 24",
       "vectorEffect": "non-scaling-stroke",
-      "strokeWidth": 1.4,
+      "strokeWidth": 1.35,
       "strokeWidths": [
-        1.4
+        1.35
       ],
       "safePadding": 2.4,
       "cornerRadius": 2,
@@ -70,7 +77,7 @@
         "color": "linear-ai-brand-mark",
         "mono": "linear-ai-brand-mark-mono"
       },
-      "description": "6-blade tangent aperture emblem paired with an Accent Indigo 4-point sparkle star."
+      "description": "4-fold closed-octagon interlocking swirl emblem paired with an Accent Indigo 4-point sparkle star."
     },
     {
       "id": "orchestrator",

@@ -77,6 +77,13 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "explain": {
+      "commit": "8bbc1afa96c3f687ff8dbf57369175405621ebdc",
+      "computedHash": "bdca87813a21b90d3f821ff4b4bcb52cbc630b5672c849fca145708a6d54a93d",
+      "skillPath": "skills/explain/SKILL.md",
+      "source": "undefined-ui/explain-skill",
+      "sourceType": "github"
+    },
     "find-skills": {
       "commit": "fc1cc73bceaeba2ffa1d1d8f8a0096663f504c6b",
       "computedHash": "7bc223e2aafbdbf6e50ea243ba6ef67fe432bb069ab439fea0390795dac0bf7f",

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <clipPath id="fav-light-clip">
+      <circle cx="12" cy="12" r="9.5"/>
+    </clipPath>
+  </defs>
+  <g stroke="#0B0B0F" stroke-width="1.45" clip-path="url(#fav-light-clip)">
+    <path d="M10.50 8.39L20.79 8.39"/>
+    <path d="M8.39 10.50L13.07 5.83L19.22 5.83"/>
+    <path d="M8.39 7.21L13.05 2.56"/>
+    <path d="M15.61 10.50L15.61 20.79"/>
+    <path d="M13.50 8.39L18.18 13.07L18.18 19.22"/>
+    <path d="M16.79 8.39L21.44 13.05"/>
+    <path d="M13.50 15.61L3.21 15.61"/>
+    <path d="M15.61 13.50L10.93 18.18L4.78 18.18"/>
+    <path d="M15.61 16.79L10.95 21.44"/>
+    <path d="M8.39 13.50L8.39 3.21"/>
+    <path d="M10.50 15.61L5.83 10.93L5.83 4.78"/>
+    <path d="M7.21 15.61L2.56 10.95"/>
+  </g>
+  <circle cx="12" cy="12" r="9.5" stroke="#0B0B0F" stroke-width="1.45"/>
+</svg>

@@ -4,14 +4,20 @@
       <circle cx="11.5" cy="12.5" r="8"/>
     </clipPath>
   </defs>
-  <g stroke="#FFFFFF" stroke-width="1.4" clip-path="url(#bm-clip)">
-    <line x1="9.71" y1="9.40" x2="18.87" y2="9.40" vector-effect="non-scaling-stroke"/>
-    <line x1="13.29" y1="9.40" x2="17.87" y2="17.34" vector-effect="non-scaling-stroke"/>
-    <line x1="15.08" y1="12.50" x2="10.50" y2="20.44" vector-effect="non-scaling-stroke"/>
-    <line x1="13.29" y1="15.60" x2="4.13" y2="15.60" vector-effect="non-scaling-stroke"/>
-    <line x1="9.71" y1="15.60" x2="5.13" y2="7.66" vector-effect="non-scaling-stroke"/>
-    <line x1="7.92" y1="12.50" x2="12.50" y2="4.56" vector-effect="non-scaling-stroke"/>
+  <g stroke="#FFFFFF" stroke-width="1.35" clip-path="url(#bm-clip)">
+    <path d="M10.24 9.46L18.90 9.46" vector-effect="non-scaling-stroke"/>
+    <path d="M8.46 11.24L12.40 7.30L17.58 7.30" vector-effect="non-scaling-stroke"/>
+    <path d="M8.46 8.47L12.38 4.55" vector-effect="non-scaling-stroke"/>
+    <path d="M14.54 11.24L14.54 19.90" vector-effect="non-scaling-stroke"/>
+    <path d="M12.76 9.46L16.70 13.40L16.70 18.58" vector-effect="non-scaling-stroke"/>
+    <path d="M15.53 9.46L19.45 13.38" vector-effect="non-scaling-stroke"/>
+    <path d="M12.76 15.54L4.10 15.54" vector-effect="non-scaling-stroke"/>
+    <path d="M14.54 13.76L10.60 17.70L5.42 17.70" vector-effect="non-scaling-stroke"/>
+    <path d="M14.54 16.53L10.62 20.45" vector-effect="non-scaling-stroke"/>
+    <path d="M8.46 13.76L8.46 5.10" vector-effect="non-scaling-stroke"/>
+    <path d="M10.24 15.54L6.30 11.60L6.30 6.42" vector-effect="non-scaling-stroke"/>
+    <path d="M7.47 15.54L3.55 11.62" vector-effect="non-scaling-stroke"/>
   </g>
-  <circle cx="11.5" cy="12.5" r="8" stroke="#FFFFFF" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
+  <circle cx="11.5" cy="12.5" r="8" stroke="#FFFFFF" stroke-width="1.35" vector-effect="non-scaling-stroke"/>
   <path d="M 19.2 2.40 Q 19.2 4.8 21.60 4.8 Q 19.2 4.8 19.2 7.20 Q 19.2 4.8 16.80 4.8 Q 19.2 4.8 19.2 2.40 Z" fill="#5E6AD2" stroke="none"/>
 </svg>

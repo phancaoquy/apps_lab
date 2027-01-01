@@ -460,8 +460,146 @@
 
       body.is-compare-view .sheet,
       body.is-compare-view .toolbar,
-      body.is-compare-view .mono-sheet {
+      body.is-compare-view .mono-sheet,
+      body.is-compare-view .favicon-sheet {
         display: none;
+      }
+
+      body.is-mono-view .favicon-sheet {
+        display: none;
+      }
+
+      /* === FAVICON & PLUGIN LOGO SHEET (?mode=favicons) === */
+      .favicon-sheet {
+        display: none;
+        width: 1200px;
+        margin: 0 auto;
+        padding: 36px 40px 44px;
+        background: #14151B;
+        color: #F4F5F8;
+      }
+
+      html:has(body.is-favicon-view),
+      body.is-favicon-view {
+        background: #14151B;
+      }
+
+      body.is-favicon-view .sheet,
+      body.is-favicon-view .toolbar,
+      body.is-favicon-view .mono-sheet,
+      body.is-favicon-view .compare-sheet {
+        display: none;
+      }
+
+      body.is-favicon-view .favicon-sheet {
+        display: block;
+      }
+
+      .fav-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        padding-bottom: 16px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+        margin-bottom: 24px;
+      }
+
+      .fav-header h1 {
+        margin: 0;
+        font-size: 20px;
+      }
+
+      .fav-header span {
+        font-size: 11px;
+        color: #8A8F98;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+
+      .fav-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 20px;
+      }
+
+      .fav-surface {
+        border-radius: 12px;
+        padding: 24px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+      }
+
+      .fav-surface.dark {
+        background: #0B0B0F;
+        color: #F4F5F8;
+      }
+
+      .fav-surface.light {
+        background: #FFFFFF;
+        color: #0B0B0F;
+        border-color: #D3D7E0;
+      }
+
+      .fav-surface-title {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        margin-bottom: 18px;
+        opacity: 0.72;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+
+      .fav-items {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 18px;
+      }
+
+      .fav-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        padding: 16px 12px;
+        border-radius: 8px;
+        border: 1px dashed rgba(138, 143, 152, 0.35);
+      }
+
+      .fav-sizes {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .fav-ico-strip {
+        margin-top: 18px;
+        border-radius: 10px;
+        padding: 14px 20px;
+        background: #FFFFFF;
+        color: #0B0B0F;
+        border: 1px solid #D3D7E0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .fav-ico-frames {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+      }
+
+      .fav-ico-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        color: #545966;
+      }
+      .fav-label {
+        font-size: 10px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        opacity: 0.78;
       }
 
       body.is-compare-view .compare-sheet {
@@ -501,6 +639,7 @@
       <button type="button" class="toggle-btn" id="btn-mono">Mono</button>
       <button type="button" class="toggle-btn active" id="btn-grid">Grid</button>
       <a class="mode-link" href="?mode=mono">Mono Sheet</a>
+      <a class="mode-link" href="?mode=favicons">Favicons</a>
       <a class="mode-link" href="?mode=compare">Compare 1:1</a>
     </div>
 
@@ -594,6 +733,69 @@ SYSTEM: LINEAR AI</div>
       <div class="mono-grid" id="mono-grid"></div>
     </main>
 
+    <!-- FAVICONS & PLUGIN LOGO (?mode=favicons) -->
+    <main class="favicon-sheet">
+      <div class="fav-header">
+        <h1>Linear AI &mdash; Transparent Minimal Favicons &amp; Plugin Logo</h1>
+        <span>no top-right sparkle &bull; transparent bg &bull; prefers-color-scheme dark/light</span>
+      </div>
+      <div class="fav-grid">
+        <div class="fav-surface dark">
+          <div class="fav-surface-title">Dark Surface (#0B0B0F)</div>
+          <div class="fav-items">
+            <div class="fav-card">
+              <img src="favicon-dark.svg" width="96" height="96" alt="favicon-dark.svg" />
+              <div class="fav-sizes">
+                <img src="favicon-dark.svg" width="48" height="48" alt="" />
+                <img src="favicon-dark.svg" width="32" height="32" alt="" />
+                <img src="favicon-dark.svg" width="16" height="16" alt="" />
+              </div>
+              <div class="fav-label">favicon-dark.svg (transparent)</div>
+            </div>
+            <div class="fav-card">
+              <img src="favicon-dark.svg" width="128" height="128" alt="favicon-dark.svg 128px" />
+              <div class="fav-sizes">
+                <img src="favicon-dark.svg" width="64" height="64" alt="" />
+                <img src="favicon-dark.svg" width="32" height="32" alt="" />
+              </div>
+              <div class="fav-label">favicon-dark.svg (explicit dark)</div>
+            </div>
+          </div>
+        </div>
+        <div class="fav-surface light">
+          <div class="fav-surface-title">Light Surface (#FFFFFF)</div>
+          <div class="fav-items">
+            <div class="fav-card">
+              <img src="favicon-light.svg" width="96" height="96" alt="favicon-light.svg" />
+              <div class="fav-sizes">
+                <img src="favicon-light.svg" width="48" height="48" alt="" />
+                <img src="favicon-light.svg" width="32" height="32" alt="" />
+                <img src="favicon-light.svg" width="16" height="16" alt="" />
+              </div>
+              <div class="fav-label">favicon-light.svg (explicit light)</div>
+            </div>
+            <div class="fav-card">
+              <img src="plugin-logo.svg" width="128" height="128" alt="plugin-logo.svg adaptive" />
+              <div class="fav-sizes">
+                <img src="favicon.svg" width="48" height="48" alt="" />
+                <img src="favicon.svg" width="32" height="32" alt="" />
+                <img src="favicon.svg" width="16" height="16" alt="" />
+              </div>
+              <div class="fav-label">favicon.svg / plugin-logo.svg (auto)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="fav-ico-strip">
+        <span class="fav-surface-title" style="margin: 0; color: #2E323C; opacity: 1;">favicon.ico &mdash; 3 Transparent RGBA Frames (0.875 fill)</span>
+        <div class="fav-ico-frames">
+          <div class="fav-ico-item"><img src="favicon.ico" width="48" height="48" alt="favicon.ico 48px" /><span>48&times;48</span></div>
+          <div class="fav-ico-item"><img src="favicon.ico" width="32" height="32" alt="favicon.ico 32px" /><span>32&times;32</span></div>
+          <div class="fav-ico-item"><img src="favicon.ico" width="16" height="16" alt="favicon.ico 16px" /><span>16&times;16</span></div>
+        </div>
+      </div>
+    </main>
+
     <!-- SIDE-BY-SIDE COMPARISON (?mode=compare) -->
     <main class="compare-sheet">
       <div class="compare-grid">
@@ -619,6 +821,7 @@ SYSTEM: LINEAR AI</div>
       const mode = params.get("mode");
       if (params.get("sheet") === "1") document.body.classList.add("is-sheet");
       if (mode === "mono") document.body.classList.add("is-mono-view");
+      if (mode === "favicons") document.body.classList.add("is-favicon-view");
       if (mode === "compare") document.body.classList.add("is-compare-view");
 
       const CATEGORIES = {
