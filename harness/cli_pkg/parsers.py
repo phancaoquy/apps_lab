@@ -473,6 +473,21 @@ def build_parser() -> argparse.ArgumentParser:
         p_inst.add_argument("--mode", choices=["merge", "force"], default="merge")
         p_inst.add_argument("--version", default="auto", help="Target Odoo version or 'auto'")
         p_inst.add_argument("--plugins", default=None, help="Comma-separated plugin IDs to install/enable")
+        p_inst.add_argument(
+            "--sync-slp-graph",
+            action="store_true",
+            help="Sync plugins/slp-graph to ~/.gemini/config/plugins/slp-graph and install npm deps",
+        )
+        p_inst.add_argument(
+            "--gemini-plugins-dir",
+            default=None,
+            help="Override Gemini plugins directory for slp-graph sync",
+        )
+        p_inst.add_argument(
+            "--skip-slp-npm",
+            action="store_true",
+            help="Sync slp-graph files without running npm install",
+        )
         p_inst.add_argument("--dry-run", action="store_true", help="Preview without modifying target")
         p_inst.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON output")
         p_inst.set_defaults(func=lambda a, _u=upd: _cmd_install(a, is_update=_u))

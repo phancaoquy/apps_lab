@@ -6,7 +6,10 @@ param(
     [switch]$Update,
     [switch]$DryRun,
     [switch]$Json,
-    [switch]$Bootstrap
+    [switch]$Bootstrap,
+    [switch]$SkipSlpSync,
+    [string]$GeminiPluginsDir = "",
+    [switch]$SkipSlpNpm
 )
 
 $ErrorActionPreference = "Stop"
@@ -16,6 +19,11 @@ $Action = if ($Update) { "update" } else { "install" }
 $CmdArgs = @("run", "--project", $HarnessRoot, "odoo-harness", $Action, $Target, "--mode", $Mode)
 if ($DryRun) { $CmdArgs += "--dry-run" }
 if ($Json) { $CmdArgs += "--json" }
+if (-not $SkipSlpSync) {
+    $CmdArgs += "--sync-slp-graph"
+    if ($GeminiPluginsDir) { $CmdArgs += @("--gemini-plugins-dir", $GeminiPluginsDir) }
+    if ($SkipSlpNpm) { $CmdArgs += "--skip-slp-npm" }
+}
 
 & uv @CmdArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

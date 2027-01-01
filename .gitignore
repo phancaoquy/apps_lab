@@ -12,6 +12,8 @@ __pycache__/
 .mypy_cache/
 *.egg-info/
 dist/
+!plugins/slp-graph/ui/dist/
+!plugins/slp-graph/ui/dist/desk.html
 build/
 
 # Node

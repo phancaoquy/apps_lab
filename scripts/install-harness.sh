@@ -7,6 +7,9 @@ TARGET=""
 MODE="merge"
 BOOTSTRAP=0
 DRY_RUN=0
+SKIP_SLP_SYNC=0
+GEMINI_PLUGINS_DIR=""
+SKIP_SLP_NPM=0
 EXTRA_ARGS=()
 
 while [[ $# -gt 0 ]]; do
@@ -21,6 +24,18 @@ while [[ $# -gt 0 ]]; do
       ;;
     --bootstrap)
       BOOTSTRAP=1
+      shift
+      ;;
+    --skip-slp-sync)
+      SKIP_SLP_SYNC=1
+      shift
+      ;;
+    --gemini-plugins-dir)
+      GEMINI_PLUGINS_DIR="$2"
+      shift 2
+      ;;
+    --skip-slp-npm)
+      SKIP_SLP_NPM=1
       shift
       ;;
     --dry-run)
@@ -44,8 +59,18 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -z "$TARGET" ]]; then
-  echo "Usage: $0 <target_dir> [--update] [--mode merge|force] [--dry-run] [--json] [--bootstrap]" >&2
+  echo "Usage: $0 <target_dir> [--update] [--mode merge|force] [--dry-run] [--json] [--bootstrap] [--skip-slp-sync] [--gemini-plugins-dir <dir>] [--skip-slp-npm]" >&2
   exit 1
+fi
+
+if [[ "$SKIP_SLP_SYNC" -eq 0 ]]; then
+  EXTRA_ARGS+=("--sync-slp-graph")
+  if [[ -n "$GEMINI_PLUGINS_DIR" ]]; then
+    EXTRA_ARGS+=("--gemini-plugins-dir" "$GEMINI_PLUGINS_DIR")
+  fi
+  if [[ "$SKIP_SLP_NPM" -eq 1 ]]; then
+    EXTRA_ARGS+=("--skip-slp-npm")
+  fi
 fi
 
 uv run --project "$HARNESS_ROOT" odoo-harness "$ACTION" "$TARGET" --mode "$MODE" "${EXTRA_ARGS[@]}"

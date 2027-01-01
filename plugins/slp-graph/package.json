@@ -1,0 +1,22 @@
+{
+  "name": "slp-graph-plugin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:ui": "node ui/build.mjs",
+    "test": "node --test server/test.mjs",
+    "web": "node server/web.mjs",
+    "capture": "node scripts/capture-review.mjs",
+    "verify:e2e": "node scripts/verify-dashboard-e2e.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.2.0",
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.0",
+    "playwright-core": "^1.52.0"
+  }
+}

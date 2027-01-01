@@ -39,6 +39,9 @@ class InstallOptions:
     is_update: bool = False
     odoo_version: str = "auto"
     plugins: tuple[str, ...] | None = None
+    sync_slp_graph: bool = False
+    gemini_plugins_dir: str | None = None
+    skip_slp_npm: bool = False
 
 
 _GENERIC_DIRS = (
@@ -70,6 +73,7 @@ class InstallReport:
     conflicts: list[str]
     backed_up: list[str]
     detected_version: str = "19.0"
+    slp_graph_sync: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, object]:
         """Serialize install/update report to JSON-friendly dictionary."""
@@ -101,7 +105,8 @@ def _is_excluded_payload(rel_posix: str) -> bool:
     )
     return (
         "__pycache__" in parts
-        or rel_posix.endswith((".pyc", ".pyo"))
+        or "node_modules" in parts
+        or rel_posix.endswith((".pyc", ".pyo", ".db", ".db-wal", ".db-shm"))
         or rel_posix.startswith((".harness/", ".harness-core/", ".audit/"))
         or is_skill_fixture
     )
@@ -374,6 +379,21 @@ def _finalize_version(dst: Path, cfg: InstallOptions, include_odoo: bool) -> str
     return resolved_ver
 
 
+def _maybe_sync_slp_graph(src: Path, cfg: InstallOptions) -> dict[str, Any] | None:
+    if not cfg.sync_slp_graph:
+        return None
+    if not (src / "plugins" / "slp-graph" / "plugin.json").is_file():
+        return None
+    from harness.core.slp_plugin_sync import SlpSyncOptions, sync_slp_graph
+
+    report = sync_slp_graph(
+        src,
+        target_dir=cfg.gemini_plugins_dir,
+        opts=SlpSyncOptions(dry_run=cfg.dry_run, skip_npm=cfg.skip_slp_npm),
+    )
+    return report.to_dict()
+
+
 def install_or_update(
     source_root: Path,
     target_root: Path,
@@ -429,8 +449,10 @@ def install_or_update(
             (json.dumps(prov_payload, indent=2, sort_keys=True) + "\n").encode("utf-8"),
         )
 
+    slp_sync = _maybe_sync_slp_graph(src, cfg)
+    slp_ok = True if slp_sync is None else bool(slp_sync.get("ok"))
     return InstallReport(
-        ok=(len(buckets["conflicts"]) == 0),
+        ok=(len(buckets["conflicts"]) == 0) and slp_ok,
         mode=cfg.mode,
         dry_run=cfg.dry_run,
         source_commit=commit,
@@ -442,4 +464,5 @@ def install_or_update(
         conflicts=buckets["conflicts"],
         backed_up=buckets["backed_up"],
         detected_version=resolved_ver,
+        slp_graph_sync=slp_sync,
     )

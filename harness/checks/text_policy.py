@@ -54,6 +54,7 @@ ALLOWED_PROSE_CREATION_PATTERNS = (
     ".harness/runs/**/REVIEW_REPORT.md",
     "harness/core/skills/**/*.md",
     "harness/plugins/**/skills/**/*.md",
+    "plugins/slp-graph/**/*.md",
 )
 TRACKED_ROOT_DOCS = frozenset(
     {"agents.md", "coding_standards.md", "mission.md", "notes.md", "resources.md", "readme.md"}

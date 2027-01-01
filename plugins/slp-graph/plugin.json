@@ -1,0 +1,12 @@
+{
+  "name": "slp-graph",
+  "displayName": "SLP Graph Multi-Agent",
+  "version": "1.0.0",
+  "description": "Account-independent Supervisor-Lead-Peer multi-agent orchestration backed by a durable SQLite Knowledge Graph and interactive Desk UI.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "/slp Start a scoped multi-agent assignment for my current task",
+    "/slp-resume Resume my active SLP assignment in this conversation",
+    "Open the SLP Graph Desk to inspect assignments, task scopes, and graph provenance"
+  ]
+}

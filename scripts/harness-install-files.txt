@@ -67,6 +67,8 @@ docs/04_plans/active/README.md
 docs/04_plans/completed/README.md
 docs/templates/exec-plan.md
 docs/templates/harness-improvement.md
+plugins/slp-graph/**/*
 scripts/harness-install-files.txt
 scripts/install-harness.ps1
 scripts/install-harness.sh
+scripts/sync_slp_graph.py

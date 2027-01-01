@@ -150,6 +150,9 @@ def _cmd_install(args: argparse.Namespace, *, is_update: bool = False) -> int:
             is_update=is_update,
             odoo_version=getattr(args, "version", "auto"),
             plugins=plugins_opt,
+            sync_slp_graph=bool(getattr(args, "sync_slp_graph", False)),
+            gemini_plugins_dir=getattr(args, "gemini_plugins_dir", None),
+            skip_slp_npm=bool(getattr(args, "skip_slp_npm", False)),
         ),
     )
     if getattr(args, "json_output", False):
@@ -164,6 +167,19 @@ def _cmd_install(args: argparse.Namespace, *, is_update: bool = False) -> int:
         )
         for c in report.conflicts:
             print(f"  [CONFLICT] {c} (incoming staged under .harness-core/incoming/{c})")
+        if report.slp_graph_sync is not None:
+            slp = report.slp_graph_sync
+            s_tag = "DRY-RUN" if report.dry_run else ("OK" if slp.get("ok") else "ERROR")
+            print(
+                f"[SLP-GRAPH:{s_tag}] target={slp.get('target_dir')} "
+                f"added={len(slp.get('added') or [])} "
+                f"updated={len(slp.get('updated') or [])} "
+                f"unchanged={len(slp.get('unchanged') or [])} "
+                f"removed={len(slp.get('removed') or [])} "
+                f"npm={slp.get('npm_action')}"
+            )
+            if slp.get("error"):
+                print(f"  [ERROR] {slp['error']}", file=sys.stderr)
     return 0 if report.ok else 1
 
 
