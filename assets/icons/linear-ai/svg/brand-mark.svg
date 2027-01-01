@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <clipPath id="bm-clip">
+      <circle cx="11.5" cy="12.5" r="8"/>
+    </clipPath>
+  </defs>
+  <g stroke="#FFFFFF" stroke-width="1.4" clip-path="url(#bm-clip)">
+    <line x1="9.71" y1="9.40" x2="18.87" y2="9.40" vector-effect="non-scaling-stroke"/>
+    <line x1="13.29" y1="9.40" x2="17.87" y2="17.34" vector-effect="non-scaling-stroke"/>
+    <line x1="15.08" y1="12.50" x2="10.50" y2="20.44" vector-effect="non-scaling-stroke"/>
+    <line x1="13.29" y1="15.60" x2="4.13" y2="15.60" vector-effect="non-scaling-stroke"/>
+    <line x1="9.71" y1="15.60" x2="5.13" y2="7.66" vector-effect="non-scaling-stroke"/>
+    <line x1="7.92" y1="12.50" x2="12.50" y2="4.56" vector-effect="non-scaling-stroke"/>
+  </g>
+  <circle cx="11.5" cy="12.5" r="8" stroke="#FFFFFF" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
+  <path d="M 19.2 2.40 Q 19.2 4.8 21.60 4.8 Q 19.2 4.8 19.2 7.20 Q 19.2 4.8 16.80 4.8 Q 19.2 4.8 19.2 2.40 Z" fill="#5E6AD2" stroke="none"/>
+</svg>

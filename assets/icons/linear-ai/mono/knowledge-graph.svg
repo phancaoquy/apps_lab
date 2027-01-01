@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M8.43 6.51L15.27 5.49M14.42 6.21L15.27 5.49L14.24 5.05" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M17.70 7.08L19.00 11.92M18.18 11.15L19.00 11.92L19.32 10.85" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M18.07 15.12L14.63 18.28M14.93 17.20L14.63 18.28L15.73 18.07" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M11.37 18.92L6.63 17.18M7.72 16.95L6.63 17.18L7.32 18.06" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M6.16 8.72L5.14 14.58M4.72 13.54L5.14 14.58L5.88 13.75" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M7.85 8.20L10.23 10.66M9.15 10.39L10.23 10.66L9.99 9.57" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M13.48 10.42L16.07 6.79M16.00 7.90L16.07 6.79L15.04 7.22" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M14.51 12.94L17.58 13.47M16.56 13.88L17.58 13.47L16.76 12.74" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M12.42 15.01L12.88 17.68M12.24 16.96L12.88 17.68L13.24 16.79" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M6.50 15.55L9.77 13.74M9.23 14.71L9.77 13.74L8.65 13.68" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <circle cx="12.0" cy="12.5" r="2.0" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <circle cx="6.5" cy="6.8" r="1.4" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <circle cx="17.2" cy="5.2" r="1.4" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <circle cx="19.5" cy="13.8" r="1.4" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <circle cx="13.2" cy="19.6" r="1.4" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <circle cx="4.8" cy="16.5" r="1.4" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+</svg>

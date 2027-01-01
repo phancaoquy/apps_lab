@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <clipPath id="core-clip">
+      <circle cx="48" cy="48" r="19"/>
+    </clipPath>
+  </defs>
+  <g stroke="#8A8F98" stroke-width="1.4">
+    <path d="M 86.52 54.10 A 39 39 0 0 1 79.55 70.92" vector-effect="non-scaling-stroke"/>
+    <path d="M 70.92 79.55 A 39 39 0 0 1 54.10 86.52" vector-effect="non-scaling-stroke"/>
+    <path d="M 41.90 86.52 A 39 39 0 0 1 25.08 79.55" vector-effect="non-scaling-stroke"/>
+    <path d="M 16.45 70.92 A 39 39 0 0 1 9.48 54.10" vector-effect="non-scaling-stroke"/>
+    <path d="M 9.48 41.90 A 39 39 0 0 1 16.45 25.08" vector-effect="non-scaling-stroke"/>
+    <path d="M 25.08 16.45 A 39 39 0 0 1 41.90 9.48" vector-effect="non-scaling-stroke"/>
+    <path d="M 54.10 9.48 A 39 39 0 0 1 70.92 16.45" vector-effect="non-scaling-stroke"/>
+    <path d="M 79.55 25.08 A 39 39 0 0 1 86.52 41.90" vector-effect="non-scaling-stroke"/>
+    <line x1="82.00" y1="48.00" x2="71.50" y2="48.00" vector-effect="non-scaling-stroke"/>
+    <polyline points="74.50,50.40 71.50,48.00 74.50,45.60" vector-effect="non-scaling-stroke"/>
+    <line x1="72.04" y1="72.04" x2="64.62" y2="64.62" vector-effect="non-scaling-stroke"/>
+    <polyline points="65.04,68.44 64.62,64.62 68.44,65.04" vector-effect="non-scaling-stroke"/>
+    <line x1="48.00" y1="82.00" x2="48.00" y2="71.50" vector-effect="non-scaling-stroke"/>
+    <polyline points="45.60,74.50 48.00,71.50 50.40,74.50" vector-effect="non-scaling-stroke"/>
+    <line x1="23.96" y1="72.04" x2="31.38" y2="64.62" vector-effect="non-scaling-stroke"/>
+    <polyline points="27.56,65.04 31.38,64.62 30.96,68.44" vector-effect="non-scaling-stroke"/>
+    <line x1="14.00" y1="48.00" x2="24.50" y2="48.00" vector-effect="non-scaling-stroke"/>
+    <polyline points="21.50,45.60 24.50,48.00 21.50,50.40" vector-effect="non-scaling-stroke"/>
+    <line x1="23.96" y1="23.96" x2="31.38" y2="31.38" vector-effect="non-scaling-stroke"/>
+    <polyline points="30.96,27.56 31.38,31.38 27.56,30.96" vector-effect="non-scaling-stroke"/>
+    <line x1="48.00" y1="14.00" x2="48.00" y2="24.50" vector-effect="non-scaling-stroke"/>
+    <polyline points="50.40,21.50 48.00,24.50 45.60,21.50" vector-effect="non-scaling-stroke"/>
+    <line x1="72.04" y1="23.96" x2="64.62" y2="31.38" vector-effect="non-scaling-stroke"/>
+    <polyline points="68.44,30.96 64.62,31.38 65.04,27.56" vector-effect="non-scaling-stroke"/>
+  </g>
+  <g stroke="#FFFFFF" stroke-width="1.8">
+    <circle cx="87.00" cy="48.00" r="3.8" vector-effect="non-scaling-stroke"/>
+    <circle cx="75.58" cy="75.58" r="3.8" vector-effect="non-scaling-stroke"/>
+    <circle cx="48.00" cy="87.00" r="3.8" vector-effect="non-scaling-stroke"/>
+    <circle cx="20.42" cy="75.58" r="3.8" vector-effect="non-scaling-stroke"/>
+    <circle cx="9.00" cy="48.00" r="3.8" vector-effect="non-scaling-stroke"/>
+    <circle cx="20.42" cy="20.42" r="3.8" vector-effect="non-scaling-stroke"/>
+    <circle cx="48.00" cy="9.00" r="3.8" vector-effect="non-scaling-stroke"/>
+    <circle cx="75.58" cy="20.42" r="3.8" vector-effect="non-scaling-stroke"/>
+  </g>
+  <g stroke="#FFFFFF" stroke-width="2.6" clip-path="url(#core-clip)">
+    <line x1="43.96" y1="41.00" x2="65.66" y2="41.00" vector-effect="non-scaling-stroke"/>
+    <line x1="52.04" y1="41.00" x2="62.89" y2="59.80" vector-effect="non-scaling-stroke"/>
+    <line x1="56.08" y1="48.00" x2="45.23" y2="66.80" vector-effect="non-scaling-stroke"/>
+    <line x1="52.04" y1="55.00" x2="30.34" y2="55.00" vector-effect="non-scaling-stroke"/>
+    <line x1="43.96" y1="55.00" x2="33.11" y2="36.20" vector-effect="non-scaling-stroke"/>
+    <line x1="39.92" y1="48.00" x2="50.77" y2="29.20" vector-effect="non-scaling-stroke"/>
+    <line x1="46.04" y1="37.40" x2="63.77" y2="37.40" vector-effect="non-scaling-stroke"/>
+    <line x1="56.20" y1="41.00" x2="65.06" y2="56.36" vector-effect="non-scaling-stroke"/>
+    <line x1="58.16" y1="51.60" x2="49.30" y2="66.96" vector-effect="non-scaling-stroke"/>
+    <line x1="49.96" y1="58.60" x2="32.23" y2="58.60" vector-effect="non-scaling-stroke"/>
+    <line x1="39.80" y1="55.00" x2="30.94" y2="39.64" vector-effect="non-scaling-stroke"/>
+    <line x1="37.84" y1="44.40" x2="46.70" y2="29.04" vector-effect="non-scaling-stroke"/>
+  </g>
+  <circle cx="48" cy="48" r="19" stroke="#FFFFFF" stroke-width="2.6" vector-effect="non-scaling-stroke"/>
+</svg>

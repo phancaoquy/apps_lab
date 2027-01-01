@@ -1,0 +1,52 @@
+/* Linear AI — Agentic Dashboard Icon System Tokens (Specification v1.2) */
+
+:root {
+  --linear-ai-primary: #FFFFFF;
+  --linear-ai-secondary: #8A8F98;
+  --linear-ai-accent: #5E6AD2;
+  --linear-ai-bg: #0B0B0F;
+  --linear-ai-surface: #100F15;
+  --linear-ai-border: #494D58;
+  --linear-ai-grid-line: rgba(255, 255, 255, 0.042);
+
+  --linear-ai-icon-size-xs: 16px;
+  --linear-ai-icon-size-sm: 20px;
+  --linear-ai-icon-size-md: 24px;
+  --linear-ai-icon-size-lg: 48px;
+  --linear-ai-icon-size-master: 96px;
+
+  --linear-ai-stroke-width: 1.5;
+  --linear-ai-safe-padding: 2px;
+  --linear-ai-corner-radius: 2px;
+
+  --linear-ai-mono-secondary-opacity: 0.55;
+  --linear-ai-mono-accent-opacity: 0.9;
+}
+
+.linear-ai-icon {
+  display: inline-block;
+  width: var(--linear-ai-icon-size-md);
+  height: var(--linear-ai-icon-size-md);
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.linear-ai-icon--xs {
+  width: var(--linear-ai-icon-size-xs);
+  height: var(--linear-ai-icon-size-xs);
+}
+
+.linear-ai-icon--sm {
+  width: var(--linear-ai-icon-size-sm);
+  height: var(--linear-ai-icon-size-sm);
+}
+
+.linear-ai-icon--lg {
+  width: var(--linear-ai-icon-size-lg);
+  height: var(--linear-ai-icon-size-lg);
+}
+
+.linear-ai-icon--master {
+  width: var(--linear-ai-icon-size-master);
+  height: var(--linear-ai-icon-size-master);
+}

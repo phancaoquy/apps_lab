@@ -1,0 +1,729 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Linear AI — Agentic Dashboard Icon Set v1.2</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: #0C0D11;
+        color: #FFFFFF;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* === 1:1 SPEC SHEET MODE (864 x 1152 CSS -> 1728 x 2304 @ 2x DPR) === */
+      .sheet {
+        position: relative;
+        width: 864px;
+        height: 1152px;
+        margin: 0 auto;
+        padding: 30px 42px 20px;
+        background-color: #0C0D11;
+        background-image:
+          linear-gradient(to right, rgba(255, 255, 255, 0.042) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255, 255, 255, 0.042) 1px, transparent 1px);
+        background-size: 36px 36px;
+        overflow: hidden;
+      }
+
+      .toolbar {
+        position: fixed;
+        top: 12px;
+        right: 12px;
+        z-index: 20;
+        display: flex;
+        gap: 6px;
+        padding: 6px;
+        border-radius: 8px;
+        background: rgba(16, 15, 21, 0.9);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        backdrop-filter: blur(8px);
+      }
+
+      body.is-sheet .toolbar {
+        display: none;
+      }
+
+      .toggle-btn,
+      .mode-link {
+        appearance: none;
+        text-decoration: none;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: #14141B;
+        color: #D2D6DF;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 5px 10px;
+        border-radius: 5px;
+        cursor: pointer;
+      }
+
+      .toggle-btn.active {
+        border-color: #5E6AD2;
+        background: rgba(94, 106, 210, 0.22);
+        color: #FFFFFF;
+      }
+
+      /* Header */
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        height: 92px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+      }
+
+      .brand-row {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+      }
+
+      .brand-mark {
+        width: 48px;
+        height: 48px;
+        display: block;
+      }
+
+      .brand-title {
+        margin: 0;
+        font-size: 36px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        line-height: 1;
+        color: #FFFFFF;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 5px 14px;
+        border-radius: 999px;
+        background: #5E6AD2;
+        color: #FFFFFF;
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        margin-top: 2px;
+      }
+
+      .subtitle {
+        margin: 8px 0 0 2px;
+        font-size: 14px;
+        color: #8A8F98;
+        letter-spacing: 0.005em;
+        font-weight: 400;
+      }
+
+      .spec-block {
+        border-left: 1px solid rgba(255, 255, 255, 0.22);
+        padding: 2px 0 2px 15px;
+        font-size: 10px;
+        line-height: 1.58;
+        letter-spacing: 0.06em;
+        color: #C7CBD4;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        white-space: pre;
+        margin-top: 2px;
+      }
+
+      /* Master Icon Architecture */
+      .master-section {
+        margin-top: 24px;
+      }
+
+      .section-title {
+        margin: 0 0 14px;
+        font-size: 14.5px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #F4F5F8;
+      }
+
+      .master-diagram {
+        position: relative;
+        width: 780px;
+        height: 280px;
+        margin: 0 auto;
+      }
+
+      .master-blueprint-svg {
+        position: absolute;
+        inset: 0;
+        width: 780px;
+        height: 280px;
+        pointer-events: none;
+        z-index: 2;
+      }
+
+      .master-stage {
+        position: absolute;
+        left: 272px;
+        top: 32px;
+        width: 236px;
+        height: 236px;
+        border: 1px solid #494D58;
+        background-color: rgba(16, 15, 21, 0.72);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1;
+      }
+
+      .master-stage.show-grid {
+        background-image:
+          linear-gradient(to right, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+          linear-gradient(45deg, transparent 49.55%, rgba(255, 255, 255, 0.06) 50%, transparent 50.45%),
+          linear-gradient(-45deg, transparent 49.55%, rgba(255, 255, 255, 0.06) 50%, transparent 50.45%);
+        background-size: 29.5px 29.5px, 29.5px 29.5px, 236px 236px, 236px 236px;
+      }
+
+      .master-stage img {
+        width: 224px;
+        height: 224px;
+        display: block;
+      }
+
+      .master-label-top {
+        position: absolute;
+        top: 0;
+        left: 272px;
+        width: 236px;
+        text-align: center;
+        font-size: 11px;
+        color: #C7CBD4;
+        letter-spacing: 0.02em;
+      }
+
+      .master-label-left {
+        position: absolute;
+        left: 116px;
+        top: 141px;
+        width: 118px;
+        text-align: right;
+        font-size: 11px;
+        color: #C7CBD4;
+      }
+
+      .master-callout {
+        position: absolute;
+        left: 556px;
+        font-size: 11px;
+        color: #C7CBD4;
+        white-space: nowrap;
+      }
+
+      /* 3x4 Category Grid */
+      .cat-section {
+        margin-top: 22px;
+      }
+
+      .cat-section .section-title {
+        margin-bottom: 11px;
+      }
+
+      .grid-4 {
+        display: grid;
+        grid-template-columns: repeat(4, 115px);
+        justify-content: space-between;
+        padding: 0 34px;
+      }
+
+      .card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+
+      .tile {
+        position: relative;
+        width: 115px;
+        height: 115px;
+        border-radius: 10px;
+        border: 1px solid #494D58;
+        background-color: #100F15;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+
+      .tile.show-grid {
+        background-image:
+          linear-gradient(to right, rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+        background-size: 28.75px 28.75px;
+      }
+
+      .tile.show-grid::after {
+        content: "";
+        position: absolute;
+        inset: 9.5px;
+        border: 1px dashed rgba(255, 255, 255, 0.14);
+        border-radius: 2px;
+        pointer-events: none;
+      }
+
+      .tile img {
+        width: 115px;
+        height: 115px;
+        display: block;
+        position: relative;
+        z-index: 1;
+      }
+
+      .card-label {
+        margin-top: 9px;
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #E2E5EC;
+        white-space: nowrap;
+      }
+
+      .mono-mode .icon-img {
+        filter: brightness(0) invert(1);
+      }
+
+      /* Footer */
+      .footer {
+        position: absolute;
+        left: 42px;
+        right: 42px;
+        bottom: 14px;
+        padding-top: 10px;
+        border-top: 1px solid rgba(255, 255, 255, 0.16);
+        font-size: 9.2px;
+        line-height: 1.62;
+        color: #8A8F98;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        letter-spacing: 0.025em;
+      }
+
+      .footer strong {
+        color: #C7CBD4;
+        font-weight: 600;
+      }
+
+      .footer-spark {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        width: 34px;
+        height: 34px;
+        opacity: 0.25;
+      }
+
+      /* === MONO & NATIVE SIZE SHEET (?mode=mono) === */
+      .mono-sheet {
+        display: none;
+        width: 1200px;
+        margin: 0 auto;
+        padding: 36px 40px 44px;
+        background: #F4F5F8;
+        color: #0C0D11;
+      }
+
+      html:has(body.is-mono-view),
+      body.is-mono-view {
+        background: #F4F5F8;
+      }
+
+      body.is-mono-view .sheet,
+      body.is-mono-view .toolbar,
+      body.is-mono-view .compare-sheet {
+        display: none;
+      }
+
+      body.is-mono-view .mono-sheet {
+        display: block;
+      }
+
+      .mono-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 24px;
+        padding-bottom: 16px;
+        border-bottom: 1px solid #D3D7E0;
+        margin-bottom: 24px;
+      }
+
+      .mono-header h1 {
+        margin: 0;
+        font-size: 20px;
+        letter-spacing: 0.015em;
+        white-space: nowrap;
+      }
+
+      .mono-header span {
+        font-size: 11px;
+        color: #545966;
+        white-space: nowrap;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+
+      .mono-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 16px;
+      }
+
+      .mono-card {
+        background: #FFFFFF;
+        border: 1px solid #DCE0E8;
+        border-radius: 10px;
+        padding: 16px 10px 12px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .mono-card img.lg {
+        width: 64px;
+        height: 64px;
+        display: block;
+      }
+
+      .mono-sizes {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding-top: 6px;
+        border-top: 1px solid #ECEEF3;
+        width: 100%;
+        justify-content: center;
+      }
+
+      .mono-sizes img.s32 {
+        width: 32px;
+        height: 32px;
+      }
+
+      .mono-sizes img.s48m {
+        width: 48px;
+        height: 48px;
+      }
+
+      .mono-sizes-note {
+        font-size: 9px;
+        color: #6B7280;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+
+      .mono-sizes img.s24 {
+        width: 24px;
+        height: 24px;
+      }
+
+      .mono-sizes img.s16 {
+        width: 16px;
+        height: 16px;
+      }
+
+      .mono-name {
+        font-size: 8.8px;
+        font-weight: 600;
+        color: #2E323C;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        text-align: center;
+        white-space: nowrap;
+      }
+
+      /* === SIDE-BY-SIDE COMPARISON MODE (?mode=compare) === */
+      .compare-sheet {
+        display: none;
+        width: 1760px;
+        margin: 0 auto;
+        padding: 16px 12px 24px;
+        background: #08090C;
+        color: #E2E5EC;
+      }
+
+      body.is-compare-view {
+        background: #08090C;
+      }
+
+      body.is-compare-view .sheet,
+      body.is-compare-view .toolbar,
+      body.is-compare-view .mono-sheet {
+        display: none;
+      }
+
+      body.is-compare-view .compare-sheet {
+        display: block;
+      }
+
+      .compare-grid {
+        display: grid;
+        grid-template-columns: 864px 864px;
+        gap: 8px;
+        justify-content: center;
+      }
+
+      .compare-col-label {
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #C7CBD4;
+        padding: 4px 8px 8px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .compare-col img {
+        width: 864px;
+        height: 1152px;
+        display: block;
+        border: 1px solid #2A2D37;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar">
+      <button type="button" class="toggle-btn active" id="btn-color">Color</button>
+      <button type="button" class="toggle-btn" id="btn-mono">Mono</button>
+      <button type="button" class="toggle-btn active" id="btn-grid">Grid</button>
+      <a class="mode-link" href="?mode=mono">Mono Sheet</a>
+      <a class="mode-link" href="?mode=compare">Compare 1:1</a>
+    </div>
+
+    <!-- 1:1 SPEC SHEET -->
+    <main class="sheet" id="sheet">
+      <header class="header">
+        <div>
+          <div class="brand-row">
+            <img class="brand-mark icon-img" data-slug="brand-mark" src="svg/brand-mark.svg" alt="Linear AI Brand Mark" />
+            <h1 class="brand-title">LINEAR AI</h1>
+            <span class="badge">AGENTIC DASHBOARD</span>
+          </div>
+          <p class="subtitle">Multi-Agentic System Icon Reference &bull; Specification v1.2</p>
+        </div>
+        <div class="spec-block">GRID: 24&times;24 PX
+STROKE: 1.5 PX
+STYLE: FLAT, MINIMAL, SIMPLE
+SYSTEM: LINEAR AI</div>
+      </header>
+
+      <section class="master-section">
+        <h2 class="section-title">Master Icon Architecture</h2>
+        <div class="master-diagram">
+          <div class="master-label-top">96&times;96px</div>
+          <div class="master-label-left">24px Grid Unit</div>
+          <div class="master-stage show-grid" id="master-stage">
+            <img class="icon-img" data-slug="master-orchestrator-mesh" src="svg/master-orchestrator-mesh.svg" alt="Master Orchestrator Mesh" />
+          </div>
+          <div class="master-callout" style="top: 86px;">1.5px Uniform Stroke</div>
+          <div class="master-callout" style="top: 142px;">Central Orchestrator Core</div>
+          <div class="master-callout" style="top: 202px;">Multi-Agent Mesh Orbit</div>
+
+          <!-- Dimension bars & leader lines -->
+          <svg class="master-blueprint-svg" viewBox="0 0 780 280" fill="none" stroke="#8A8F98" stroke-width="1">
+            <!-- Top horizontal 96x96px dimension -->
+            <line x1="272" y1="12" x2="272" y2="28" />
+            <line x1="508" y1="12" x2="508" y2="28" />
+            <line x1="272" y1="20" x2="508" y2="20" />
+            <polyline points="278,16 272,20 278,24" />
+            <polyline points="502,16 508,20 502,24" />
+            <!-- Left vertical 24px Grid Unit dimension -->
+            <line x1="242" y1="32" x2="264" y2="32" />
+            <line x1="242" y1="268" x2="264" y2="268" />
+            <line x1="252" y1="32" x2="252" y2="268" />
+            <polyline points="248,38 252,32 256,38" />
+            <polyline points="248,262 252,268 256,262" />
+            <!-- Right callout leader lines -->
+            <polyline points="550,94 522,94 494,114" />
+            <circle cx="494" cy="114" r="1.8" fill="#8A8F98" stroke="none" />
+            <line x1="550" y1="150" x2="434" y2="150" />
+            <circle cx="434" cy="150" r="1.8" fill="#8A8F98" stroke="none" />
+            <polyline points="550,210 524,210 472,188" />
+            <circle cx="472" cy="188" r="1.8" fill="#8A8F98" stroke="none" />
+          </svg>
+        </div>
+      </section>
+
+      <section class="cat-section">
+        <h2 class="section-title">Core Architecture</h2>
+        <div class="grid-4" id="cat-core"></div>
+      </section>
+
+      <section class="cat-section">
+        <h2 class="section-title">Reasoning &amp; Workflow</h2>
+        <div class="grid-4" id="cat-reasoning"></div>
+      </section>
+
+      <section class="cat-section">
+        <h2 class="section-title">Knowledge, Flow &amp; Governance</h2>
+        <div class="grid-4" id="cat-knowledge"></div>
+      </section>
+
+      <footer class="footer">
+        <strong>GRID SYSTEM:</strong> 24&times;24px Canvas, 2px Safe Padding &bull; <strong>STROKE:</strong> 1.5px Optical Balance &bull; <strong>CORNERS:</strong> 2px Radius<br />
+        <strong>COLOR SYSTEM:</strong> Primary White (#FFFFFF) &bull; Secondary Slate (#8A8F98) &bull; Accent Indigo (#5E6AD2) &bull; BG Charcoal (#0B0B0F)<br />
+        LINEAR AI DESIGN SYSTEM &bull; AGENTIC DASHBOARD SPECIFICATION v1.2 &bull; PRODUCTION SVG SET (14 COLOR / 14 MONO / 28 SPRITE)
+        <svg class="footer-spark" viewBox="0 0 24 24" fill="#FFFFFF">
+          <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2Z" />
+        </svg>
+      </footer>
+    </main>
+
+    <!-- DEDICATED MONO & NATIVE SIZE SHEET (?mode=mono) -->
+    <main class="mono-sheet">
+      <div class="mono-header">
+        <div>
+          <h1>Linear AI &mdash; Monochrome currentColor Variants (14/14)</h1>
+        </div>
+        <span>#FFFFFF &rarr; currentColor &bull; #8A8F98 &rarr; 0.55 &bull; #5E6AD2 &rarr; 0.90 &bull; non-scaling-stroke</span>
+      </div>
+      <div class="mono-grid" id="mono-grid"></div>
+    </main>
+
+    <!-- SIDE-BY-SIDE COMPARISON (?mode=compare) -->
+    <main class="compare-sheet">
+      <div class="compare-grid">
+        <div class="compare-col">
+          <div class="compare-col-label">
+            <span>REFERENCE: docs/00_raw_inputs/icon-set.png</span>
+            <span>1728&times;2304</span>
+          </div>
+          <img src="../../../docs/00_raw_inputs/icon-set.png" alt="Reference icon-set.png" />
+        </div>
+        <div class="compare-col">
+          <div class="compare-col-label">
+            <span>GENERATED: assets/icons/linear-ai/preview-sheet.png</span>
+            <span>1728&times;2304 (non-scaling-stroke)</span>
+          </div>
+          <img src="preview-sheet.png" alt="Generated preview-sheet.png" />
+        </div>
+      </div>
+    </main>
+
+    <script>
+      const params = new URLSearchParams(window.location.search);
+      const mode = params.get("mode");
+      if (params.get("sheet") === "1") document.body.classList.add("is-sheet");
+      if (mode === "mono") document.body.classList.add("is-mono-view");
+      if (mode === "compare") document.body.classList.add("is-compare-view");
+
+      const CATEGORIES = {
+        "cat-core": [
+          { slug: "orchestrator", label: "Orchestrator" },
+          { slug: "autonomous-agent", label: "Autonomous Agent" },
+          { slug: "agent-swarm", label: "Agent Swarm" },
+          { slug: "task-router", label: "Task Router" },
+        ],
+        "cat-reasoning": [
+          { slug: "thought-chain", label: "Thought Chain" },
+          { slug: "execution-loop", label: "Execution Loop" },
+          { slug: "tool-skill", label: "Tool / Skill" },
+          { slug: "function-call", label: "Function Call" },
+        ],
+        "cat-knowledge": [
+          { slug: "vector-memory", label: "Vector Memory" },
+          { slug: "knowledge-graph", label: "Knowledge Graph" },
+          { slug: "message-bus", label: "Message Bus" },
+          { slug: "guardrails", label: "Guardrails" },
+        ],
+      };
+
+      const ALL_SLUGS = [
+        "master-orchestrator-mesh",
+        "brand-mark",
+        "orchestrator",
+        "autonomous-agent",
+        "agent-swarm",
+        "task-router",
+        "thought-chain",
+        "execution-loop",
+        "tool-skill",
+        "function-call",
+        "vector-memory",
+        "knowledge-graph",
+        "message-bus",
+        "guardrails",
+      ];
+
+      Object.entries(CATEGORIES).forEach(([containerId, items]) => {
+        const container = document.getElementById(containerId);
+        items.forEach(({ slug, label }) => {
+          const card = document.createElement("div");
+          card.className = "card";
+          card.innerHTML = `
+            <div class="tile show-grid">
+              <img class="icon-img" data-slug="${slug}" src="svg/${slug}.svg" alt="${label}" />
+            </div>
+            <div class="card-label">${label}</div>
+          `;
+          container.appendChild(card);
+        });
+      });
+
+      const monoGrid = document.getElementById("mono-grid");
+      ALL_SLUGS.forEach((slug) => {
+        const card = document.createElement("div");
+        card.className = "mono-card";
+        if (slug === "master-orchestrator-mesh") {
+          card.innerHTML = `
+            <img class="lg" src="mono/${slug}.svg" alt="${slug} mono" />
+            <div class="mono-sizes">
+              <img class="s48m" src="mono/${slug}.svg" alt="" />
+              <span class="mono-sizes-note">48–96px</span>
+            </div>
+            <div class="mono-name">${slug}</div>
+          `;
+        } else {
+          card.innerHTML = `
+            <img class="lg" src="mono/${slug}.svg" alt="${slug} mono" />
+            <div class="mono-sizes">
+              <img class="s32" src="mono/${slug}.svg" alt="" />
+              <img class="s24" src="mono/${slug}.svg" alt="" />
+              <img class="s16" src="mono/${slug}.svg" alt="" />
+            </div>
+            <div class="mono-name">${slug}</div>
+          `;
+        }
+        monoGrid.appendChild(card);
+      });
+
+      const sheet = document.getElementById("sheet");
+      const btnColor = document.getElementById("btn-color");
+      const btnMono = document.getElementById("btn-mono");
+      const btnGrid = document.getElementById("btn-grid");
+
+      function setMode(m) {
+        const isMono = m === "mono";
+        sheet.classList.toggle("mono-mode", isMono);
+        btnColor.classList.toggle("active", !isMono);
+        btnMono.classList.toggle("active", isMono);
+        document.querySelectorAll(".icon-img").forEach((img) => {
+          img.src = `${isMono ? "mono" : "svg"}/${img.dataset.slug}.svg`;
+        });
+      }
+
+      btnColor.addEventListener("click", () => setMode("color"));
+      btnMono.addEventListener("click", () => setMode("mono"));
+      btnGrid.addEventListener("click", () => {
+        const next = !btnGrid.classList.contains("active");
+        btnGrid.classList.toggle("active", next);
+        document.getElementById("master-stage").classList.toggle("show-grid", next);
+        document.querySelectorAll(".tile").forEach((t) => t.classList.toggle("show-grid", next));
+      });
+    </script>
+  </body>
+</html>

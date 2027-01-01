@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4.5 9.4V7.6Q4.5 6.0 6.1 6.0H10.4Q12.0 6.0 12.0 7.6V9.3" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M11.15 8.45L12.0 9.3L12.85 8.45" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M12.0 14.6V16.4Q12.0 18.0 13.6 18.0H17.9Q19.5 18.0 19.5 16.4V14.7" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M18.65 15.55L19.5 14.7L20.35 15.55" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M7.1 12.0H9.4M8.55 11.2L9.4 12.0L8.55 12.8" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M14.6 12.0H16.9M16.05 11.2L16.9 12.0L16.05 12.8" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <rect x="2.8" y="10.3" width="3.4" height="3.4" rx="0.8" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <rect x="10.3" y="10.3" width="3.4" height="3.4" rx="0.8" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <rect x="17.8" y="10.3" width="3.4" height="3.4" rx="0.8" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+</svg>

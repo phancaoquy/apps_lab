@@ -1,0 +1,392 @@
+{
+  "system": "Linear AI \u2014 Agentic Dashboard",
+  "specificationVersion": "1.2",
+  "source": "docs/00_raw_inputs/icon-set.png",
+  "grid": "24x24",
+  "safePadding": 2,
+  "strokeWidth": 1.5,
+  "vectorEffect": "non-scaling-stroke",
+  "cornerRadius": 2,
+  "style": "flat, minimal, simple",
+  "tokens": {
+    "primary": "#FFFFFF",
+    "secondary": "#8A8F98",
+    "accent": "#5E6AD2",
+    "background": "#0B0B0F",
+    "tileSurface": "#100F15",
+    "tileBorder": "#494D58"
+  },
+  "sprite": "sprite.svg",
+  "tokensCss": "tokens.css",
+  "previewHtml": "preview.html",
+  "count": 14,
+  "spriteSymbolCount": 28,
+  "icons": [
+    {
+      "id": "master-orchestrator-mesh",
+      "name": "Master Orchestrator Mesh",
+      "category": "Master & Brand",
+      "viewBox": "0 0 96 96",
+      "vectorEffect": "non-scaling-stroke",
+      "strokeWidth": 2.6,
+      "strokeWidths": [
+        1.4,
+        1.8,
+        2.6
+      ],
+      "safePadding": 4.3,
+      "cornerRadius": 2,
+      "colorTokens": [
+        "#FFFFFF",
+        "#8A8F98"
+      ],
+      "svg": "svg/master-orchestrator-mesh.svg",
+      "mono": "mono/master-orchestrator-mesh.svg",
+      "spriteIds": {
+        "color": "linear-ai-master-orchestrator-mesh",
+        "mono": "linear-ai-master-orchestrator-mesh-mono"
+      },
+      "description": "Central 6-blade tangent aperture core surrounded by 8 orbital agent nodes, broken mesh arcs, and inward radial arrows (intended 48-96px+ master asset)."
+    },
+    {
+      "id": "brand-mark",
+      "name": "Linear AI Brand Mark",
+      "category": "Master & Brand",
+      "viewBox": "0 0 24 24",
+      "vectorEffect": "non-scaling-stroke",
+      "strokeWidth": 1.4,
+      "strokeWidths": [
+        1.4
+      ],
+      "safePadding": 2.4,
+      "cornerRadius": 2,
+      "colorTokens": [
+        "#FFFFFF",
+        "#5E6AD2"
+      ],
+      "svg": "svg/brand-mark.svg",
+      "mono": "mono/brand-mark.svg",
+      "spriteIds": {
+        "color": "linear-ai-brand-mark",
+        "mono": "linear-ai-brand-mark-mono"
+      },
+      "description": "6-blade tangent aperture emblem paired with an Accent Indigo 4-point sparkle star."
+    },
+    {
+      "id": "orchestrator",
+      "name": "Orchestrator",
+      "category": "Core Architecture",
+      "viewBox": "0 0 24 24",
+      "vectorEffect": "non-scaling-stroke",
+      "strokeWidth": 1.5,
+      "strokeWidths": [
+        1.35,
+        1.4,
+        1.5
+      ],
+      "safePadding": 2.25,
+      "cornerRadius": 2,
+      "colorTokens": [
+        "#FFFFFF",
+        "#8A8F98",
+        "#5E6AD2"
+      ],
+      "svg": "svg/orchestrator.svg",
+      "mono": "mono/orchestrator.svg",
+      "spriteIds": {
+        "color": "linear-ai-orchestrator",
+        "mono": "linear-ai-orchestrator-mono"
+      },
+      "description": "Central indigo-cored hub linked to 4 diagonal corner agent nodes with 4 cardinal outward arrows."
+    },
+    {
+      "id": "autonomous-agent",
+      "name": "Autonomous Agent",
+      "category": "Core Architecture",
+      "viewBox": "0 0 24 24",
+      "vectorEffect": "non-scaling-stroke",
+      "strokeWidth": 1.5,
+      "strokeWidths": [
+        1.4,
+        1.5
+      ],
+      "safePadding": 2.55,
+      "cornerRadius": 2,
+      "colorTokens": [
+        "#FFFFFF",
+        "#8A8F98",
+        "#5E6AD2"
+      ],
+      "svg": "svg/autonomous-agent.svg",
+      "mono": "mono/autonomous-agent.svg",
+      "spriteIds": {
+        "color": "linear-ai-autonomous-agent",
+        "mono": "linear-ai-autonomous-agent-mono"
+      },
+      "description": "Agent silhouette encircled by a clockwise orbit arrow and top-right Accent Indigo AI node."
+    },
+    {
+      "id": "agent-swarm",
+      "name": "Agent Swarm",
+      "category": "Core Architecture",
+      "viewBox": "0 0 24 24",
+      "vectorEffect": "non-scaling-stroke",
+      "strokeWidth": 1.5,
+      "strokeWidths": [
+        1.3,
+        1.4,
+        1.5
+      ],
+      "safePadding": 1.95,
+      "cornerRadius": 2,
+      "colorTokens": [
+        "#FFFFFF",
+        "#8A8F98"
+      ],
+      "svg": "svg/agent-swarm.svg",
+      "mono": "mono/agent-swarm.svg",
+      "spriteIds": {
+        "color": "linear-ai-agent-swarm",
+        "mono": "linear-ai-agent-swarm-mono"
+      },
+      "description": "Equilateral triad of agent nodes interconnected by rim-to-rim mesh links."
+    },
+    {
+      "id": "task-router",
+      "name": "Task Router",
+      "category": "Core Architecture",
+      "viewBox": "0 0 24 24",
+      "vectorEffect": "non-scaling-stroke",
+      "strokeWidth": 1.5,
+      "strokeWidths": [
+        1.4,
+        1.5
+      ],
+      "safePadding": 1.9,
+      "cornerRadius": 2,
+      "colorTokens": [
+        "#FFFFFF",
+        "#8A8F98"
+      ],
+      "svg": "svg/task-router.svg",
+      "mono": "mono/task-router.svg",
+      "spriteIds": {
+        "color": "linear-ai-task-router",
+        "mono": "linear-ai-task-router-mono"
+      },
+      "description": "Single input node branching via rounded elbows into 3 parallel directed task destinations."
+    },
+    {
+      "id": "thought-chain",
+      "name": "Thought Chain",
+      "category": "Reasoning & Workflow",
+      "viewBox": "0 0 24 24",
+      "vectorEffect": "non-scaling-stroke",
+      "strokeWidth": 1.5,
+      "strokeWidths": [
+        1.35,
+        1.5
+      ],
+      "safePadding": 2.05,
+      "cornerRadius": 2,
+      "colorTokens": [
+        "#FFFFFF",
+        "#8A8F98"
+      ],
+      "svg": "svg/thought-chain.svg",
+      "mono": "mono/thought-chain.svg",
+      "spriteIds": {
+        "color": "linear-ai-thought-chain",
+        "mono": "linear-ai-thought-chain-mono"
+      },
+      "description": "Three sequential step nodes connected by direct forward arrows plus top and bottom feedback arcs."
+    },
+    {
+      "id": "execution-loop",
+      "name": "Execution Loop",
+      "category": "Reasoning & Workflow",
+      "viewBox": "0 0 24 24",
+      "vectorEffect": "non-scaling-stroke",
+      "strokeWidth": 1.4,
+      "strokeWidths": [
+        1.35,
+        1.4
+      ],
+      "safePadding": 3.22,
+      "cornerRadius": 2,
+      "colorTokens": [
+        "#FFFFFF",
+        "#8A8F98",
+        "#5E6AD2"
+      ],
+      "svg": "svg/execution-loop.svg",
+      "mono": "mono/execution-loop.svg",
+      "spriteIds": {
+        "color": "linear-ai-execution-loop",
+        "mono": "linear-ai-execution-loop-mono"
+      },
+      "description": "Two closed double-line hollow curved ribbon arrows enclosing a slate 4-point sparkle and Accent Indigo sparkle."
+    },
+    {
+      "id": "tool-skill",
+      "name": "Tool / Skill",
+      "category": "Reasoning & Workflow",
+      "viewBox": "0 0 24 24",
+      "vectorEffect": "non-scaling-stroke",
+      "strokeWidth": 1.5,
+      "strokeWidths": [
+        1.2,
+        1.35,
+        1.4,
+        1.5
+      ],
+      "safePadding": 2.7,
+      "cornerRadius": 2,
+      "colorTokens": [
+        "#FFFFFF",
+        "#8A8F98",
+        "#5E6AD2"
+      ],
+      "svg": "svg/tool-skill.svg",
+      "mono": "mono/tool-skill.svg",
+      "spriteIds": {
+        "color": "linear-ai-tool-skill",
+        "mono": "linear-ai-tool-skill-mono"
+      },
+      "description": "Crossed open-jaw wrench and wrench-to-microchip tool shaft with 12 pins and an indigo processor core."
+    },
+    {
+      "id": "function-call",
+      "name": "Function Call",
+      "category": "Reasoning & Workflow",
+      "viewBox": "0 0 24 24",
+      "vectorEffect": "non-scaling-stroke",
+      "strokeWidth": 1.5,
+      "strokeWidths": [
+        1.35,
+        1.4,
+        1.5
+      ],
+      "safePadding": 2.65,
+      "cornerRadius": 2,
+      "colorTokens": [
+        "#FFFFFF",
+        "#8A8F98",
+        "#5E6AD2"
+      ],
+      "svg": "svg/function-call.svg",
+      "mono": "mono/function-call.svg",
+      "spriteIds": {
+        "color": "linear-ai-function-call",
+        "mono": "linear-ai-function-call-mono"
+      },
+      "description": "Curly braces and inner angle brackets framing an agent silhouette and Accent Indigo parameter dots."
+    },
+    {
+      "id": "vector-memory",
+      "name": "Vector Memory",
+      "category": "Knowledge, Flow & Governance",
+      "viewBox": "0 0 24 24",
+      "vectorEffect": "non-scaling-stroke",
+      "strokeWidth": 1.5,
+      "strokeWidths": [
+        1.15,
+        1.4,
+        1.5
+      ],
+      "safePadding": 2.65,
+      "cornerRadius": 2,
+      "colorTokens": [
+        "#FFFFFF",
+        "#8A8F98",
+        "#5E6AD2"
+      ],
+      "svg": "svg/vector-memory.svg",
+      "mono": "mono/vector-memory.svg",
+      "spriteIds": {
+        "color": "linear-ai-vector-memory",
+        "mono": "linear-ai-vector-memory-mono"
+      },
+      "description": "Three stacked solid isometric planes: top white diamond with 9-node/10-edge indigo lattice, middle slate diamond with 9 indigo dots, bottom solid slate diamond."
+    },
+    {
+      "id": "knowledge-graph",
+      "name": "Knowledge Graph",
+      "category": "Knowledge, Flow & Governance",
+      "viewBox": "0 0 24 24",
+      "vectorEffect": "non-scaling-stroke",
+      "strokeWidth": 1.5,
+      "strokeWidths": [
+        1.25,
+        1.5
+      ],
+      "safePadding": 2.25,
+      "cornerRadius": 2,
+      "colorTokens": [
+        "#FFFFFF",
+        "#8A8F98"
+      ],
+      "svg": "svg/knowledge-graph.svg",
+      "mono": "mono/knowledge-graph.svg",
+      "spriteIds": {
+        "color": "linear-ai-knowledge-graph",
+        "mono": "linear-ai-knowledge-graph-mono"
+      },
+      "description": "Central hub and 5 perimeter nodes joined by directed rim-to-rim ring and spoke edges."
+    },
+    {
+      "id": "message-bus",
+      "name": "Message Bus",
+      "category": "Knowledge, Flow & Governance",
+      "viewBox": "0 0 24 24",
+      "vectorEffect": "non-scaling-stroke",
+      "strokeWidth": 1.5,
+      "strokeWidths": [
+        1.3,
+        1.35,
+        1.5
+      ],
+      "safePadding": 2.35,
+      "cornerRadius": 2,
+      "colorTokens": [
+        "#FFFFFF",
+        "#8A8F98",
+        "#5E6AD2"
+      ],
+      "svg": "svg/message-bus.svg",
+      "mono": "mono/message-bus.svg",
+      "spriteIds": {
+        "color": "linear-ai-message-bus",
+        "mono": "linear-ai-message-bus-mono"
+      },
+      "description": "Rotationally symmetric dual-channel bus pairing bidirectional arrows, packet dots, nodes, and agents."
+    },
+    {
+      "id": "guardrails",
+      "name": "Guardrails",
+      "category": "Knowledge, Flow & Governance",
+      "viewBox": "0 0 24 24",
+      "vectorEffect": "non-scaling-stroke",
+      "strokeWidth": 1.5,
+      "strokeWidths": [
+        1.3,
+        1.4,
+        1.5
+      ],
+      "safePadding": 1.95,
+      "cornerRadius": 2,
+      "colorTokens": [
+        "#FFFFFF",
+        "#8A8F98",
+        "#5E6AD2"
+      ],
+      "svg": "svg/guardrails.svg",
+      "mono": "mono/guardrails.svg",
+      "spriteIds": {
+        "color": "linear-ai-guardrails",
+        "mono": "linear-ai-guardrails-mono"
+      },
+      "description": "Concentric white and slate shields enclosing an agent silhouette flanked by curved indigo guardrail brackets."
+    }
+  ]
+}

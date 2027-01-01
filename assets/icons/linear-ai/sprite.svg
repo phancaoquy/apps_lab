@@ -1,0 +1,471 @@
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><defs><clipPath id="linear-ai-master-orchestrator-mesh-core-clip">
+      <circle cx="48" cy="48" r="19" />
+    </clipPath>
+  <clipPath id="linear-ai-master-orchestrator-mesh-mono-core-clip-mono">
+      <circle cx="48" cy="48" r="19" />
+    </clipPath>
+  <clipPath id="linear-ai-brand-mark-bm-clip">
+      <circle cx="11.5" cy="12.5" r="8" />
+    </clipPath>
+  <clipPath id="linear-ai-brand-mark-mono-bm-clip-mono">
+      <circle cx="11.5" cy="12.5" r="8" />
+    </clipPath>
+  </defs><symbol id="linear-ai-master-orchestrator-mesh" viewBox="0 0 96 96" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#8A8F98" stroke-width="1.4">
+    <path d="M 86.52 54.10 A 39 39 0 0 1 79.55 70.92" vector-effect="non-scaling-stroke" />
+    <path d="M 70.92 79.55 A 39 39 0 0 1 54.10 86.52" vector-effect="non-scaling-stroke" />
+    <path d="M 41.90 86.52 A 39 39 0 0 1 25.08 79.55" vector-effect="non-scaling-stroke" />
+    <path d="M 16.45 70.92 A 39 39 0 0 1 9.48 54.10" vector-effect="non-scaling-stroke" />
+    <path d="M 9.48 41.90 A 39 39 0 0 1 16.45 25.08" vector-effect="non-scaling-stroke" />
+    <path d="M 25.08 16.45 A 39 39 0 0 1 41.90 9.48" vector-effect="non-scaling-stroke" />
+    <path d="M 54.10 9.48 A 39 39 0 0 1 70.92 16.45" vector-effect="non-scaling-stroke" />
+    <path d="M 79.55 25.08 A 39 39 0 0 1 86.52 41.90" vector-effect="non-scaling-stroke" />
+    <line x1="82.00" y1="48.00" x2="71.50" y2="48.00" vector-effect="non-scaling-stroke" />
+    <polyline points="74.50,50.40 71.50,48.00 74.50,45.60" vector-effect="non-scaling-stroke" />
+    <line x1="72.04" y1="72.04" x2="64.62" y2="64.62" vector-effect="non-scaling-stroke" />
+    <polyline points="65.04,68.44 64.62,64.62 68.44,65.04" vector-effect="non-scaling-stroke" />
+    <line x1="48.00" y1="82.00" x2="48.00" y2="71.50" vector-effect="non-scaling-stroke" />
+    <polyline points="45.60,74.50 48.00,71.50 50.40,74.50" vector-effect="non-scaling-stroke" />
+    <line x1="23.96" y1="72.04" x2="31.38" y2="64.62" vector-effect="non-scaling-stroke" />
+    <polyline points="27.56,65.04 31.38,64.62 30.96,68.44" vector-effect="non-scaling-stroke" />
+    <line x1="14.00" y1="48.00" x2="24.50" y2="48.00" vector-effect="non-scaling-stroke" />
+    <polyline points="21.50,45.60 24.50,48.00 21.50,50.40" vector-effect="non-scaling-stroke" />
+    <line x1="23.96" y1="23.96" x2="31.38" y2="31.38" vector-effect="non-scaling-stroke" />
+    <polyline points="30.96,27.56 31.38,31.38 27.56,30.96" vector-effect="non-scaling-stroke" />
+    <line x1="48.00" y1="14.00" x2="48.00" y2="24.50" vector-effect="non-scaling-stroke" />
+    <polyline points="50.40,21.50 48.00,24.50 45.60,21.50" vector-effect="non-scaling-stroke" />
+    <line x1="72.04" y1="23.96" x2="64.62" y2="31.38" vector-effect="non-scaling-stroke" />
+    <polyline points="68.44,30.96 64.62,31.38 65.04,27.56" vector-effect="non-scaling-stroke" />
+  </g>
+  <g stroke="#FFFFFF" stroke-width="1.8">
+    <circle cx="87.00" cy="48.00" r="3.8" vector-effect="non-scaling-stroke" />
+    <circle cx="75.58" cy="75.58" r="3.8" vector-effect="non-scaling-stroke" />
+    <circle cx="48.00" cy="87.00" r="3.8" vector-effect="non-scaling-stroke" />
+    <circle cx="20.42" cy="75.58" r="3.8" vector-effect="non-scaling-stroke" />
+    <circle cx="9.00" cy="48.00" r="3.8" vector-effect="non-scaling-stroke" />
+    <circle cx="20.42" cy="20.42" r="3.8" vector-effect="non-scaling-stroke" />
+    <circle cx="48.00" cy="9.00" r="3.8" vector-effect="non-scaling-stroke" />
+    <circle cx="75.58" cy="20.42" r="3.8" vector-effect="non-scaling-stroke" />
+  </g>
+  <g stroke="#FFFFFF" stroke-width="2.6" clip-path="url(#linear-ai-master-orchestrator-mesh-core-clip)">
+    <line x1="43.96" y1="41.00" x2="65.66" y2="41.00" vector-effect="non-scaling-stroke" />
+    <line x1="52.04" y1="41.00" x2="62.89" y2="59.80" vector-effect="non-scaling-stroke" />
+    <line x1="56.08" y1="48.00" x2="45.23" y2="66.80" vector-effect="non-scaling-stroke" />
+    <line x1="52.04" y1="55.00" x2="30.34" y2="55.00" vector-effect="non-scaling-stroke" />
+    <line x1="43.96" y1="55.00" x2="33.11" y2="36.20" vector-effect="non-scaling-stroke" />
+    <line x1="39.92" y1="48.00" x2="50.77" y2="29.20" vector-effect="non-scaling-stroke" />
+    <line x1="46.04" y1="37.40" x2="63.77" y2="37.40" vector-effect="non-scaling-stroke" />
+    <line x1="56.20" y1="41.00" x2="65.06" y2="56.36" vector-effect="non-scaling-stroke" />
+    <line x1="58.16" y1="51.60" x2="49.30" y2="66.96" vector-effect="non-scaling-stroke" />
+    <line x1="49.96" y1="58.60" x2="32.23" y2="58.60" vector-effect="non-scaling-stroke" />
+    <line x1="39.80" y1="55.00" x2="30.94" y2="39.64" vector-effect="non-scaling-stroke" />
+    <line x1="37.84" y1="44.40" x2="46.70" y2="29.04" vector-effect="non-scaling-stroke" />
+  </g>
+  <circle cx="48" cy="48" r="19" stroke="#FFFFFF" stroke-width="2.6" vector-effect="non-scaling-stroke" />
+</symbol><symbol id="linear-ai-master-orchestrator-mesh-mono" viewBox="0 0 96 96" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="currentColor" stroke-width="1.4" stroke-opacity="0.55">
+    <path d="M 86.52 54.10 A 39 39 0 0 1 79.55 70.92" vector-effect="non-scaling-stroke" />
+    <path d="M 70.92 79.55 A 39 39 0 0 1 54.10 86.52" vector-effect="non-scaling-stroke" />
+    <path d="M 41.90 86.52 A 39 39 0 0 1 25.08 79.55" vector-effect="non-scaling-stroke" />
+    <path d="M 16.45 70.92 A 39 39 0 0 1 9.48 54.10" vector-effect="non-scaling-stroke" />
+    <path d="M 9.48 41.90 A 39 39 0 0 1 16.45 25.08" vector-effect="non-scaling-stroke" />
+    <path d="M 25.08 16.45 A 39 39 0 0 1 41.90 9.48" vector-effect="non-scaling-stroke" />
+    <path d="M 54.10 9.48 A 39 39 0 0 1 70.92 16.45" vector-effect="non-scaling-stroke" />
+    <path d="M 79.55 25.08 A 39 39 0 0 1 86.52 41.90" vector-effect="non-scaling-stroke" />
+    <line x1="82.00" y1="48.00" x2="71.50" y2="48.00" vector-effect="non-scaling-stroke" />
+    <polyline points="74.50,50.40 71.50,48.00 74.50,45.60" vector-effect="non-scaling-stroke" />
+    <line x1="72.04" y1="72.04" x2="64.62" y2="64.62" vector-effect="non-scaling-stroke" />
+    <polyline points="65.04,68.44 64.62,64.62 68.44,65.04" vector-effect="non-scaling-stroke" />
+    <line x1="48.00" y1="82.00" x2="48.00" y2="71.50" vector-effect="non-scaling-stroke" />
+    <polyline points="45.60,74.50 48.00,71.50 50.40,74.50" vector-effect="non-scaling-stroke" />
+    <line x1="23.96" y1="72.04" x2="31.38" y2="64.62" vector-effect="non-scaling-stroke" />
+    <polyline points="27.56,65.04 31.38,64.62 30.96,68.44" vector-effect="non-scaling-stroke" />
+    <line x1="14.00" y1="48.00" x2="24.50" y2="48.00" vector-effect="non-scaling-stroke" />
+    <polyline points="21.50,45.60 24.50,48.00 21.50,50.40" vector-effect="non-scaling-stroke" />
+    <line x1="23.96" y1="23.96" x2="31.38" y2="31.38" vector-effect="non-scaling-stroke" />
+    <polyline points="30.96,27.56 31.38,31.38 27.56,30.96" vector-effect="non-scaling-stroke" />
+    <line x1="48.00" y1="14.00" x2="48.00" y2="24.50" vector-effect="non-scaling-stroke" />
+    <polyline points="50.40,21.50 48.00,24.50 45.60,21.50" vector-effect="non-scaling-stroke" />
+    <line x1="72.04" y1="23.96" x2="64.62" y2="31.38" vector-effect="non-scaling-stroke" />
+    <polyline points="68.44,30.96 64.62,31.38 65.04,27.56" vector-effect="non-scaling-stroke" />
+  </g>
+  <g stroke="currentColor" stroke-width="1.8">
+    <circle cx="87.00" cy="48.00" r="3.8" vector-effect="non-scaling-stroke" />
+    <circle cx="75.58" cy="75.58" r="3.8" vector-effect="non-scaling-stroke" />
+    <circle cx="48.00" cy="87.00" r="3.8" vector-effect="non-scaling-stroke" />
+    <circle cx="20.42" cy="75.58" r="3.8" vector-effect="non-scaling-stroke" />
+    <circle cx="9.00" cy="48.00" r="3.8" vector-effect="non-scaling-stroke" />
+    <circle cx="20.42" cy="20.42" r="3.8" vector-effect="non-scaling-stroke" />
+    <circle cx="48.00" cy="9.00" r="3.8" vector-effect="non-scaling-stroke" />
+    <circle cx="75.58" cy="20.42" r="3.8" vector-effect="non-scaling-stroke" />
+  </g>
+  <g stroke="currentColor" stroke-width="2.6" clip-path="url(#linear-ai-master-orchestrator-mesh-mono-core-clip-mono)">
+    <line x1="43.96" y1="41.00" x2="65.66" y2="41.00" vector-effect="non-scaling-stroke" />
+    <line x1="52.04" y1="41.00" x2="62.89" y2="59.80" vector-effect="non-scaling-stroke" />
+    <line x1="56.08" y1="48.00" x2="45.23" y2="66.80" vector-effect="non-scaling-stroke" />
+    <line x1="52.04" y1="55.00" x2="30.34" y2="55.00" vector-effect="non-scaling-stroke" />
+    <line x1="43.96" y1="55.00" x2="33.11" y2="36.20" vector-effect="non-scaling-stroke" />
+    <line x1="39.92" y1="48.00" x2="50.77" y2="29.20" vector-effect="non-scaling-stroke" />
+    <line x1="46.04" y1="37.40" x2="63.77" y2="37.40" vector-effect="non-scaling-stroke" />
+    <line x1="56.20" y1="41.00" x2="65.06" y2="56.36" vector-effect="non-scaling-stroke" />
+    <line x1="58.16" y1="51.60" x2="49.30" y2="66.96" vector-effect="non-scaling-stroke" />
+    <line x1="49.96" y1="58.60" x2="32.23" y2="58.60" vector-effect="non-scaling-stroke" />
+    <line x1="39.80" y1="55.00" x2="30.94" y2="39.64" vector-effect="non-scaling-stroke" />
+    <line x1="37.84" y1="44.40" x2="46.70" y2="29.04" vector-effect="non-scaling-stroke" />
+  </g>
+  <circle cx="48" cy="48" r="19" stroke="currentColor" stroke-width="2.6" vector-effect="non-scaling-stroke" />
+</symbol><symbol id="linear-ai-brand-mark" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#FFFFFF" stroke-width="1.4" clip-path="url(#linear-ai-brand-mark-bm-clip)">
+    <line x1="9.71" y1="9.40" x2="18.87" y2="9.40" vector-effect="non-scaling-stroke" />
+    <line x1="13.29" y1="9.40" x2="17.87" y2="17.34" vector-effect="non-scaling-stroke" />
+    <line x1="15.08" y1="12.50" x2="10.50" y2="20.44" vector-effect="non-scaling-stroke" />
+    <line x1="13.29" y1="15.60" x2="4.13" y2="15.60" vector-effect="non-scaling-stroke" />
+    <line x1="9.71" y1="15.60" x2="5.13" y2="7.66" vector-effect="non-scaling-stroke" />
+    <line x1="7.92" y1="12.50" x2="12.50" y2="4.56" vector-effect="non-scaling-stroke" />
+  </g>
+  <circle cx="11.5" cy="12.5" r="8" stroke="#FFFFFF" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+  <path d="M 19.2 2.40 Q 19.2 4.8 21.60 4.8 Q 19.2 4.8 19.2 7.20 Q 19.2 4.8 16.80 4.8 Q 19.2 4.8 19.2 2.40 Z" fill="#5E6AD2" stroke="none" />
+</symbol><symbol id="linear-ai-brand-mark-mono" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="currentColor" stroke-width="1.4" clip-path="url(#linear-ai-brand-mark-mono-bm-clip-mono)">
+    <line x1="9.71" y1="9.40" x2="18.87" y2="9.40" vector-effect="non-scaling-stroke" />
+    <line x1="13.29" y1="9.40" x2="17.87" y2="17.34" vector-effect="non-scaling-stroke" />
+    <line x1="15.08" y1="12.50" x2="10.50" y2="20.44" vector-effect="non-scaling-stroke" />
+    <line x1="13.29" y1="15.60" x2="4.13" y2="15.60" vector-effect="non-scaling-stroke" />
+    <line x1="9.71" y1="15.60" x2="5.13" y2="7.66" vector-effect="non-scaling-stroke" />
+    <line x1="7.92" y1="12.50" x2="12.50" y2="4.56" vector-effect="non-scaling-stroke" />
+  </g>
+  <circle cx="11.5" cy="12.5" r="8" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+  <path d="M 19.2 2.40 Q 19.2 4.8 21.60 4.8 Q 19.2 4.8 19.2 7.20 Q 19.2 4.8 16.80 4.8 Q 19.2 4.8 19.2 2.40 Z" fill="currentColor" stroke="none" fill-opacity="0.9" />
+</symbol><symbol id="linear-ai-orchestrator" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#8A8F98" stroke-width="1.35">
+    <line x1="12" y1="7.8" x2="12" y2="3.0" vector-effect="non-scaling-stroke" />
+    <polyline points="10.5,4.5 12,3.0 13.5,4.5" vector-effect="non-scaling-stroke" />
+    <line x1="12" y1="16.2" x2="12" y2="21.0" vector-effect="non-scaling-stroke" />
+    <polyline points="10.5,19.5 12,21.0 13.5,19.5" vector-effect="non-scaling-stroke" />
+    <line x1="7.8" y1="12" x2="3.0" y2="12" vector-effect="non-scaling-stroke" />
+    <polyline points="4.5,10.5 3.0,12 4.5,13.5" vector-effect="non-scaling-stroke" />
+    <line x1="16.2" y1="12" x2="21.0" y2="12" vector-effect="non-scaling-stroke" />
+    <polyline points="19.5,10.5 21.0,12 19.5,13.5" vector-effect="non-scaling-stroke" />
+  </g>
+  <g stroke="#FFFFFF" stroke-width="1.4">
+    <line x1="9.81" y1="9.81" x2="6.07" y2="6.07" vector-effect="non-scaling-stroke" />
+    <line x1="14.19" y1="9.81" x2="17.93" y2="6.07" vector-effect="non-scaling-stroke" />
+    <line x1="9.81" y1="14.19" x2="6.07" y2="17.93" vector-effect="non-scaling-stroke" />
+    <line x1="14.19" y1="14.19" x2="17.93" y2="17.93" vector-effect="non-scaling-stroke" />
+  </g>
+  <g stroke="#FFFFFF" stroke-width="1.5">
+    <circle cx="4.8" cy="4.8" r="1.8" vector-effect="non-scaling-stroke" />
+    <circle cx="19.2" cy="4.8" r="1.8" vector-effect="non-scaling-stroke" />
+    <circle cx="4.8" cy="19.2" r="1.8" vector-effect="non-scaling-stroke" />
+    <circle cx="19.2" cy="19.2" r="1.8" vector-effect="non-scaling-stroke" />
+    <circle cx="12" cy="12" r="3.1" vector-effect="non-scaling-stroke" />
+  </g>
+  <circle cx="12" cy="12" r="1.4" stroke="#5E6AD2" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+</symbol><symbol id="linear-ai-orchestrator-mono" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="currentColor" stroke-width="1.35" stroke-opacity="0.55">
+    <line x1="12" y1="7.8" x2="12" y2="3.0" vector-effect="non-scaling-stroke" />
+    <polyline points="10.5,4.5 12,3.0 13.5,4.5" vector-effect="non-scaling-stroke" />
+    <line x1="12" y1="16.2" x2="12" y2="21.0" vector-effect="non-scaling-stroke" />
+    <polyline points="10.5,19.5 12,21.0 13.5,19.5" vector-effect="non-scaling-stroke" />
+    <line x1="7.8" y1="12" x2="3.0" y2="12" vector-effect="non-scaling-stroke" />
+    <polyline points="4.5,10.5 3.0,12 4.5,13.5" vector-effect="non-scaling-stroke" />
+    <line x1="16.2" y1="12" x2="21.0" y2="12" vector-effect="non-scaling-stroke" />
+    <polyline points="19.5,10.5 21.0,12 19.5,13.5" vector-effect="non-scaling-stroke" />
+  </g>
+  <g stroke="currentColor" stroke-width="1.4">
+    <line x1="9.81" y1="9.81" x2="6.07" y2="6.07" vector-effect="non-scaling-stroke" />
+    <line x1="14.19" y1="9.81" x2="17.93" y2="6.07" vector-effect="non-scaling-stroke" />
+    <line x1="9.81" y1="14.19" x2="6.07" y2="17.93" vector-effect="non-scaling-stroke" />
+    <line x1="14.19" y1="14.19" x2="17.93" y2="17.93" vector-effect="non-scaling-stroke" />
+  </g>
+  <g stroke="currentColor" stroke-width="1.5">
+    <circle cx="4.8" cy="4.8" r="1.8" vector-effect="non-scaling-stroke" />
+    <circle cx="19.2" cy="4.8" r="1.8" vector-effect="non-scaling-stroke" />
+    <circle cx="4.8" cy="19.2" r="1.8" vector-effect="non-scaling-stroke" />
+    <circle cx="19.2" cy="19.2" r="1.8" vector-effect="non-scaling-stroke" />
+    <circle cx="12" cy="12" r="3.1" vector-effect="non-scaling-stroke" />
+  </g>
+  <circle cx="12" cy="12" r="1.4" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke" stroke-opacity="0.9" />
+</symbol><symbol id="linear-ai-autonomous-agent" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#8A8F98" stroke-width="1.4">
+    <path d="M 19.07 10.61 A 7.8 7.8 0 1 1 11.50 4.70" vector-effect="non-scaling-stroke" />
+    <polyline points="10.05,3.25 11.50,4.70 10.05,6.15" vector-effect="non-scaling-stroke" />
+  </g>
+  <g stroke="#FFFFFF" stroke-width="1.5">
+    <circle cx="11.5" cy="10.0" r="2.1" vector-effect="non-scaling-stroke" />
+    <path d="M 7.6 16.5 C 7.6 13.7 9.4 12.9 11.5 12.9 C 13.6 12.9 15.4 13.7 15.4 16.5" vector-effect="non-scaling-stroke" />
+  </g>
+  <circle cx="17.6" cy="6.2" r="2.3" fill="#5E6AD2" fill-opacity="0.22" stroke="#5E6AD2" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+  <circle cx="17.6" cy="6.2" r="0.55" fill="#FFFFFF" stroke="none" />
+</symbol><symbol id="linear-ai-autonomous-agent-mono" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="currentColor" stroke-width="1.4" stroke-opacity="0.55">
+    <path d="M 19.07 10.61 A 7.8 7.8 0 1 1 11.50 4.70" vector-effect="non-scaling-stroke" />
+    <polyline points="10.05,3.25 11.50,4.70 10.05,6.15" vector-effect="non-scaling-stroke" />
+  </g>
+  <g stroke="currentColor" stroke-width="1.5">
+    <circle cx="11.5" cy="10.0" r="2.1" vector-effect="non-scaling-stroke" />
+    <path d="M 7.6 16.5 C 7.6 13.7 9.4 12.9 11.5 12.9 C 13.6 12.9 15.4 13.7 15.4 16.5" vector-effect="non-scaling-stroke" />
+  </g>
+  <circle cx="17.6" cy="6.2" r="2.3" fill="currentColor" fill-opacity="0.198" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke" stroke-opacity="0.9" />
+  <circle cx="17.6" cy="6.2" r="0.55" fill="currentColor" stroke="none" />
+</symbol><symbol id="linear-ai-agent-swarm" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#8A8F98" stroke-width="1.4">
+    <line x1="10.20" y1="10.18" x2="8.10" y2="13.82" vector-effect="non-scaling-stroke" />
+    <line x1="9.90" y1="16.94" x2="14.10" y2="16.94" vector-effect="non-scaling-stroke" />
+    <line x1="15.90" y1="13.82" x2="13.80" y2="10.18" vector-effect="non-scaling-stroke" />
+  </g>
+  <g stroke="#FFFFFF" stroke-width="1.5">
+    <circle cx="12.00" cy="7.06" r="3.6" vector-effect="non-scaling-stroke" />
+    <circle cx="6.30" cy="16.94" r="3.6" vector-effect="non-scaling-stroke" />
+    <circle cx="17.70" cy="16.94" r="3.6" vector-effect="non-scaling-stroke" />
+  </g>
+  <g stroke="#FFFFFF" stroke-width="1.3">
+    <circle cx="12.00" cy="6.31" r="1.05" vector-effect="non-scaling-stroke" />
+    <path d="M 9.50 9.65 A 2.7 2.7 0 0 1 14.50 9.65" vector-effect="non-scaling-stroke" />
+    <circle cx="6.30" cy="16.19" r="1.05" vector-effect="non-scaling-stroke" />
+    <path d="M 3.80 19.52 A 2.7 2.7 0 0 1 8.80 19.52" vector-effect="non-scaling-stroke" />
+    <circle cx="17.70" cy="16.19" r="1.05" vector-effect="non-scaling-stroke" />
+    <path d="M 15.20 19.52 A 2.7 2.7 0 0 1 20.20 19.52" vector-effect="non-scaling-stroke" />
+  </g>
+</symbol><symbol id="linear-ai-agent-swarm-mono" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="currentColor" stroke-width="1.4" stroke-opacity="0.55">
+    <line x1="10.20" y1="10.18" x2="8.10" y2="13.82" vector-effect="non-scaling-stroke" />
+    <line x1="9.90" y1="16.94" x2="14.10" y2="16.94" vector-effect="non-scaling-stroke" />
+    <line x1="15.90" y1="13.82" x2="13.80" y2="10.18" vector-effect="non-scaling-stroke" />
+  </g>
+  <g stroke="currentColor" stroke-width="1.5">
+    <circle cx="12.00" cy="7.06" r="3.6" vector-effect="non-scaling-stroke" />
+    <circle cx="6.30" cy="16.94" r="3.6" vector-effect="non-scaling-stroke" />
+    <circle cx="17.70" cy="16.94" r="3.6" vector-effect="non-scaling-stroke" />
+  </g>
+  <g stroke="currentColor" stroke-width="1.3">
+    <circle cx="12.00" cy="6.31" r="1.05" vector-effect="non-scaling-stroke" />
+    <path d="M 9.50 9.65 A 2.7 2.7 0 0 1 14.50 9.65" vector-effect="non-scaling-stroke" />
+    <circle cx="6.30" cy="16.19" r="1.05" vector-effect="non-scaling-stroke" />
+    <path d="M 3.80 19.52 A 2.7 2.7 0 0 1 8.80 19.52" vector-effect="non-scaling-stroke" />
+    <circle cx="17.70" cy="16.19" r="1.05" vector-effect="non-scaling-stroke" />
+    <path d="M 15.20 19.52 A 2.7 2.7 0 0 1 20.20 19.52" vector-effect="non-scaling-stroke" />
+  </g>
+</symbol><symbol id="linear-ai-task-router" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#8A8F98" stroke-width="1.4">
+    <line x1="6.35" y1="12" x2="15.8" y2="12" vector-effect="non-scaling-stroke" />
+    <path d="M 7.4 12 A 2 2 0 0 0 9.4 10 V 7.5 A 2 2 0 0 1 11.4 5.5 H 15.8" vector-effect="non-scaling-stroke" />
+    <path d="M 7.4 12 A 2 2 0 0 1 9.4 14 V 16.5 A 2 2 0 0 0 11.4 18.5 H 15.8" vector-effect="non-scaling-stroke" />
+    <polyline points="14.35,4.05 15.8,5.5 14.35,6.95" vector-effect="non-scaling-stroke" />
+    <polyline points="14.35,10.55 15.8,12 14.35,13.45" vector-effect="non-scaling-stroke" />
+    <polyline points="14.35,17.05 15.8,18.5 14.35,19.95" vector-effect="non-scaling-stroke" />
+  </g>
+  <g stroke="#FFFFFF" stroke-width="1.5">
+    <circle cx="4.5" cy="12" r="1.85" vector-effect="non-scaling-stroke" />
+    <rect x="17.8" y="3.8" width="3.4" height="3.4" rx="0.8" vector-effect="non-scaling-stroke" />
+    <rect x="17.8" y="10.3" width="3.4" height="3.4" rx="0.8" vector-effect="non-scaling-stroke" />
+    <rect x="17.8" y="16.8" width="3.4" height="3.4" rx="0.8" vector-effect="non-scaling-stroke" />
+  </g>
+</symbol><symbol id="linear-ai-task-router-mono" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="currentColor" stroke-width="1.4" stroke-opacity="0.55">
+    <line x1="6.35" y1="12" x2="15.8" y2="12" vector-effect="non-scaling-stroke" />
+    <path d="M 7.4 12 A 2 2 0 0 0 9.4 10 V 7.5 A 2 2 0 0 1 11.4 5.5 H 15.8" vector-effect="non-scaling-stroke" />
+    <path d="M 7.4 12 A 2 2 0 0 1 9.4 14 V 16.5 A 2 2 0 0 0 11.4 18.5 H 15.8" vector-effect="non-scaling-stroke" />
+    <polyline points="14.35,4.05 15.8,5.5 14.35,6.95" vector-effect="non-scaling-stroke" />
+    <polyline points="14.35,10.55 15.8,12 14.35,13.45" vector-effect="non-scaling-stroke" />
+    <polyline points="14.35,17.05 15.8,18.5 14.35,19.95" vector-effect="non-scaling-stroke" />
+  </g>
+  <g stroke="currentColor" stroke-width="1.5">
+    <circle cx="4.5" cy="12" r="1.85" vector-effect="non-scaling-stroke" />
+    <rect x="17.8" y="3.8" width="3.4" height="3.4" rx="0.8" vector-effect="non-scaling-stroke" />
+    <rect x="17.8" y="10.3" width="3.4" height="3.4" rx="0.8" vector-effect="non-scaling-stroke" />
+    <rect x="17.8" y="16.8" width="3.4" height="3.4" rx="0.8" vector-effect="non-scaling-stroke" />
+  </g>
+</symbol><symbol id="linear-ai-thought-chain" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 9.4V7.6Q4.5 6.0 6.1 6.0H10.4Q12.0 6.0 12.0 7.6V9.3" stroke="#8A8F98" stroke-width="1.35" vector-effect="non-scaling-stroke" />
+  <path d="M11.15 8.45L12.0 9.3L12.85 8.45" stroke="#8A8F98" stroke-width="1.35" vector-effect="non-scaling-stroke" />
+  <path d="M12.0 14.6V16.4Q12.0 18.0 13.6 18.0H17.9Q19.5 18.0 19.5 16.4V14.7" stroke="#8A8F98" stroke-width="1.35" vector-effect="non-scaling-stroke" />
+  <path d="M18.65 15.55L19.5 14.7L20.35 15.55" stroke="#8A8F98" stroke-width="1.35" vector-effect="non-scaling-stroke" />
+  <path d="M7.1 12.0H9.4M8.55 11.2L9.4 12.0L8.55 12.8" stroke="#8A8F98" stroke-width="1.35" vector-effect="non-scaling-stroke" />
+  <path d="M14.6 12.0H16.9M16.05 11.2L16.9 12.0L16.05 12.8" stroke="#8A8F98" stroke-width="1.35" vector-effect="non-scaling-stroke" />
+  <rect x="2.8" y="10.3" width="3.4" height="3.4" rx="0.8" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <rect x="10.3" y="10.3" width="3.4" height="3.4" rx="0.8" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <rect x="17.8" y="10.3" width="3.4" height="3.4" rx="0.8" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+</symbol><symbol id="linear-ai-thought-chain-mono" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 9.4V7.6Q4.5 6.0 6.1 6.0H10.4Q12.0 6.0 12.0 7.6V9.3" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M11.15 8.45L12.0 9.3L12.85 8.45" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M12.0 14.6V16.4Q12.0 18.0 13.6 18.0H17.9Q19.5 18.0 19.5 16.4V14.7" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M18.65 15.55L19.5 14.7L20.35 15.55" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M7.1 12.0H9.4M8.55 11.2L9.4 12.0L8.55 12.8" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M14.6 12.0H16.9M16.05 11.2L16.9 12.0L16.05 12.8" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <rect x="2.8" y="10.3" width="3.4" height="3.4" rx="0.8" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <rect x="10.3" y="10.3" width="3.4" height="3.4" rx="0.8" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <rect x="17.8" y="10.3" width="3.4" height="3.4" rx="0.8" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+</symbol><symbol id="linear-ai-execution-loop" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3.92 13.42A8.2 8.2 0 0 1 17.49 5.91L18.19 5.13L18.61 8.78L15.65 7.95L16.35 7.17A6.5 6.5 0 0 0 5.60 13.13Z" stroke="#FFFFFF" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+  <path d="M20.08 10.58A8.2 8.2 0 0 1 6.51 18.09L5.81 18.87L5.39 15.22L8.35 16.05L7.65 16.83A6.5 6.5 0 0 0 18.40 10.87Z" stroke="#FFFFFF" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+  <path d="M11.40 9.10C11.65 10.80 12.70 11.85 14.40 12.10C12.70 12.35 11.65 13.40 11.40 15.10C11.15 13.40 10.10 12.35 8.40 12.10C10.10 11.85 11.15 10.80 11.40 9.10Z" stroke="#8A8F98" stroke-width="1.35" vector-effect="non-scaling-stroke" />
+  <path d="M14.30 8.45C14.42 9.15 14.75 9.48 15.45 9.60C14.75 9.72 14.42 10.05 14.30 10.75C14.18 10.05 13.85 9.72 13.15 9.60C13.85 9.48 14.18 9.15 14.30 8.45Z" fill="#5E6AD2" stroke="none" />
+</symbol><symbol id="linear-ai-execution-loop-mono" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3.92 13.42A8.2 8.2 0 0 1 17.49 5.91L18.19 5.13L18.61 8.78L15.65 7.95L16.35 7.17A6.5 6.5 0 0 0 5.60 13.13Z" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+  <path d="M20.08 10.58A8.2 8.2 0 0 1 6.51 18.09L5.81 18.87L5.39 15.22L8.35 16.05L7.65 16.83A6.5 6.5 0 0 0 18.40 10.87Z" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+  <path d="M11.40 9.10C11.65 10.80 12.70 11.85 14.40 12.10C12.70 12.35 11.65 13.40 11.40 15.10C11.15 13.40 10.10 12.35 8.40 12.10C10.10 11.85 11.15 10.80 11.40 9.10Z" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M14.30 8.45C14.42 9.15 14.75 9.48 15.45 9.60C14.75 9.72 14.42 10.05 14.30 10.75C14.18 10.05 13.85 9.72 13.15 9.60C13.85 9.48 14.18 9.15 14.30 8.45Z" fill="currentColor" stroke="none" fill-opacity="0.9" />
+</symbol><symbol id="linear-ai-tool-skill" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M7.16 8.04L10.34 11.22" stroke="#8A8F98" stroke-width="1.35" vector-effect="non-scaling-stroke" />
+  <path d="M8.04 7.16L11.22 10.34" stroke="#8A8F98" stroke-width="1.35" vector-effect="non-scaling-stroke" />
+  <path d="M8.04 7.16A2.35 2.35 0 0 0 5.71 3.67L6.98 5.90Q6.85 6.85 5.90 6.98L3.67 5.71A2.35 2.35 0 0 0 7.16 8.04" stroke="#8A8F98" stroke-width="1.35" vector-effect="non-scaling-stroke" />
+  <path d="M12.78 13.66L14.70 15.58" stroke="#8A8F98" stroke-width="1.35" vector-effect="non-scaling-stroke" />
+  <path d="M13.66 12.78L15.58 14.70" stroke="#8A8F98" stroke-width="1.35" vector-effect="non-scaling-stroke" />
+  <path d="M16.1 14.7V13.5M17.1 14.7V13.5M18.1 14.7V13.5M16.1 19.5V20.7M17.1 19.5V20.7M18.1 19.5V20.7M14.7 16.1H13.5M14.7 17.1H13.5M14.7 18.1H13.5M19.5 16.1H20.7M19.5 17.1H20.7M19.5 18.1H20.7" stroke="#8A8F98" stroke-width="1.2" vector-effect="non-scaling-stroke" />
+  <rect x="14.7" y="14.7" width="4.8" height="4.8" rx="0.9" stroke="#8A8F98" stroke-width="1.35" vector-effect="non-scaling-stroke" />
+  <rect x="16.25" y="16.25" width="1.7" height="1.7" rx="0.25" stroke="#5E6AD2" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+  <path d="M7.29 15.46L15.46 7.29" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <path d="M8.54 16.71L16.71 8.54" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <path d="M15.46 7.29A2.45 2.45 0 0 1 18.00 3.87L16.69 6.21Q16.85 7.15 17.79 7.31L20.13 6.00A2.45 2.45 0 0 1 16.71 8.54" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <path d="M8.54 16.71A2.45 2.45 0 0 1 6.00 20.13L7.31 17.79Q7.15 16.85 6.21 16.69L3.87 18.00A2.45 2.45 0 0 1 7.29 15.46" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+</symbol><symbol id="linear-ai-tool-skill-mono" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M7.16 8.04L10.34 11.22" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M8.04 7.16L11.22 10.34" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M8.04 7.16A2.35 2.35 0 0 0 5.71 3.67L6.98 5.90Q6.85 6.85 5.90 6.98L3.67 5.71A2.35 2.35 0 0 0 7.16 8.04" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M12.78 13.66L14.70 15.58" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M13.66 12.78L15.58 14.70" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M16.1 14.7V13.5M17.1 14.7V13.5M18.1 14.7V13.5M16.1 19.5V20.7M17.1 19.5V20.7M18.1 19.5V20.7M14.7 16.1H13.5M14.7 17.1H13.5M14.7 18.1H13.5M19.5 16.1H20.7M19.5 17.1H20.7M19.5 18.1H20.7" stroke="currentColor" stroke-width="1.2" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <rect x="14.7" y="14.7" width="4.8" height="4.8" rx="0.9" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <rect x="16.25" y="16.25" width="1.7" height="1.7" rx="0.25" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke" stroke-opacity="0.9" />
+  <path d="M7.29 15.46L15.46 7.29" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <path d="M8.54 16.71L16.71 8.54" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <path d="M15.46 7.29A2.45 2.45 0 0 1 18.00 3.87L16.69 6.21Q16.85 7.15 17.79 7.31L20.13 6.00A2.45 2.45 0 0 1 16.71 8.54" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <path d="M8.54 16.71A2.45 2.45 0 0 1 6.00 20.13L7.31 17.79Q7.15 16.85 6.21 16.69L3.87 18.00A2.45 2.45 0 0 1 7.29 15.46" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+</symbol><symbol id="linear-ai-function-call" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 4.6C5.5 4.6 5.2 5.4 5.2 6.6V10.0C5.2 11.2 4.6 12.0 3.4 12.0C4.6 12.0 5.2 12.8 5.2 14.0V17.4C5.2 18.6 5.5 19.4 6.6 19.4" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <path d="M17.4 4.6C18.5 4.6 18.8 5.4 18.8 6.6V10.0C18.8 11.2 19.4 12.0 20.6 12.0C19.4 12.0 18.8 12.8 18.8 14.0V17.4C18.8 18.6 18.5 19.4 17.4 19.4" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <path d="M8.6 9.5L7.1 12.0L8.6 14.5" stroke="#8A8F98" stroke-width="1.35" vector-effect="non-scaling-stroke" />
+  <path d="M15.4 9.5L16.9 12.0L15.4 14.5" stroke="#8A8F98" stroke-width="1.35" vector-effect="non-scaling-stroke" />
+  <circle cx="12.0" cy="10.7" r="1.55" stroke="#FFFFFF" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+  <path d="M9.5 15.0C9.8 13.5 10.75 12.9 12.0 12.9C13.25 12.9 14.2 13.5 14.5 15.0" stroke="#FFFFFF" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+  <circle cx="14.2" cy="6.8" r="0.52" fill="#5E6AD2" stroke="none" />
+  <circle cx="15.8" cy="6.8" r="0.52" fill="#5E6AD2" stroke="none" />
+  <circle cx="10.2" cy="17.6" r="0.52" fill="#5E6AD2" stroke="none" />
+  <circle cx="12.0" cy="17.6" r="0.52" fill="#5E6AD2" stroke="none" />
+  <circle cx="13.8" cy="17.6" r="0.52" fill="#5E6AD2" stroke="none" />
+</symbol><symbol id="linear-ai-function-call-mono" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 4.6C5.5 4.6 5.2 5.4 5.2 6.6V10.0C5.2 11.2 4.6 12.0 3.4 12.0C4.6 12.0 5.2 12.8 5.2 14.0V17.4C5.2 18.6 5.5 19.4 6.6 19.4" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <path d="M17.4 4.6C18.5 4.6 18.8 5.4 18.8 6.6V10.0C18.8 11.2 19.4 12.0 20.6 12.0C19.4 12.0 18.8 12.8 18.8 14.0V17.4C18.8 18.6 18.5 19.4 17.4 19.4" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <path d="M8.6 9.5L7.1 12.0L8.6 14.5" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M15.4 9.5L16.9 12.0L15.4 14.5" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <circle cx="12.0" cy="10.7" r="1.55" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+  <path d="M9.5 15.0C9.8 13.5 10.75 12.9 12.0 12.9C13.25 12.9 14.2 13.5 14.5 15.0" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+  <circle cx="14.2" cy="6.8" r="0.52" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="15.8" cy="6.8" r="0.52" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="10.2" cy="17.6" r="0.52" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="12.0" cy="17.6" r="0.52" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="13.8" cy="17.6" r="0.52" fill="currentColor" stroke="none" fill-opacity="0.9" />
+</symbol><symbol id="linear-ai-vector-memory" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3.40 15.20L6.30 13.55M20.60 15.20L17.70 13.55" stroke="#8A8F98" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+  <path d="M3.40 15.20L12.00 20.10L20.60 15.20" stroke="#8A8F98" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+  
+  <path d="M3.40 11.90L6.30 10.25M20.60 11.90L17.70 10.25" stroke="#8A8F98" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+  <path d="M3.40 11.90L12.00 16.80L20.60 11.90" stroke="#8A8F98" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+  <circle cx="6.40" cy="11.96" r="0.34" fill="#5E6AD2" stroke="none" />
+  <circle cx="7.80" cy="12.76" r="0.34" fill="#5E6AD2" stroke="none" />
+  <circle cx="9.20" cy="13.55" r="0.34" fill="#5E6AD2" stroke="none" />
+  <circle cx="10.60" cy="14.35" r="0.34" fill="#5E6AD2" stroke="none" />
+  <circle cx="12.00" cy="15.15" r="0.34" fill="#5E6AD2" stroke="none" />
+  <circle cx="13.40" cy="14.35" r="0.34" fill="#5E6AD2" stroke="none" />
+  <circle cx="14.80" cy="13.55" r="0.34" fill="#5E6AD2" stroke="none" />
+  <circle cx="16.20" cy="12.76" r="0.34" fill="#5E6AD2" stroke="none" />
+  <circle cx="17.60" cy="11.96" r="0.34" fill="#5E6AD2" stroke="none" />
+  
+  <path d="M12.00 3.70L20.60 8.60L12.00 13.50L3.40 8.60Z" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <path d="M12.00 6.10L9.90 7.30L7.80 8.60L12.00 8.60L16.20 8.60L14.10 7.30L12.00 6.10M14.10 7.30L12.00 8.60L9.90 10.00M16.20 8.60L14.10 10.00L12.00 11.10" stroke="#5E6AD2" stroke-width="1.15" vector-effect="non-scaling-stroke" />
+  <circle cx="12.00" cy="6.10" r="0.50" fill="#5E6AD2" stroke="none" />
+  <circle cx="9.90" cy="7.30" r="0.50" fill="#5E6AD2" stroke="none" />
+  <circle cx="14.10" cy="7.30" r="0.50" fill="#5E6AD2" stroke="none" />
+  <circle cx="7.80" cy="8.60" r="0.50" fill="#5E6AD2" stroke="none" />
+  <circle cx="12.00" cy="8.60" r="0.50" fill="#5E6AD2" stroke="none" />
+  <circle cx="16.20" cy="8.60" r="0.50" fill="#5E6AD2" stroke="none" />
+  <circle cx="9.90" cy="10.00" r="0.50" fill="#5E6AD2" stroke="none" />
+  <circle cx="14.10" cy="10.00" r="0.50" fill="#5E6AD2" stroke="none" />
+  <circle cx="12.00" cy="11.10" r="0.50" fill="#5E6AD2" stroke="none" />
+</symbol><symbol id="linear-ai-vector-memory-mono" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3.40 15.20L6.30 13.55M20.60 15.20L17.70 13.55" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M3.40 15.20L12.00 20.10L20.60 15.20" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  
+  <path d="M3.40 11.90L6.30 10.25M20.60 11.90L17.70 10.25" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M3.40 11.90L12.00 16.80L20.60 11.90" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <circle cx="6.40" cy="11.96" r="0.34" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="7.80" cy="12.76" r="0.34" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="9.20" cy="13.55" r="0.34" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="10.60" cy="14.35" r="0.34" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="12.00" cy="15.15" r="0.34" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="13.40" cy="14.35" r="0.34" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="14.80" cy="13.55" r="0.34" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="16.20" cy="12.76" r="0.34" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="17.60" cy="11.96" r="0.34" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  
+  <path d="M12.00 3.70L20.60 8.60L12.00 13.50L3.40 8.60Z" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <path d="M12.00 6.10L9.90 7.30L7.80 8.60L12.00 8.60L16.20 8.60L14.10 7.30L12.00 6.10M14.10 7.30L12.00 8.60L9.90 10.00M16.20 8.60L14.10 10.00L12.00 11.10" stroke="currentColor" stroke-width="1.15" vector-effect="non-scaling-stroke" stroke-opacity="0.9" />
+  <circle cx="12.00" cy="6.10" r="0.50" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="9.90" cy="7.30" r="0.50" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="14.10" cy="7.30" r="0.50" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="7.80" cy="8.60" r="0.50" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="12.00" cy="8.60" r="0.50" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="16.20" cy="8.60" r="0.50" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="9.90" cy="10.00" r="0.50" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="14.10" cy="10.00" r="0.50" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="12.00" cy="11.10" r="0.50" fill="currentColor" stroke="none" fill-opacity="0.9" />
+</symbol><symbol id="linear-ai-knowledge-graph" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8.43 6.51L15.27 5.49M14.42 6.21L15.27 5.49L14.24 5.05" stroke="#8A8F98" stroke-width="1.25" vector-effect="non-scaling-stroke" />
+  <path d="M17.70 7.08L19.00 11.92M18.18 11.15L19.00 11.92L19.32 10.85" stroke="#8A8F98" stroke-width="1.25" vector-effect="non-scaling-stroke" />
+  <path d="M18.07 15.12L14.63 18.28M14.93 17.20L14.63 18.28L15.73 18.07" stroke="#8A8F98" stroke-width="1.25" vector-effect="non-scaling-stroke" />
+  <path d="M11.37 18.92L6.63 17.18M7.72 16.95L6.63 17.18L7.32 18.06" stroke="#8A8F98" stroke-width="1.25" vector-effect="non-scaling-stroke" />
+  <path d="M6.16 8.72L5.14 14.58M4.72 13.54L5.14 14.58L5.88 13.75" stroke="#8A8F98" stroke-width="1.25" vector-effect="non-scaling-stroke" />
+  <path d="M7.85 8.20L10.23 10.66M9.15 10.39L10.23 10.66L9.99 9.57" stroke="#8A8F98" stroke-width="1.25" vector-effect="non-scaling-stroke" />
+  <path d="M13.48 10.42L16.07 6.79M16.00 7.90L16.07 6.79L15.04 7.22" stroke="#8A8F98" stroke-width="1.25" vector-effect="non-scaling-stroke" />
+  <path d="M14.51 12.94L17.58 13.47M16.56 13.88L17.58 13.47L16.76 12.74" stroke="#8A8F98" stroke-width="1.25" vector-effect="non-scaling-stroke" />
+  <path d="M12.42 15.01L12.88 17.68M12.24 16.96L12.88 17.68L13.24 16.79" stroke="#8A8F98" stroke-width="1.25" vector-effect="non-scaling-stroke" />
+  <path d="M6.50 15.55L9.77 13.74M9.23 14.71L9.77 13.74L8.65 13.68" stroke="#8A8F98" stroke-width="1.25" vector-effect="non-scaling-stroke" />
+  <circle cx="12.0" cy="12.5" r="2.0" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <circle cx="6.5" cy="6.8" r="1.4" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <circle cx="17.2" cy="5.2" r="1.4" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <circle cx="19.5" cy="13.8" r="1.4" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <circle cx="13.2" cy="19.6" r="1.4" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <circle cx="4.8" cy="16.5" r="1.4" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+</symbol><symbol id="linear-ai-knowledge-graph-mono" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8.43 6.51L15.27 5.49M14.42 6.21L15.27 5.49L14.24 5.05" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M17.70 7.08L19.00 11.92M18.18 11.15L19.00 11.92L19.32 10.85" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M18.07 15.12L14.63 18.28M14.93 17.20L14.63 18.28L15.73 18.07" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M11.37 18.92L6.63 17.18M7.72 16.95L6.63 17.18L7.32 18.06" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M6.16 8.72L5.14 14.58M4.72 13.54L5.14 14.58L5.88 13.75" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M7.85 8.20L10.23 10.66M9.15 10.39L10.23 10.66L9.99 9.57" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M13.48 10.42L16.07 6.79M16.00 7.90L16.07 6.79L15.04 7.22" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M14.51 12.94L17.58 13.47M16.56 13.88L17.58 13.47L16.76 12.74" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M12.42 15.01L12.88 17.68M12.24 16.96L12.88 17.68L13.24 16.79" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M6.50 15.55L9.77 13.74M9.23 14.71L9.77 13.74L8.65 13.68" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <circle cx="12.0" cy="12.5" r="2.0" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <circle cx="6.5" cy="6.8" r="1.4" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <circle cx="17.2" cy="5.2" r="1.4" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <circle cx="19.5" cy="13.8" r="1.4" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <circle cx="13.2" cy="19.6" r="1.4" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <circle cx="4.8" cy="16.5" r="1.4" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+</symbol><symbol id="linear-ai-message-bus" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.8" cy="9.4" r="1.7" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <circle cx="18.8" cy="5.7" r="1.15" stroke="#8A8F98" stroke-width="1.35" vector-effect="non-scaling-stroke" />
+  <path d="M16.8 9.0C17.0 7.9 17.75 7.4 18.8 7.4C19.85 7.4 20.6 7.9 20.8 9.0" stroke="#8A8F98" stroke-width="1.35" vector-effect="non-scaling-stroke" />
+  <path d="M7.8 5.2H14.8M13.95 4.4L14.8 5.2L13.95 6.0" stroke="#8A8F98" stroke-width="1.3" vector-effect="non-scaling-stroke" />
+  <circle cx="9.35" cy="7.4" r="0.38" fill="#5E6AD2" stroke="none" />
+  <circle cx="10.65" cy="7.4" r="0.38" fill="#5E6AD2" stroke="none" />
+  <circle cx="11.95" cy="7.4" r="0.38" fill="#5E6AD2" stroke="none" />
+  <circle cx="13.25" cy="7.4" r="0.38" fill="#5E6AD2" stroke="none" />
+  <path d="M14.8 9.6H7.8M8.65 8.8L7.8 9.6L8.65 10.4" stroke="#8A8F98" stroke-width="1.3" vector-effect="non-scaling-stroke" />
+  <circle cx="5.2" cy="16.15" r="1.15" stroke="#8A8F98" stroke-width="1.35" vector-effect="non-scaling-stroke" />
+  <path d="M3.2 19.45C3.4 18.35 4.15 17.85 5.2 17.85C6.25 17.85 7.0 18.35 7.2 19.45" stroke="#8A8F98" stroke-width="1.35" vector-effect="non-scaling-stroke" />
+  <circle cx="19.2" cy="14.6" r="1.7" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <path d="M9.2 14.4H16.2M15.35 13.6L16.2 14.4L15.35 15.2" stroke="#8A8F98" stroke-width="1.3" vector-effect="non-scaling-stroke" />
+  <circle cx="10.75" cy="16.6" r="0.38" fill="#5E6AD2" stroke="none" />
+  <circle cx="12.05" cy="16.6" r="0.38" fill="#5E6AD2" stroke="none" />
+  <circle cx="13.35" cy="16.6" r="0.38" fill="#5E6AD2" stroke="none" />
+  <circle cx="14.65" cy="16.6" r="0.38" fill="#5E6AD2" stroke="none" />
+  <path d="M16.2 18.8H9.2M10.05 18.0L9.2 18.8L10.05 19.6" stroke="#8A8F98" stroke-width="1.3" vector-effect="non-scaling-stroke" />
+</symbol><symbol id="linear-ai-message-bus-mono" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.8" cy="9.4" r="1.7" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <circle cx="18.8" cy="5.7" r="1.15" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M16.8 9.0C17.0 7.9 17.75 7.4 18.8 7.4C19.85 7.4 20.6 7.9 20.8 9.0" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M7.8 5.2H14.8M13.95 4.4L14.8 5.2L13.95 6.0" stroke="currentColor" stroke-width="1.3" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <circle cx="9.35" cy="7.4" r="0.38" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="10.65" cy="7.4" r="0.38" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="11.95" cy="7.4" r="0.38" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="13.25" cy="7.4" r="0.38" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <path d="M14.8 9.6H7.8M8.65 8.8L7.8 9.6L8.65 10.4" stroke="currentColor" stroke-width="1.3" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <circle cx="5.2" cy="16.15" r="1.15" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M3.2 19.45C3.4 18.35 4.15 17.85 5.2 17.85C6.25 17.85 7.0 18.35 7.2 19.45" stroke="currentColor" stroke-width="1.35" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <circle cx="19.2" cy="14.6" r="1.7" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <path d="M9.2 14.4H16.2M15.35 13.6L16.2 14.4L15.35 15.2" stroke="currentColor" stroke-width="1.3" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <circle cx="10.75" cy="16.6" r="0.38" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="12.05" cy="16.6" r="0.38" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="13.35" cy="16.6" r="0.38" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <circle cx="14.65" cy="16.6" r="0.38" fill="currentColor" stroke="none" fill-opacity="0.9" />
+  <path d="M16.2 18.8H9.2M10.05 18.0L9.2 18.8L10.05 19.6" stroke="currentColor" stroke-width="1.3" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+</symbol><symbol id="linear-ai-guardrails" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12.0 2.8L19.6 6.1V11.5C19.6 16.4 16.35 19.9 12.0 21.3C7.65 19.9 4.4 16.4 4.4 11.5V6.1Z" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <path d="M12.0 5.1L17.5 7.5V11.4C17.5 15.0 15.1 17.7 12.0 18.9C8.9 17.7 6.5 15.0 6.5 11.4V7.5Z" stroke="#8A8F98" stroke-width="1.3" fill="none" vector-effect="non-scaling-stroke" />
+  <path d="M8.5 9.2C7.4 11.4 7.6 14.3 9.6 16.5" stroke="#5E6AD2" stroke-width="1.3" vector-effect="non-scaling-stroke" />
+  <path d="M15.5 9.2C16.6 11.4 16.4 14.3 14.4 16.5" stroke="#5E6AD2" stroke-width="1.3" vector-effect="non-scaling-stroke" />
+  <circle cx="12.0" cy="11.0" r="1.55" stroke="#FFFFFF" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+  <path d="M9.6 15.0C9.85 13.55 10.75 12.9 12.0 12.9C13.25 12.9 14.15 13.55 14.4 15.0" stroke="#FFFFFF" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+</symbol><symbol id="linear-ai-guardrails-mono" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12.0 2.8L19.6 6.1V11.5C19.6 16.4 16.35 19.9 12.0 21.3C7.65 19.9 4.4 16.4 4.4 11.5V6.1Z" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+  <path d="M12.0 5.1L17.5 7.5V11.4C17.5 15.0 15.1 17.7 12.0 18.9C8.9 17.7 6.5 15.0 6.5 11.4V7.5Z" stroke="currentColor" stroke-width="1.3" fill="none" vector-effect="non-scaling-stroke" stroke-opacity="0.55" />
+  <path d="M8.5 9.2C7.4 11.4 7.6 14.3 9.6 16.5" stroke="currentColor" stroke-width="1.3" vector-effect="non-scaling-stroke" stroke-opacity="0.9" />
+  <path d="M15.5 9.2C16.6 11.4 16.4 14.3 14.4 16.5" stroke="currentColor" stroke-width="1.3" vector-effect="non-scaling-stroke" stroke-opacity="0.9" />
+  <circle cx="12.0" cy="11.0" r="1.55" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+  <path d="M9.6 15.0C9.85 13.55 10.75 12.9 12.0 12.9C13.25 12.9 14.15 13.55 14.4 15.0" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+</symbol></svg>

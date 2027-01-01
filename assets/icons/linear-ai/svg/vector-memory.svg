@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Layer 3: bottom solid slate diamond (front + full-opacity backside edges) -->
+  <path d="M3.40 15.20L6.30 13.55M20.60 15.20L17.70 13.55" stroke="#8A8F98" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
+  <path d="M3.40 15.20L12.00 20.10L20.60 15.20" stroke="#8A8F98" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
+  <!-- Layer 2: middle solid slate diamond (front + full-opacity backside edges) + 9 indigo dots -->
+  <path d="M3.40 11.90L6.30 10.25M20.60 11.90L17.70 10.25" stroke="#8A8F98" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
+  <path d="M3.40 11.90L12.00 16.80L20.60 11.90" stroke="#8A8F98" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
+  <circle cx="6.40" cy="11.96" r="0.34" fill="#5E6AD2" stroke="none"/>
+  <circle cx="7.80" cy="12.76" r="0.34" fill="#5E6AD2" stroke="none"/>
+  <circle cx="9.20" cy="13.55" r="0.34" fill="#5E6AD2" stroke="none"/>
+  <circle cx="10.60" cy="14.35" r="0.34" fill="#5E6AD2" stroke="none"/>
+  <circle cx="12.00" cy="15.15" r="0.34" fill="#5E6AD2" stroke="none"/>
+  <circle cx="13.40" cy="14.35" r="0.34" fill="#5E6AD2" stroke="none"/>
+  <circle cx="14.80" cy="13.55" r="0.34" fill="#5E6AD2" stroke="none"/>
+  <circle cx="16.20" cy="12.76" r="0.34" fill="#5E6AD2" stroke="none"/>
+  <circle cx="17.60" cy="11.96" r="0.34" fill="#5E6AD2" stroke="none"/>
+  <!-- Layer 1: top white diamond + exact 9-node / 10-edge indigo constellation -->
+  <path d="M12.00 3.70L20.60 8.60L12.00 13.50L3.40 8.60Z" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+  <path d="M12.00 6.10L9.90 7.30L7.80 8.60L12.00 8.60L16.20 8.60L14.10 7.30L12.00 6.10M14.10 7.30L12.00 8.60L9.90 10.00M16.20 8.60L14.10 10.00L12.00 11.10" stroke="#5E6AD2" stroke-width="1.15" vector-effect="non-scaling-stroke"/>
+  <circle cx="12.00" cy="6.10" r="0.50" fill="#5E6AD2" stroke="none"/>
+  <circle cx="9.90" cy="7.30" r="0.50" fill="#5E6AD2" stroke="none"/>
+  <circle cx="14.10" cy="7.30" r="0.50" fill="#5E6AD2" stroke="none"/>
+  <circle cx="7.80" cy="8.60" r="0.50" fill="#5E6AD2" stroke="none"/>
+  <circle cx="12.00" cy="8.60" r="0.50" fill="#5E6AD2" stroke="none"/>
+  <circle cx="16.20" cy="8.60" r="0.50" fill="#5E6AD2" stroke="none"/>
+  <circle cx="9.90" cy="10.00" r="0.50" fill="#5E6AD2" stroke="none"/>
+  <circle cx="14.10" cy="10.00" r="0.50" fill="#5E6AD2" stroke="none"/>
+  <circle cx="12.00" cy="11.10" r="0.50" fill="#5E6AD2" stroke="none"/>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <g stroke="#8A8F98" stroke-width="1.4">
+    <line x1="6.35" y1="12" x2="15.8" y2="12" vector-effect="non-scaling-stroke"/>
+    <path d="M 7.4 12 A 2 2 0 0 0 9.4 10 V 7.5 A 2 2 0 0 1 11.4 5.5 H 15.8" vector-effect="non-scaling-stroke"/>
+    <path d="M 7.4 12 A 2 2 0 0 1 9.4 14 V 16.5 A 2 2 0 0 0 11.4 18.5 H 15.8" vector-effect="non-scaling-stroke"/>
+    <polyline points="14.35,4.05 15.8,5.5 14.35,6.95" vector-effect="non-scaling-stroke"/>
+    <polyline points="14.35,10.55 15.8,12 14.35,13.45" vector-effect="non-scaling-stroke"/>
+    <polyline points="14.35,17.05 15.8,18.5 14.35,19.95" vector-effect="non-scaling-stroke"/>
+  </g>
+  <g stroke="#FFFFFF" stroke-width="1.5">
+    <circle cx="4.5" cy="12" r="1.85" vector-effect="non-scaling-stroke"/>
+    <rect x="17.8" y="3.8" width="3.4" height="3.4" rx="0.8" vector-effect="non-scaling-stroke"/>
+    <rect x="17.8" y="10.3" width="3.4" height="3.4" rx="0.8" vector-effect="non-scaling-stroke"/>
+    <rect x="17.8" y="16.8" width="3.4" height="3.4" rx="0.8" vector-effect="non-scaling-stroke"/>
+  </g>
+</svg>
